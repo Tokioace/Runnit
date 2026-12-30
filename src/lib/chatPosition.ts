@@ -51,6 +51,7 @@ export type ChatCorner={
   routes?:Bounds;
   hundred?:Bounds;
   results?:Bounds;
+  studio?:{header:Bounds;gallery:Bounds;sets:Bounds};
 };
 
 // Keep the user's preferred point across menus and rotation. Only project a
@@ -63,6 +64,15 @@ export function clearChatCorner(point:ChatPoint,corner?:ChatCorner):ChatPoint {
   // Include the tail and reserve the badge footprint even with no unread mail.
   const overlaps=(box?:Bounds,left=x,top=y)=>box && left-4<box.right && left+diameter+5>box.left &&
     top-6<box.bottom && top+diameter+4>box.top;
+  // Keep the entire swatch strip and collection button usable. This slot
+  // is under the model switch and next to the gallery, above the portrait.
+  // Never write this screen-specific adjustment to the user's preference.
+  const studio=corner.studio;
+  if(studio && (overlaps(studio.gallery)||overlaps(studio.sets))){
+    const left=studio.gallery.left-diameter-7,top=studio.header.bottom+8;
+    if(left>=area.left && top<=area.top+area.height && !overlaps(studio.sets,left,top))
+      return moveChat(point,left-x,top-y,area);
+  }
   if(crew && overlaps(crew)){
     const below=crew.bottom+9;
     if(!map || !overlaps(map,x,below))return moveChat(point,0,below-y,area);

@@ -7,8 +7,10 @@ import assert from 'node:assert/strict'
 import { teamLook,preferenceKey } from '../src/street/motion/settings.ts'
 import { encodePodiumLook } from '../src/db/sprintPages.ts'
 
+const savedLook=process.argv.includes('--look')
 const medals=process.argv.includes('--medals')
-const alley=process.argv.includes('--alley')
+const turning=process.argv.includes('--turn')
+const alley=turning||process.argv.includes('--alley')
 const root=resolve(process.argv[2]||'dist')
 const out=resolve(process.argv[3])
 await mkdir(out,{recursive:true})
@@ -25,7 +27,7 @@ const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try {
   const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,
-    reducedMotion:'reduce',serviceWorkers:'block',deviceScaleFactor:medals?3:alley?2:1})
+    reducedMotion:turning?'no-preference':'reduce',serviceWorkers:'block',deviceScaleFactor:medals?3:turning?1.5:alley||savedLook?2:1})
   const page=await context.newPage()
   page.setDefaultTimeout(25000)
   let published=null,own=2,navigationOnly=false
@@ -103,6 +105,7 @@ try {
   const crew='.sr-bar a[href="/rivals?tab=crew"]'
   const routes='.account-rankings .soc-caption a[href="/routes"]'
   const hundred='.account-rankings .soc-head + .soc-tabs button:last-child'
+  const sets='.kit-studio .kit-collection'
   const unobstructed=async(...selectors)=>{
     for(const selector of selectors){
       const control=page.locator(selector)
@@ -134,7 +137,59 @@ try {
     if(avoid.length)await unobstructed(...avoid)
     else await near(x,y)
   }
-  if(medals){
+  if(savedLook){
+    // Switch the body and save an unmistakable local look. Capture the
+    // notification synchronously, before any navigation or second render.
+    const keys=[preferenceKey(sub,'runner'),preferenceKey(sub,'runnerArt')]
+    await page.goto(origin+'/runner')
+    await orb.locator('strong').waitFor()
+    await unobstructed(sets,'.kit-samples')
+    await drag(334,56,[sets,'.kit-samples'])
+    await page.locator('.kit-models').getByRole('button',{name:'Mann',exact:true}).click()
+    const select=async(section,name)=>{
+      await page.locator('.kit-options').getByRole('button',{name:section,exact:true}).click()
+      await page.locator('.kit-samples').getByRole('button',{name,exact:true}).click()
+    }
+    await select('Gesicht','Kantig')
+    await select('Haare','Mohawk')
+    await page.locator('.kit-tabs').getByRole('button',{name:'Haarfarbe'}).click()
+    await page.locator('.kit-samples').getByRole('button',{name:'Rot',exact:true}).click()
+    await page.locator('.kit-canvas[data-team=Zak]:visible').waitFor({timeout:60000})
+    await page.evaluate(([runner,art])=>{
+      window.addEventListener('runnit:outfit',()=>{
+        const saved=JSON.parse(localStorage.getItem(runner))
+        const image=JSON.parse(localStorage.getItem(art))
+        window.sameLook=!!image?.portrait && Object.keys(saved).every(k=>image.look[k]===saved[k])
+      },{once:true})
+    },keys)
+    await page.getByRole('button',{name:'Look speichern'}).click({timeout:60000})
+    await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
+    const kit=await page.evaluate(([runner])=>JSON.parse(localStorage.getItem(runner)),keys)
+    assert.deepEqual([kit.model,kit.face,kit.hair,kit.tint],[0,5,8,5])
+    assert.equal(await page.evaluate(()=>window.sameLook),true,'Stale portrait on the first change notification')
+    const portrait=()=>page.waitForFunction(key=>{
+      const image=document.querySelector('.chat-orb-runner image')
+      return image?.href.baseVal===JSON.parse(localStorage.getItem(key))?.portrait
+    },keys[1])
+    await portrait()
+    await unobstructed(sets,'.kit-samples button[aria-pressed=true]')
+    await capture('saved')
+    await page.setViewportSize({width:320,height:568})
+    await page.waitForTimeout(300)
+    await unobstructed(sets,'.kit-samples button[aria-pressed=true]')
+    await capture('saved-small')
+    await page.setViewportSize({width:390,height:844})
+    leaders[own-1]=null
+    await page.locator('.aero-dock a[aria-label="Rangliste"]').click()
+    await page.locator('.podium-place[data-place="2"] .podium-pose[data-model="0"]').waitFor({timeout:60000})
+    await page.waitForFunction(()=>document.querySelectorAll('.podium-pose').length===3,null,{timeout:60000})
+    await page.getByText('Dein Look · Nur für dich',{exact:true}).waitFor()
+    await portrait()
+    await capture('private')
+    assert.equal(published,null)
+    assert.deepEqual(errors,[])
+    console.log('Creator OK: face, hair and colour committed before notification, portrait in bubble and private silver pose')
+  }else if(medals){
     const podium=page.locator('.ranking-podium')
     const verify=async(hasRunner)=>{
       await unobstructed(routes,hundred,'.soc-standing')
@@ -212,13 +267,24 @@ try {
     await context.route('https://tiles.openfreemap.org/styles/liberty',r=>district.handle(r))
     await context.route(origin+'/qa/**',r=>district.handle(r))
     await context.route(service+'/rest/v1/rpc/get_duels_nearby',r=>r.fulfill({json:[]}))
-    await page.addInitScript(({position,crownVertices})=>{
+    await page.addInitScript(({position,crownVertices,turning})=>{
       const send=success=>success({timestamp:Date.now(),coords:{...position,heading:null,speed:null,altitude:null,altitudeAccuracy:null}})
       Object.defineProperty(navigator,'geolocation',{value:{
         getCurrentPosition:send,
         watchPosition(success){
           setTimeout(()=>send(success),0)
-          return setInterval(()=>send(success),1000)
+          const timer=setInterval(()=>send(success),1000)
+          if(turning)window.qaTrack=steps=>{
+            clearInterval(timer)
+            window.qaAngle=null
+            const now=Date.now()
+            steps.forEach((north,i)=>success({
+              timestamp:now-(steps.length-i-1)*1000,
+              coords:{...position,latitude:position.latitude+north/111195,accuracy:1,
+                heading:null,speed:null,altitude:null,altitudeAccuracy:null}
+            }))
+          }
+          return timer
         },
         clearWatch(id){clearInterval(id)}
       }})
@@ -233,14 +299,18 @@ try {
       }
       const mesh=WebGL2RenderingContext.prototype.drawElements
       WebGL2RenderingContext.prototype.drawElements=function(...args){
-        if(window.qaRunnerPasses!==3 && this.canvas.closest?.('.map-athlete') && args[1]>0){
+        if((turning||window.qaRunnerPasses!==3) && this.canvas.closest?.('.map-athlete') && args[1]>0){
           const program=this.getParameter(this.CURRENT_PROGRAM)
           const shadow=this.getUniformLocation(program,'mapShadow')
+          if(turning && shadow && !this.getUniform(program,shadow)){
+            const camera=this.getUniformLocation(program,'camera')
+            window.qaAngle=this.getUniform(program,camera)[0]
+          }
           if(shadow)window.qaRunnerPasses|=this.getUniform(program,shadow)?2:1
         }
         return mesh.apply(this,args)
       }
-    },{position:center,crownVertices})
+    },{position:center,crownVertices,turning})
     await page.goto(origin+'/map')
     await page.locator('.map-athlete[data-live]').waitFor()
     await page.waitForFunction(()=>window.qaDraws>0 && window.qaCrowns>0 && window.qaRunnerPasses===3)
@@ -250,35 +320,60 @@ try {
     assert.ok(district.buildings>0)
     await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
     await page.locator('.runnit-gl-gps:not([data-warning])').waitFor()
-    await capture('alley')
-    const ring=page.locator('.runnit-gl-gps')
-    const position=async()=>ring.evaluate(el=>{
-      const r=el.getBoundingClientRect()
-      return [r.left+r.width/2,r.top+r.height/2]
-    })
-    const before=await position()
-    const rotate=async()=>{
-      await page.mouse.move(186,384)
-      await page.mouse.down({button:'right'})
-      await page.mouse.move(355,384,{steps:10})
-      await page.mouse.up({button:'right'})
-      await page.waitForTimeout(1000)
+    if(turning){
+      const {BEARING_DEGREES}=await import('../src/lib/mapDaylight.ts')
+      // Send real browser geolocation callbacks, without speed or bearing.
+      // Compare the camera actually sent to the runner shader after each fix.
+      await page.evaluate(()=>window.qaTrack([]))
+      // Hold the observation time for readback on software WebGL. Only the
+      // wall clock is fixed. Each next track starts with the old fixes expired.
+      let time=await page.evaluate(()=>Date.now())
+      for(const [name,steps,angle] of [
+        ['north',[0,10],(180+BEARING_DEGREES)*Math.PI/180],
+        ['turn',[0,10,5],BEARING_DEGREES*Math.PI/180],
+        ['stand',[0,8,8],-.34],
+      ]){
+        time+=4000
+        await page.clock.setFixedTime(new Date(time))
+        await page.evaluate(track=>window.qaTrack(track),steps)
+        await page.waitForFunction(a=>window.qaAngle!=null && Math.abs(window.qaAngle-a)<.001,angle,{timeout:6000})
+        await capture(name)
+        const rendered=await page.evaluate(()=>window.qaAngle)
+        assert.ok(Math.abs(rendered-angle)<.001,'Unexpected heading at capture')
+        console.log('Map',name,steps,'shader yaw',rendered)
+      }
+      assert.deepEqual(errors,[])
+    }else{
+      await capture('alley')
+      const ring=page.locator('.runnit-gl-gps')
+      const position=async()=>ring.evaluate(el=>{
+        const r=el.getBoundingClientRect()
+        return [r.left+r.width/2,r.top+r.height/2]
+      })
+      const before=await position()
+      const rotate=async()=>{
+        await page.mouse.move(186,384)
+        await page.mouse.down({button:'right'})
+        await page.mouse.move(355,384,{steps:10})
+        await page.mouse.up({button:'right'})
+        await page.waitForTimeout(1000)
+      }
+      await rotate()
+      const after=await position()
+      assert.ok(Math.hypot(after[0]-before[0],after[1]-before[1])<3,'GPS marker moved during rotation')
+      await capture('rotated')
+      await page.getByLabel('Zur flachen 2D-Karte wechseln').click()
+      await page.getByLabel('Zur schrägen 3D-Karte wechseln').waitFor()
+      await capture('flat')
+      const draws=await page.evaluate(()=>window.qaDraws)
+      await page.getByLabel('Zur schrägen 3D-Karte wechseln').click()
+      await page.waitForFunction(n=>window.qaDraws>n,draws)
+      await page.setViewportSize({width:320,height:568})
+      await page.locator('.map-athlete[data-live]').waitFor()
+      await capture('compact')
+      assert.deepEqual(errors,[])
+      console.log('Offline app OK: 4 m lane, roof meshes, runner and shadow, rotation, 2D, 3D and compact layout')
     }
-    await rotate()
-    const after=await position()
-    assert.ok(Math.hypot(after[0]-before[0],after[1]-before[1])<3,'GPS marker moved during rotation')
-    await capture('rotated')
-    await page.getByLabel('Zur flachen 2D-Karte wechseln').click()
-    await page.getByLabel('Zur schrägen 3D-Karte wechseln').waitFor()
-    await capture('flat')
-    const draws=await page.evaluate(()=>window.qaDraws)
-    await page.getByLabel('Zur schrägen 3D-Karte wechseln').click()
-    await page.waitForFunction(n=>window.qaDraws>n,draws)
-    await page.setViewportSize({width:320,height:568})
-    await page.locator('.map-athlete[data-live]').waitFor()
-    await capture('compact')
-    assert.deepEqual(errors,[])
-    console.log('Offline app OK: 4 m lane, roof meshes, runner and shadow, rotation, 2D, 3D and compact layout')
   }else try{
     await page.goto(origin+'/home?distance=60&mode=solo')
     await orb.locator('strong').waitFor()
@@ -300,7 +395,7 @@ try {
     const section=name=>page.locator('.kit-options').getByRole('button',{name,exact:true}).click()
     assert.deepEqual(await options(),['Oval','Rund','Diamant','Herz'])
     assert.equal(await activeOption(),'Rund')
-    await near(338,59)
+    await unobstructed(sets)
     await drag(118,121)
     await orb.locator('.chat-orb-runner').waitFor()
     // Let the real studio finish the visible rail on slower software GPUs.
@@ -332,7 +427,7 @@ try {
       await section('Haare')
       assert.equal(await activeOption(),hair)
     }
-    await drag(338,59)
+    await drag(338,59,[sets])
     await page.locator('.aero-dock a[aria-label="Rangliste"]').click()
     await page.locator('.ranking-podium').waitFor()
     await orb.locator('.chat-orb-runner').waitFor()

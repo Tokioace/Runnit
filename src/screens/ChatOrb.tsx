@@ -65,7 +65,10 @@ export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
     const root=area.current,orb=root?.querySelector('.chat-orb');
     const crew=document.querySelector('.sr-bar .sr-icon:last-child');
     const routes=document.querySelector('.account-rankings .soc-caption a[href="/routes"]');
-    if(!root || !orb || !(crew || routes)){setCorner(undefined);return;}
+    const header=document.querySelector('.run-atelier .kit-studio header');
+    const gallery=document.querySelector('.run-atelier .kit-gallery');
+    const sets=header?.querySelector('.kit-collection');
+    if(!root || !orb || !(crew || routes || header)){setCorner(undefined);return;}
     const map=document.querySelector('.sr-head .sr-area');
     const hundred=document.querySelector('.account-rankings .soc-head + .soc-tabs button:last-child');
     const results=document.querySelector('.account-rankings .soc-results');
@@ -74,10 +77,13 @@ export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
       crew:crew?.getBoundingClientRect(),map:map?.getBoundingClientRect(),
       routes:routes?.getBoundingClientRect(),hundred:hundred?.getBoundingClientRect(),
       results:results?.getBoundingClientRect(),
+      studio:header && gallery && sets ? {
+        header:header.getBoundingClientRect(),gallery:gallery.getBoundingClientRect(),sets:sets.getBoundingClientRect(),
+      }:undefined,
     });
     measure();
     const observer=new ResizeObserver(measure);
-    for(const element of [root,crew,map,routes,hundred,results])if(element)observer.observe(element);
+    for(const element of [root,crew,map,routes,hundred,results,header,gallery,sets])if(element)observer.observe(element);
     return ()=>observer.disconnect();
   },[pathname,search,hidden,expired]);
   useLayoutEffect(()=>{
@@ -190,7 +196,7 @@ export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
         const dy=event.key==='ArrowDown'?16:event.key==='ArrowUp'?-16:0;
         if(!point || !area.current || !(dx||dy))return;
         event.preventDefault();
-        const next=moveChat(point,dx,dy,area.current.getBoundingClientRect());
+        const next=moveChat(displayed,dx,dy,area.current.getBoundingClientRect());
         move(next);
         saveChatPosition(userId,session,next);
       }}

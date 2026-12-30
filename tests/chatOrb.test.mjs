@@ -93,6 +93,28 @@ test('a saved right-edge position keeps the badge and tail off the map and 100 m
   assert.equal(positions.clearChatCorner(saved),saved)
 })
 
+test('the Creator keeps swatches and Sets free without moving the bubble in the next menu',()=>{
+  for(const [width,height,size,rail] of [[320,568,48,54],[390,844,52,59],[440,956,56,67]]){
+    const area={left:12,top:12,width:width-24-size,height:height-size-105}
+    const studio={
+      header:{left:8,right:width-8,top:8,bottom:86},
+      sets:{left:width-52,right:width-8,top:8,bottom:52},
+      gallery:{left:width-rail-8,right:width-8,top:height<600?52:112,bottom:height-145},
+    }
+    const corner={area,diameter:size,studio}
+    for(const point of [positions.chatSpawn,Object.freeze({x:1,y:0})]){
+      const projected=positions.clearChatCorner(point,corner)
+      const x=area.left+projected.x*area.width,y=area.top+projected.y*area.height
+      assert.ok(x>width/2 && x+size+5<studio.gallery.left)
+      assert.ok(y-6>studio.header.bottom)
+      assert.equal(positions.clearChatCorner(projected,corner),projected)
+      assert.equal(positions.clearChatCorner(point),point)
+    }
+    const away={x:.25,y:.75}
+    assert.equal(positions.clearChatCorner(away,corner),away)
+  }
+})
+
 test('spawn is on the right, and only the bottom-centre drop circle accepts the orb',()=>{
   assert.equal(positions.chatSpawn.x,1)
   assert.ok(positions.chatSpawn.y>.49 && positions.chatSpawn.y<.56)
