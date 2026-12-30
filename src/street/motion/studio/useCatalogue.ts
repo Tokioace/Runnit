@@ -55,8 +55,9 @@ export function useCatalogue(
       attempts=createCatalogueAttempts();
       schedule();
     }
-    function onVisibilityChange(){
-      if(!document.hidden)wakeRail();
+    function onVisibilityChange(event:Event){
+      // iOS can resume the app without changing WebView visibility.
+      if(event.target===document&&!document.hidden)wakeRail();
     }
     function schedule(){
       if(stopped||pending||!visible||timer!==undefined||idle!==undefined||document.hidden)return;
@@ -113,8 +114,11 @@ export function useCatalogue(
       schedule();
     }
     const visibility=new IntersectionObserver(entries=>{
+      // The one observed rail can leave and return in the same batch.
+      const current=entries[entries.length-1];
+      if(!current||stopped)return;
       const wasVisible=visible;
-      visible=entries[0].isIntersecting;
+      visible=current.isIntersecting;
       if(visible&&!wasVisible)wakeRail();
     });
     wake.current=wakeRail;
@@ -123,6 +127,7 @@ export function useCatalogue(
     size.observe(rail);
     rail.addEventListener('scroll',wakeRail);
     document.addEventListener('visibilitychange',onVisibilityChange);
+    document.addEventListener('resume',onVisibilityChange);
     return ()=>{
       stopped=true;
       wake.current=undefined;
@@ -130,6 +135,7 @@ export function useCatalogue(
       size.disconnect();
       rail.removeEventListener('scroll',wakeRail);
       document.removeEventListener('visibilitychange',onVisibilityChange);
+      document.removeEventListener('resume',onVisibilityChange);
       clearTimeout(timer);
       if(idle!==undefined)cancelIdleCallback(idle);
     };

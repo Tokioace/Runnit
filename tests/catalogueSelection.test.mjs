@@ -187,6 +187,46 @@ test('model switches discard pending previews and map each visible hair tile to 
   assert.ok(render(initialLook,'hair').every(photo=>photo===undefined))
 })
 
+test('a returning hair strip uses the last visibility and the new model’s colours',async t=>{
+  const {render,tick,reads,mock}=fixture(t)
+  const old={...teamLook(0,false),hair:8,tint:3,accent:4}
+  const next={...teamLook(1,false),hair:9,tint:5,accent:2}
+  render(old,'hair')
+  tick()
+  mock('IntersectionObserver',class {
+    constructor(cb){this.cb=cb}
+    observe(target){this.cb([false,true].map(isIntersecting=>({target,isIntersecting})))}
+    disconnect(){}
+  })
+  render(next,'hair')
+  reads[0].finish('old')
+  await Promise.resolve()
+  tick()
+  assert.deepEqual(reads[1].look,next)
+  reads[1].finish('current')
+  await Promise.resolve()
+  assert.equal(render(next,'hair')[4],'current')
+  assert.ok(render(old,'hair').every(photo=>photo===undefined))
+})
+
+test('an iOS resume without a visibility change can retry a stalled personal shirt preview',async t=>{
+  const {render,tick,reads,timers}=fixture(t)
+  const look={...teamLook(1,false),top:7,accent:3,fabric:5}
+  render(look)
+  for(let i=0;i<3;i++){
+    tick()
+    reads.at(-1).finish(undefined)
+    await Promise.resolve()
+  }
+  assert.equal(timers.size,0)
+  document.dispatchEvent(new Event('resume'))
+  tick()
+  assert.deepEqual(reads.at(-1).look,look)
+  reads.at(-1).finish('restored')
+  await Promise.resolve()
+  assert.equal(render(look)[7],'restored')
+})
+
 test('an old mixed choice never becomes a preview for another option',async t=>{
   const {render,tick,reads}=fixture(t)
   const prior={...teamLook(1,false),face:8,hair:4}
