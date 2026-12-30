@@ -100,6 +100,9 @@ try {
     if(regions && url.origin==='https://photon.komoot.io' && path==='/api/' &&
        url.searchParams.get('q')==='Berlin' && url.searchParams.get('layer')==='city')
       return send({features:[{properties:{name:'Berlin',country:'Deutschland',countrycode:'DE',osm_type:'R',osm_id:62422,type:'city'}}]})
+    if(regions && url.origin==='https://photon.komoot.io' && path==='/api/' &&
+       url.searchParams.get('q')==='Frankreich' && url.searchParams.get('layer')==='country')
+      return send({features:[{properties:{name:'Frankreich',countrycode:'FR',type:'country'}}]})
     if(url.origin===origin && req.method()==='GET' && !path.startsWith('/api/')){
       if(path==='/init')return route.fulfill({body:'<!doctype html>',contentType:'text/html'})
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
@@ -819,6 +822,31 @@ try {
       await page.getByRole('link',{name:'Rekorde',exact:true}).tap()
       await page.locator('.account-records .ranking-board h2').filter({hasText:/Berlin/i}).waitFor()
       assert.deepEqual(reads.at(-1),[100,'city','DE','osm:R:62422'])
+      if(process.argv.includes('--cancel-city')){
+        await page.locator('.record-filter').tap()
+        await panel.getByRole('button',{name:'Land',exact:true}).tap()
+        await panel.locator('.record-place').tap()
+        await panel.locator('#legends-region-search').fill('Frankreich')
+        await panel.getByRole('button',{name:'Suchen',exact:true}).tap()
+        await panel.locator('.record-hit').filter({hasText:'Frankreich'}).tap()
+        await panel.getByRole('button',{name:'Stadt',exact:true}).tap()
+        await panel.locator('#legends-region-search').waitFor()
+        await panel.getByRole('button',{name:'Schließen',exact:true}).tap()
+        await page.locator('.account-records .ranking-board h2').filter({hasText:/Frankreich/i}).waitFor({timeout:6000})
+        await page.locator('.account-records .ranking-podium').waitFor({timeout:6000})
+        assert.deepEqual(reads.at(-1),[100,'country','FR',null])
+        await capture('cancel-city-france')
+        await page.locator('.record-filter').tap()
+        await panel.getByRole('button',{name:'Stadt',exact:true}).tap()
+        await panel.locator('#legends-region-search').fill('Berlin')
+        // The real search client rate-limits successive different queries.
+        await page.waitForTimeout(1050)
+        await panel.getByRole('button',{name:'Suchen',exact:true}).tap()
+        await panel.locator('.record-hit').filter({hasText:'Berlin'}).tap()
+        await panel.locator('.record-done').tap()
+        await page.locator('.account-records .ranking-board h2').filter({hasText:/Berlin/i}).waitFor()
+        console.log('City search cancelled to the new country and resumed with a new city')
+      }
       await page.locator('.record-filter').tap()
       await panel.getByRole('button',{name:'Land',exact:true}).tap()
       await panel.locator('.record-done').tap()
@@ -1113,8 +1141,22 @@ try {
     console.log('Podium 390, 320, 440 and private looks OK')
   }else if(editorMap){
     const {createDistrict}=await import('./street-qa-district.mjs')
-    const center={latitude:48.761,longitude:10.237,accuracy:guidance?12:3}
-    const district=createDistrict(origin,center,{labels:true})
+    const details=process.argv.includes('--details')
+    const base={latitude:48.761,longitude:10.237,accuracy:guidance?12:3}
+    const center=details?{...base,latitude:base.latitude+65/111195,
+      longitude:base.longitude-302/(111195*Math.cos(base.latitude*Math.PI/180))}:base
+    const district=createDistrict(origin,base,{labels:true,places:details||process.argv.includes('--places')})
+    let queries=0
+    const detailKey=preferenceKey(sub,'localMapDetails-v1')
+    if(details){
+      const {yardSurvey}=await import('./qa-city-blocks.mjs')
+      await page.evaluate(key=>localStorage.setItem(key,'on'),detailKey)
+      await page.route('https://overpass-api.de/api/interpreter',route=>{
+        ++queries
+        assert.match(new URLSearchParams(route.request().postData()).get('data'),/bbox:48\.7535,10\.2235,48\.7665,10\.2365/)
+        return route.fulfill({json:yardSurvey()})
+      })
+    }
     navigationOnly=true
     await context.route('https://tiles.openfreemap.org/styles/liberty',r=>district.handle(r))
     await context.route(origin+'/qa/**',r=>district.handle(r))
@@ -1133,6 +1175,7 @@ try {
     await press('Standort zentrieren')
     await page.locator('.rt-view[data-position]').waitFor()
     assert.equal(district.tiles,0)
+    assert.equal(queries,0)
     await press('Karte laden')
     const canvas=page.locator('.rt-surface canvas.maplibregl-canvas')
     const mapped=()=>page.locator('.rt-map[data-map=mapped]').waitFor()
@@ -1143,6 +1186,36 @@ try {
     await page.locator('.rt-position .map-athlete[data-live]').waitFor({timeout:8000})
     await checkCircle('editor','.rt-position')
     assert.ok(district.buildings>0)
+    const editorDetails=async(label,empty=false)=>{
+      if(!details)return
+      await mapped()
+      const map=await page.locator('.rt-position .map-athlete').evaluateHandle(el=>{
+        const key=Object.keys(el).find(k=>k.startsWith('__reactFiber$'))
+        for(let node=el[key];node;node=node.return){
+          const map=node.memoizedProps?.map
+          if(map?.querySourceFeatures&&map.getCanvas()===document.querySelector('.rt-surface canvas.maplibregl-canvas'))return map
+        }
+        throw Error('Cannot inspect the existing route map')
+      })
+      try{
+        await page.waitForFunction(({map,empty})=>{
+          const id='runnit-osm-details'
+          if(!map.getSource(id)||!map.isSourceLoaded(id)||map.isMoving())return false
+          const tags=map.querySourceFeatures(id).flatMap(f=>Object.values(f.properties))
+          return empty?!tags.length:['alley','garage','garden','fence','tree'].every(tag=>tags.includes(tag))
+        },{map,empty},{timeout:13000,polling:150})
+        assert.equal(queries,1)
+        console.log('Editor survey OK',label,queries)
+      }catch(error){console.log('Editor survey failed',label,queries);throw error}
+      finally{await map.dispose()}
+    }
+    if(details){
+      await editorDetails('initial')
+      await press('Vergrößern')
+      await page.waitForTimeout(800)
+      await editorDetails('zoom')
+      await capture('editor-yards')
+    }
     const size=await canvas.boundingBox()
     await canvas.tap({position:{x:size.width*(guidance ? .105 : .22),y:size.height*.72}})
     await page.locator('.rt-pin.is-start').waitFor()
@@ -1167,6 +1240,7 @@ try {
     await capture('editor-ab')
     await checkNames('editor-ab')
     await checkPins()
+    await editorDetails('A and B')
     if(guidance){
       const direction=async()=>{
         const arrows=page.locator('.rt-directions .rt-direction')
@@ -1202,6 +1276,15 @@ try {
     await capture('editor-flat')
     await checkNames('editor-flat')
     await checkPins()
+    if(details){
+      await editorDetails('2D')
+      await page.evaluate(key=>{
+        localStorage.setItem(key,'off')
+        window.dispatchEvent(new StorageEvent('storage',{key,oldValue:'on',newValue:'off'}))
+      },detailKey)
+      await editorDetails('permission withdrawn',true)
+      await checkPins()
+    }
     assert.equal(await page.evaluate(()=>window.qaFixes),1)
     assert.deepEqual(errors,[])
     console.log('Offline app OK: route editor, explicit location and map consent, personal runner, A/B and named roads in 3D and 2D')
