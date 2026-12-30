@@ -56,10 +56,10 @@ function PrivateFigure({score}:{score:Score}) {
   </>;
 }
 
-function Award({rank}:{rank:number}) {
+function Trophy() {
   const metal=useId();
-  return <svg className="podium-award" viewBox="0 0 56 60" role="img"
-    aria-label={rank===1?'Siegerpokal':rank===2?'Silbermedaille':'Bronzemedaille'}>
+  return <svg className="podium-trophy" viewBox="0 0 56 60" role="img"
+    aria-label="Siegerpokal">
     <defs>
       <linearGradient id={metal} x1="0" x2="1" y1="0" y2=".24">
         <stop stopColor="var(--shade)"/><stop offset=".24" stopColor="var(--metal)"/>
@@ -67,19 +67,62 @@ function Award({rank}:{rank:number}) {
         <stop offset=".84" stopColor="var(--shade)"/><stop offset="1" stopColor="var(--metal)"/>
       </linearGradient>
     </defs>
-    {rank===1 ? <g strokeLinejoin="round" fill={'url(#'+metal+')'} stroke="var(--shade)">
+    <g strokeLinejoin="round" fill={'url(#'+metal+')'} stroke="var(--shade)">
       <path d="M16 13H4Q4 33 23 33M40 13H52Q52 33 33 33" fill="none" stroke={'url(#'+metal+')'} strokeWidth="5"/>
       <path d="M11 8H45C45 36 31 30 31 39Q31 44 39 45V49H17V45Q25 44 25 39C25 30 11 36 11 8Z"/>
       <rect x="10" y="6" width="36" height="4" rx="2" stroke="#fff4b7"/>
       <path d="M28 13L30 18L36 19L32 23L33 29L28 26L23 29L24 23L20 19L26 18Z" fill="#fffaab"/>
       <path d="M16 48H40L43 55H13Z" fill="#063057" stroke="#fff0a8" strokeWidth="2"/>
       <path d="M43 0L45 6L51 8L45 10L43 16L41 10L35 8L41 6Z" fill="white" stroke="none"/>
-    </g> : <>
-      <path d="M5 2L24 34H32L51 2" fill="none" stroke="#f4fcff" strokeWidth="9"/>
-      <path d="M5 2L24 34H32L51 2" fill="none" stroke="#02beff" strokeWidth="5"/>
-      <circle cx="28" cy="39" r="19" fill={'url(#'+metal+')'} stroke="var(--shade)" strokeWidth="3"/>
-      <circle cx="28" cy="39" r="14" fill="none" stroke="#fff" strokeWidth="2"/>
-    </>}
+    </g>
+  </svg>;
+}
+
+// Draw the engraved digits as outlines so the slant, open counters and
+// weight survive at podium scale, including while the app font is loading.
+const awards=[
+  {name:'Goldmedaille',digit:'M41 66L54 56H63L57 89H45L49 69L39 75Z'},
+  {name:'Silbermedaille',digit:'M36 67Q38 55 54 55Q71 55 66 67Q64 73 51 79L48 81H64L62 89H32L33 82Q35 76 48 71Q56 67 55 65Q52 61 47 67Z'},
+  {name:'Bronzemedaille',digit:'M38 61Q44 54 55 55Q69 55 66 65Q65 70 59 72Q65 74 63 81Q60 91 45 90Q34 90 32 82L42 78Q43 82 48 82Q54 82 53 76H43L45 69H52Q58 69 55 64Q51 61 46 66Z'},
+];
+
+function Medal({rank}:{rank:number}) {
+  const id=useId();
+  const award=awards[rank-1];
+  if(!award)return null;
+  const relief='url(#'+id+'-rim)';
+  return <svg className="podium-medal" viewBox="0 0 100 120" role="img" aria-label={award.name}>
+    <defs>
+      <linearGradient id={id+'-rim'} x1=".2" y1="0" x2=".82" y2="1">
+        <stop stopColor="var(--shade)"/><stop offset=".18" stopColor="#fff"/>
+        <stop offset=".33" stopColor="var(--metal)"/><stop offset=".59" stopColor="var(--shade)"/>
+        <stop offset=".75" stopColor="var(--metal)"/><stop offset=".84" stopColor="#fff"/>
+        <stop offset="1" stopColor="var(--shade)"/>
+      </linearGradient>
+      <linearGradient id={id+'-face'} x1=".15" y1="0" x2=".65" y2="1">
+        <stop stopColor="#fff"/><stop offset=".28" stopColor="var(--glint)"/>
+        <stop offset=".49" stopColor="var(--metal)"/><stop offset=".9" stopColor="var(--glint)"/>
+        <stop offset="1" stopColor="var(--metal)"/>
+      </linearGradient>
+      <linearGradient id={id+'-band'} x1="0" x2="0" y1="0" y2="1">
+        <stop stopColor="#053163"/><stop offset=".35" stopColor="#00caff"/>
+        <stop offset="1" stopColor="#023299"/>
+      </linearGradient>
+    </defs>
+    <g className="podium-band" fill="none" strokeLinejoin="round">
+      <path d="M25 8Q16 10 24 20L50 51L76 20Q84 10 75 8" stroke="#031e41" strokeWidth="17"/>
+      <path d="M25 8Q16 10 24 20L50 51L76 20Q84 10 75 8" stroke={'url(#'+id+'-band)'} strokeWidth="14"/>
+      <path d="M18 10Q15 16 22 23L50 57L78 23Q85 16 82 10" stroke="#efffff" strokeWidth="3.5"/>
+      <path d="M25 11L26 16L50 45L74 16L75 11" stroke="var(--metal)" strokeWidth="3"/>
+      <rect x="39" y="32" width="22" height="14" rx="4" fill={relief} stroke="var(--engraving)" strokeWidth="2"/>
+    </g>
+    <circle cx="50" cy="76" r="41" fill="var(--engraving)"/>
+    <circle cx="50" cy="73" r="40" fill={relief} stroke="var(--shade)" strokeWidth="2"/>
+    <circle cx="50" cy="73" r="36" fill="none" stroke="var(--glint)" strokeWidth="3" strokeDasharray="2 4"/>
+    <circle cx="50" cy="73" r="32" fill={'url(#'+id+'-face)'} stroke="var(--shade)" strokeWidth="3"/>
+    <path d={award.digit} transform="translate(0 2)" stroke="#fff" strokeWidth="2" fill="#fff"/>
+    <path d={award.digit} fill="var(--engraving)"/>
+    <path d="M25 39L28 47L37 49L28 52L25 61L22 52L13 49L22 47Z" fill="#fff"/>
   </svg>;
 }
 
@@ -101,7 +144,8 @@ export function RankingPodium({leaders,mine,rival,time,changes,compare}:Props) {
               {score.rank===1 && <Champion look={score.look}/>}
             </> : score===mine && <PrivateFigure score={score}/>}
             <RaceCrest name={score.name} className="podium-crest"/>
-            <Award rank={score.rank}/>
+            {score.rank===1 && <Trophy/>}
+            <Medal rank={score.rank}/>
           </div>
           <div className="podium-plinth">
             <BoardRank rank={score.rank} tied={false}/>

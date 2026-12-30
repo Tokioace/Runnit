@@ -62,6 +62,8 @@
 .ranking-board .ranking-podium .podium-place {
   --metal:#ffc342;
   --shade:#aa5203;
+  --glint:#ffee75;
+  --engraving:#682900;
   --rise:calc(1.7 * var(--step));
   --runner:var(--figure);
   position:relative;
@@ -80,11 +82,15 @@
   order:-1;
   --metal:#dceeff;
   --shade:#6280a3;
+  --glint:#f5fcff;
+  --engraving:#123662;
   --rise:calc(.74 * var(--step));
 }
 .ranking-board .ranking-podium .podium-place[data-place="3"] {
   --metal:#ff9452;
   --shade:#953e14;
+  --glint:#ffccb0;
+  --engraving:#641d0c;
   --rise:0px;
 }
 .ranking-board .ranking-podium .podium-place:not([data-place="1"]) {
@@ -131,28 +137,47 @@
   height:8%;
   background:radial-gradient(ellipse,#061639aa,transparent 71%);
 }
-.podium-figure .podium-award {
+.podium-figure :is(.podium-medal,.podium-trophy) {
   position:absolute;
-  height:17%;
-  top:20%;left:50%;
   transform:translateX(-50%);
-  filter:drop-shadow(0 1px 1px #051e47);
+  filter:drop-shadow(0 1px .7px #031537c9);
 }
-[data-place="1"] .podium-figure .podium-award {
+.podium-figure .podium-medal {
+  height:19%;
+  top:21%;left:50%;
+}
+.podium-figure .podium-trophy {
   height:31%;
   top:1%;left:24%;
   transform:translateX(-50%) rotate(-12deg);
 }
-[data-place="1"] .podium-figure:has(.podium-champion) .podium-award {
+.podium-figure:has(.podium-champion) .podium-trophy {
   height:25%;
   /* Grip follows the projected wrist, independent of column width. */
   top:5%;
   left:calc(50% - .163 * var(--runner));
   transform-origin:50% 89%;
 }
-.podium-figure:not(:has(.podium-champion,.podium-runner:not([data-unavailable]))) .podium-award {
-  height:38%;
-  left:25%; top:13%;
+/* The victory salute rotates the chest towards the right shoulder.
+   Attach the ribbon to the neckline of each projected camera. */
+.podium-figure:has(.podium-champion) .podium-medal {
+  top:24%;left:calc(50% + .044 * var(--runner));
+  height:20%;
+}
+.podium-figure:has(.podium-champion[data-model="1"]) .podium-medal {
+  top:25%;left:calc(50% + .03 * var(--runner));
+}
+/* If the runner is private, decorate the edge of the monogram only. */
+.podium-figure:not(:has(.podium-champion,.podium-runner:not([data-unavailable]))) .podium-trophy {
+  height:35%;
+  left:25%;top:10%;
+}
+.podium-figure:not(:has(.podium-champion,.podium-runner:not([data-unavailable]))) .podium-medal {
+  height:30%;
+  left:27%;top:auto;bottom:3%;
+}
+.podium-figure:not(:has(.podium-champion,.podium-runner:not([data-unavailable]))) .podium-band {
+  display:none;
 }
 .podium-plinth {
   color:white;
@@ -237,7 +262,7 @@
 .ranking-board > .soc-row .soc-rank {width:auto;min-width:2em}
 .ranking-board > .soc-earned:focus {outline-offset:-3px}
 @media (prefers-reduced-motion:no-preference) {
-  .podium-figure .podium-award {animation:podium-award-in .42s cubic-bezier(.15,.83,.3,1.23)}
+  .podium-figure :is(.podium-medal,.podium-trophy) {animation:podium-award-in .42s cubic-bezier(.15,.83,.3,1.23)}
   @keyframes podium-award-in {from {translate:0 7px;opacity:.3}}
 }
 @media (max-height:690px) {

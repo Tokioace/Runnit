@@ -166,16 +166,21 @@ test('the podium awards only listed places and identifies the owner’s private 
   const rows=scores.map((s,i)=>({...s,look:teamLook(i%2,false)}))
   const show=(n,own)=>render(h(RankedResults,{board:{scores:rows.slice(0,n),mine:own},distance:100,compare:()=>{}}))
   assert.doesNotMatch(show(0),/Siegerehrung|Siegerpokal|medaille/)
-  assert.match(show(1),/Siegerpokal/)
-  assert.doesNotMatch(show(1),/medaille|Second|Third/)
-  assert.match(show(2),/Siegerpokal.*Silbermedaille/)
+  assert.match(show(1),/Siegerpokal.*Goldmedaille/)
+  assert.doesNotMatch(show(1),/Silbermedaille|Bronzemedaille|Second|Third/)
+  assert.match(show(2),/Siegerpokal.*Goldmedaille.*Silbermedaille/)
+  for(const n of [1,2,3]){
+    const html=show(n)
+    assert.equal(html.match(/class="podium-medal"/g)?.length,n)
+    assert.equal(html.match(/class="podium-trophy"/g)?.length,1)
+  }
   assert.doesNotMatch(show(2),/Bronzemedaille|Third/)
   assert.equal(show(3).match(/data-source="public"/g)?.length,3)
   assert.doesNotMatch(show(3),/podium-visibility/)
   delete rows[1].look
   delete rows[2].look
   const html=show(3,rows[2])
-  assert.match(html,/Siegerpokal.*First.*Silbermedaille.*Second.*Bronzemedaille.*Third/)
+  assert.match(html,/Siegerpokal.*Goldmedaille.*First.*Silbermedaille.*Second.*Bronzemedaille.*Third/)
   assert.equal(html.match(/data-source="public"/g)?.length,1)
   assert.match(html,/data-place="2".*sr-crest podium-crest/)
   assert.match(html,/data-place="3".*data-source="local"/)

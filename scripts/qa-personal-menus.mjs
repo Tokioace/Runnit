@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { teamLook,preferenceKey } from '../src/street/motion/settings.ts'
 import { encodePodiumLook } from '../src/db/sprintPages.ts'
 
+const medals=process.argv.includes('--medals')
 const alley=process.argv.includes('--alley')
 const root=resolve(process.argv[2]||'dist')
 const out=resolve(process.argv[3])
@@ -24,7 +25,7 @@ const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try {
   const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,
-    reducedMotion:'reduce',serviceWorkers:'block',deviceScaleFactor:alley?2:1})
+    reducedMotion:'reduce',serviceWorkers:'block',deviceScaleFactor:medals?3:alley?2:1})
   const page=await context.newPage()
   page.setDefaultTimeout(25000)
   let published=null,own=2,navigationOnly=false
@@ -58,7 +59,7 @@ try {
           const rows=Array.from({length:Math.min(100,total-args.p_offset)},(_,i)=>{
             const n=args.p_offset+i+1
             return {rank_position:n,user_id:n===own?sub:'user-'+n,username:n===own?'AeroPilot':names[n-1]??'Run'+n,
-              metric_value:8100+13*(n-1),races_count:1,wins_count:1,look:n<=3?encodePodiumLook(leaders[n-1]):null}
+              metric_value:8100+13*(n-1),races_count:1,wins_count:1,look:n<=3&&leaders[n-1]?encodePodiumLook(leaders[n-1]):null}
           })
           return send({total,rows,revision:'a'.repeat(32)})
         }
@@ -133,7 +134,65 @@ try {
     if(avoid.length)await unobstructed(...avoid)
     else await near(x,y)
   }
-  if(alley){
+  if(medals){
+    const podium=page.locator('.ranking-podium')
+    const verify=async(hasRunner)=>{
+      const awards=await podium.locator('.podium-place').evaluateAll(places=>places.map(place=>{
+        const medal=place.querySelector('.podium-medal')
+        const figure=place.querySelector('.podium-figure').getBoundingClientRect()
+        const box=medal.getBoundingClientRect()
+        const button=place.querySelector('.soc-versus svg')?.getBoundingClientRect()
+        return {
+          rank:Number(place.dataset.place),name:medal.getAttribute('aria-label'),
+          cups:place.querySelectorAll('.podium-trophy').length,
+          ribbon:getComputedStyle(medal.querySelector('.podium-band')).display!=='none',
+          overlaps:!!button && box.right>button.left && box.left<button.right && box.bottom>button.top && box.top<button.bottom,
+          centre:(box.top+box.height*.61-figure.top)/figure.height,
+          offset:Math.abs(box.left+box.width/2-figure.left-figure.width/2)/figure.height,
+        }
+      }))
+      assert.equal(awards.length,3)
+      for(const {rank,name,cups,ribbon,overlaps,centre,offset} of awards){
+        assert.equal(name,['Goldmedaille','Silbermedaille','Bronzemedaille'][rank-1])
+        assert.equal(cups,rank===1?1:0)
+        assert.equal(ribbon,hasRunner)
+        assert.equal(overlaps,false,'Medal overlaps the comparison button at rank '+rank)
+        if(hasRunner)assert.ok(centre>.29 && centre<.4 && offset<.065,'Check neckline at rank '+rank)
+      }
+    }
+    const ceremony=async(name,model)=>{
+      await page.goto(origin+'/leaderboard?distance=60&all=1')
+      await podium.waitFor()
+      if(model!==null){
+        const winner=page.locator('.podium-champion[data-model="'+model+'"]')
+        // The three meshes and raised-arm pose share the software GPU.
+        await Promise.all([
+          winner.waitFor({timeout:60000}),
+          page.waitForFunction(()=>document.querySelectorAll('.podium-runner image').length===3,null,{timeout:60000}),
+        ])
+        await winner.evaluate(el=>el.decode())
+      }else await page.locator('.podium-crest:visible').nth(2).waitFor()
+      await page.evaluate(()=>document.fonts.ready)
+      await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
+      await page.waitForTimeout(300)
+      await verify(model!==null)
+      await podium.screenshot({path:resolve(out,name+'.jpg'),quality:96})
+    }
+    await ceremony('gold',0)
+    await capture('ranking')
+    await page.setViewportSize({width:320,height:568})
+    await page.waitForTimeout(300)
+    await verify(true)
+    await podium.screenshot({path:resolve(out,'compact.jpg'),quality:96})
+    await page.setViewportSize({width:440,height:956})
+    leaders.splice(0,2,leaders[1],leaders[0])
+    await ceremony('gold-alt',1)
+    leaders.fill(null)
+    own=280
+    await ceremony('initials',null)
+    assert.deepEqual(errors,[])
+    console.log('Podium 390, 320, 440 and private looks OK')
+  }else if(alley){
     const {createDistrict}=await import('./street-qa-district.mjs')
     const {crownVertices}=await import('../src/lib/mapArchitectureShader.ts')
     const {mapCanvasSize}=await import('../src/components/map/mapSun.ts')
