@@ -35,6 +35,10 @@ Als nächste Idee bietet sich eine freiwillige Verfolgung des Runners an. [Organ
 
 Im lokalen Chromium-Test versperrte die Chatblase zunächst Start A. Nach der Korrektur blieben beide Griffe der 119-m-Teststrecke in beiden Richtungen erreichbar. Nach schnellem Ziehen erhielt der 3D-Schalter gelegentlich nur die Berührung ohne Klick. Nur bei einer laufenden Ziehgeste unterbindet die Blase jetzt die Standardbewegung des Browsers mit einem Finger. Der erste Tipp auf den Schalter funktionierte in zwei Wiederholungen. Bei 320 und 390 Pixeln funktionierten auch Abbrechen, Ausblenden und Öffnen der Lobby. Offene Geräteprüfung siehe [Schritte 62 bis 64](street-qa.md#persönlicher-runner-und-chat-im-lokalen-designzweig).
 
+Bei gesperrtem Standort soll die Nachrichtenvorschau den GPS-Hinweis und „Standort erneut prüfen“ freilassen. Die frühere Menüprüfung verlangte bei einer rechts oben gespeicherten Blase dieselbe Position mitten in der Kartenkopfzeile. Der neue Test prüft stattdessen den Abstand zur Meldung und die Erreichbarkeit der Schalter. In den Einstellungen gilt danach wieder die genaue gespeicherte Position.
+
+Lokaler Prüfstand vom 30.12.2026 mit synthetischen Karten und Positionen. Beim Verschieben um 12 Pixel in 2D blieben alle vier sichtbaren Namen am jeweiligen Straßenabschnitt. Der simulierte Radius von 12 Metern ergab auf der Hauptkarte in 3D einen Durchmesser von rund 58 × 28 Pixeln, in 2D von 58 × 58 Pixeln. 3.528 Node-Tests, Typprüfung, Offline- und Street-Build bestanden. Von 83 Prüfungen der iOS-Paketdateien bestanden 81, zwei wurden mangels Swift-Compiler übersprungen. Der Stand ist nicht in TestFlight 1500 enthalten.
+
 ### Straßennamen und Streckenkarte
 
 Der lokale Entwurf verwendet die [Namensebenen des Liberty-Stils](https://github.com/hyperknot/openfreemap-styles/blob/006ea5796803ba2df4330888836cb0a8f17473b4/styles/liberty/style.json) für Wege, Haupt- und Nebenstraßen. Die vorherige Farbregel erfasste diese Ebenen nicht. Bloß größere Abstände ließen dieselbe Straße auf mehreren Kacheln wiederholt erscheinen.

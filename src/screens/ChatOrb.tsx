@@ -31,7 +31,7 @@ export function MenuChatOrb({userId,session}:Props) {
       setNav(pathname==='/rivals'?document.querySelector('.rival-nav'):null);
       setEventPanel(pathname==='/map'?document.querySelector('.runnit-gl-race-popup.event-landing'):null);
       const tools=pathname==='/map'?[...document.querySelectorAll(
-        '.runnit-arcade-map-header,.runnit-map-locate-slot button,.runnit-gl-tilt-button,.map-compass,.st-gps-refresh')]:
+        '.runnit-arcade-map-header,.runnit-map-locate-slot button,.runnit-gl-tilt-button,.map-compass,.st-gps-refresh,.runnit-map-alerts')]:
         pathname==='/routes'?[...document.querySelectorAll(
           '.rt-editor :is(.rt-titlebar,.rt-switch,.rt-map-tools,.rt-locate,.rt-attribution,.rt-retry,.rt-manual,'+
           '.rt-map .rt-pin,.rt-map .rt-position,.rt-map .map-athlete,'+

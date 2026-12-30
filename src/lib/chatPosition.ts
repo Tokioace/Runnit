@@ -112,6 +112,11 @@ export function clearChatCorner(point:ChatPoint,corner?:ChatCorner):ChatPoint {
     const below=Math.max(...mapTools.map(box=>box.bottom))+10;
     if(mapTools.length && below<=area.top+area.height && clear(left,below))
       return moveChat(point,left-x,below-y,area);
+    // A tile-only warning is docked at the bottom, leaving room between
+    // the two rows of camera controls and the warning itself.
+    if(!panel && !course)for(const top of mapTools.map(box=>box.bottom+10).sort((a,b)=>a-b))
+      if(top>=area.top && top<=area.top+area.height && clear(left,top))
+        return moveChat(point,left-x,top-y,area);
     // A compact portrait may not fit a full bubble between tools and card.
     // Stay on a free outer edge above it, without moving onto the beacon.
     const above=Math.max(area.top,(panel?.top??y+diameter+12)-diameter-12);

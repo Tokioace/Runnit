@@ -110,6 +110,19 @@ test('a bubble displaced by Locate, tilt or compass clears every other map contr
   assert.equal(positions.clearChatCorner(positions.chatSpawn,corner),positions.chatSpawn)
 })
 
+test('location guidance and a bottom tile warning leave the preferred map side intact',()=>{
+  const area={left:12,top:12,width:314,height:702},diameter=52
+  const mapTools=[{left:0,right:390,top:0,bottom:120},{left:317,right:365,top:124,bottom:172}]
+  const preferred=Object.freeze({x:298/314,y:23/702})
+  for(const [top,bottom,expected] of [[184,480,490],[665,723,182]]){
+    const alert={left:12,right:378,top,bottom}
+    const moved=positions.clearChatCorner(preferred,{area,diameter,mapTools:[...mapTools,alert]})
+    assert.equal(moved.x,preferred.x)
+    assert.equal(Math.round(area.top+moved.y*area.height),expected)
+    assert.equal(positions.clearChatCorner(preferred,{area,diameter}),preferred)
+  }
+})
+
 test('A/B editor clears coordinate entry and map tools without rewriting a resting bubble',()=>{
   // 390×844, two stops, current GPS fix. The manual editor shrinks the
   // map and moves the coordinate summary directly under the default orb.

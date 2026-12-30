@@ -1707,6 +1707,18 @@ try {
       }
       await orb.locator('strong').waitFor()
       if(menu==='coach')await unobstructed(crew,'.sr-head .sr-area')
+      else if(menu==='map'){
+        // The saved point is in the map header. The no-GPS and no-tiles
+        // panel also needs to stay readable. Settings restores the exact point.
+        await page.locator('.runnit-map-alerts .runnit-tile-alert').waitFor()
+        await page.locator('.runnit-map-alerts p').waitFor()
+        await capture('location-hint')
+        const panel=await page.locator('.runnit-map-alerts').boundingBox()
+        const ball=await orb.boundingBox()
+        await near(336,panel.y+panel.height+10+ball.height/2)
+        await unobstructed('.runnit-map-locate-slot button','.runnit-gl-tilt-button',
+          '.runnit-map-alerts [role=alert]:not(.runnit-tile-alert) button','.runnit-tile-alert button')
+      }
       else await near(336,61)
       assert.equal(await orb.count(),1)
       assert.ok(await orb.evaluate(el=>{
