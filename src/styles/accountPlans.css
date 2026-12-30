@@ -71,7 +71,6 @@
 }
 @media(max-height:600px) and (orientation:portrait) {
   .account-plans:has(form) .soc-head > div {margin-top:24vw;gap:3px}
-  .account-plans:has(form) .soc-head h1 {font-size:2rem}
   .account-plans :is(.plan-board:has(form),form) {gap:6px}
   .account-plans .plan-board header.plan-rematch {min-height:48px;row-gap:2px}
   .account-plans .plan-duel-time {padding:0;background:none;box-shadow:none}
@@ -81,7 +80,6 @@
      Larger text, extra proposals and long names can still expand the page. */
   .account-plans:has(.plan-track) .soc-head {min-height:0}
   .account-plans:has(.plan-track) .soc-head > div {margin-top:clamp(60px,calc(30dvh - 106px),28vw);gap:3px}
-  .account-plans:has(.plan-track) .soc-head h1 {font-size:1.9rem}
   .account-plans .plan-board:has(.plan-track) {gap:5px}
   .account-plans .plan-board:has(.plan-track) :is(.plan-track,.plan-slot) {padding-block:6px}
   .account-plans .plan-board:has(.plan-track) > p {margin-block:0;text-wrap:pretty}

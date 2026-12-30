@@ -178,7 +178,7 @@ try {
     const checkButtons=scene==='check-in'||scene==='check-in-denied'
     const summaries={'plans-outgoing':2,'plans-accepted':1,'plans-four':4}
     const slotCount=summaries[scene]
-    const sizes=checkButtons||slotCount?[[440,956],[375,667],[390,844],[320,568]]:[[390,844],[320,568]]
+    const sizes=checkButtons||slotCount||scene==='plans-empty'?[[440,956],[375,667],[390,844],[320,568]]:[[390,844],[320,568]]
     for(const [width,height] of sizes){
       await page.setViewportSize({width,height})
       await page.evaluate(async()=>{
@@ -187,6 +187,18 @@ try {
         await Promise.all([...document.images].filter(el=>el.currentSrc).map(el=>el.decode()))
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
+      if(scene==='plans-empty'){
+        await page.locator('.chat-orb').waitFor()
+        const clear=await panel.evaluate(el=>{
+          const orb=document.querySelector('.chat-orb').getBoundingClientRect()
+          return [...el.querySelectorAll('h1,button,a,.plan-picker')].every(item=>{
+            const b=item.getBoundingClientRect()
+            return !b.width || orb.right+5<b.left || orb.left-4>b.right || orb.bottom+4<b.top || orb.top-6>b.bottom
+          })
+        })
+        if(!clear)await page.screenshot({path:resolve(output,'covered-'+width+'.png')})
+        assert.ok(clear,'Planner title or input obscured by the bubble at '+width)
+      }
       if(checkButtons||slotCount){
         const dock=await page.locator('.aero-dock').boundingBox()
         const targets=checkButtons?panel.locator('.plan-check button'):calendar

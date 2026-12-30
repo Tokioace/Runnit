@@ -2434,8 +2434,13 @@ async function exerciseDuels(browser,root,output) {
             probes++
             return route.fulfill({json:'runnit/sprint-60-v1'})
           }
-          if(shared && (ranking||fitting) && isInboxRPC(path))
+          // The bubble can check its counters while the map restores the
+          // match. Only authenticated totals are allowed, never a thread.
+          const menuRead=fitting || ranking || !duel.start_at
+          if((menuRead || planning) && isInboxRPC(path))
             return unavailableInbox(route,{user,access_token:token},'summary',failures)
+          if(menuRead && path==='/auth/v1/user' && req.method()==='GET' && !url.search)
+            return route.fulfill({json:user})
           if(!accepted && actor===peer && duel.status==='completed' &&
              path==='/rest/v1/ghost_run_sessions' && req.method()==='GET' &&
              url.searchParams.get('user_id')==='eq.'+actor)return route.fulfill({json:[]})
@@ -2515,6 +2520,16 @@ async function exerciseDuels(browser,root,output) {
                 failures.push('Unexpected shared replay request: '+req.postDataJSON()?.p_action)
                 return route.abort()
               }
+            }
+            if(ranking && path==='/rest/v1/rpc/list_runnit_sprint_page'){
+              const expected={p_offset:0,p_scope:'global',p_city:null,p_country:null,p_distance_m:60}
+              if(!isDeepStrictEqual(req.postDataJSON(),expected) || duel.status!=='completed' || results.size!==2)
+                failures.push('Unexpected post-finish sprint page request')
+              rankingReads++
+              return route.fulfill({json:{total:1,revision:'a'.repeat(32),rows:[
+                {rank_position:1,user_id:host,username:names[host],metric_value:results.get(host).time_ms,
+                  races_count:1,wins_count:1,look:null},
+              ]}})
             }
             if(ranking && path==='/rest/v1/rpc/list_beta_runnit_records'){
               const args=req.postDataJSON()
@@ -3203,6 +3218,10 @@ async function exerciseDuels(browser,root,output) {
               await planner.locator('form').waitFor()
               assert.equal(page.url(),origin+'/rivals?tab=calendar&plan=1')
               assert.equal(await planner.locator('.plan-board h2 bdi').textContent(),names[other])
+              // Include the icon at the right edge, not just the input centre.
+              const bubble=await page.locator('.chat-orb').boundingBox()
+              const picker=await planner.locator('.plan-picker').first().boundingBox()
+              assert.ok(bubble && picker && bubble.y+bubble.height+4<picker.y,'Bubble overlaps the rematch date picker')
               assert.deepEqual(await planner.locator('.soc-tabs button[aria-pressed="true"]').allTextContents(),[distance+' m'])
               const reference=planner.locator('.plan-duel-time')
               const ownTime=reference.locator('strong')
