@@ -24,12 +24,14 @@ export function MenuChatOrb({userId,session}:Props) {
   const [blocked,block]=useState(()=>!!document.querySelector(occupied));
   const [eventPanel,setEventPanel]=useState<Element|null>(null);
   const [mapTools,setMapTools]=useState<readonly Element[]>([]);
+  const [nav,setNav]=useState<Element|null>(null);
   useLayoutEffect(()=>{
     const update=()=>{
       block(!!document.querySelector(occupied));
+      setNav(pathname==='/rivals'?document.querySelector('.rival-nav'):null);
       setEventPanel(pathname==='/map'?document.querySelector('.runnit-gl-race-popup.event-landing'):null);
       const tools=pathname==='/map'?[...document.querySelectorAll(
-        '.runnit-map-locate-slot button,.runnit-gl-tilt-button,.map-compass,.st-gps-refresh')]:[];
+        '.runnit-arcade-map-header,.runnit-map-locate-slot button,.runnit-gl-tilt-button,.map-compass,.st-gps-refresh')]:[];
       setMapTools(current=>current.length===tools.length && current.every((el,i)=>el===tools[i])?current:tools);
     };
     update();
@@ -42,16 +44,27 @@ export function MenuChatOrb({userId,session}:Props) {
     return ()=>observer.disconnect();
   },[pathname]);
   const inbox=useRivalInbox(userId,session,'summary',!blocked);
-  return blocked?null:<ChatOrb userId={userId} session={session} inbox={inbox} eventPanel={eventPanel} mapTools={mapTools}/>;
+  return blocked?null:<ChatOrb userId={userId} session={session} inbox={inbox} eventPanel={eventPanel} mapTools={mapTools} nav={nav}/>;
 }
 
-export function ChatOrb({userId,session,inbox,eventPanel,mapTools}:Props & {inbox?:RivalInbox;eventPanel?:Element|null;mapTools?:readonly Element[]}) {
+// Reuse the account-bound totals. No contact list, calendar or thread is
+// opened just to explain a combined Home notification on the Rivals hub.
+function navBadge(nav:Element|null|undefined,slot:string,total:number,label:string) {
+  const target=total>0 && nav?.querySelector('.rival-'+slot+'-count');
+  return target?createPortal(<>
+    <strong aria-hidden="true">{total>99?'99+':total}</strong>
+    <span className="sr-only">{label}</span>
+  </>,target,slot):null;
+}
+
+export function ChatOrb({userId,session,inbox,eventPanel,mapTools,nav}:Props & {
+  inbox?:RivalInbox;eventPanel?:Element|null;mapTools?:readonly Element[];nav?:Element|null;
+}) {
   const navigate=useNavigate();
   const {pathname,search}=useLocation();
   const area=useRef<HTMLDivElement>(null);
   const [point,move]=useState(()=>chatPosition(userId,session)??chatSpawn);
   const [corner,setCorner]=useState<ChatCorner>();
-  const [badgeSlot,setBadgeSlot]=useState<Element|null>(null);
   const [hidden,hide]=useState(()=>isChatDismissed(session));
   const [target,setTarget]=useState<'ready'|'over'|'gone'>();
   const [expired,expire]=useState(false);
@@ -76,9 +89,6 @@ export function ChatOrb({userId,session,inbox,eventPanel,mapTools}:Props & {inbo
   // from the previous screen must not open a thread or save a drag here.
   useLayoutEffect(()=>{cancelGesture();},[pathname,search]);
   useLayoutEffect(()=>{
-    // When dismissed, move just the count to the fixed inbox shortcut.
-    // Share the orb's session-scoped subscriptions, never poll a second time.
-    setBadgeSlot(hidden && pathname==='/rivals'?document.querySelector('.rival-inbox-count'):null);
     const root=area.current,orb=root?.querySelector('.chat-orb');
     const crew=document.querySelector('.sr-bar .sr-icon:last-child');
     const socialTitle=document.querySelector(':is(.account-rivals,.account-social) .soc-head h1');
@@ -153,6 +163,7 @@ export function ChatOrb({userId,session,inbox,eventPanel,mapTools}:Props & {inbo
     notifyArrival();
   },[session,latest]);
   if(expired || session.aborted)return null;
+  const {requests=0,plans=0}=inbox??{};
   const label=unread===1?'1 neue Nachricht':unread+' neue Nachrichten';
   const displayed=gesture.current?.drag ? point : clearChatCorner(point,corner);
   const {x,y}=displayed;
@@ -251,8 +262,9 @@ export function ChatOrb({userId,session,inbox,eventPanel,mapTools}:Props & {inbo
         {label}<bdi>{inbox.preview}</bdi>
       </span>}
     </button>}
-    {hidden && badgeSlot && unread>0 && createPortal(
-      <strong aria-label={label}>{unread>99?'99+':unread}</strong>,badgeSlot)}
+    {hidden && navBadge(nav,'inbox',unread,label)}
+    {navBadge(nav,'request',requests,requests===1?'1 Kontaktanfrage':requests+' Kontaktanfragen')}
+    {navBadge(nav,'plan',plans,plans===1?'1 Terminanfrage':plans+' Terminanfragen')}
     {target && <div className="orb-drop" aria-hidden="true"
       onAnimationEnd={event=>{if(event.animationName==='orb-burst')setTarget(undefined);}}>
       <X strokeWidth={3} size={31}/>

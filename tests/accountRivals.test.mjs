@@ -109,6 +109,10 @@ test('Rivals, calendar and Crew expose the hub links, contacts stays focused',()
       continue;
     }
     assert.ok(nav,location);
+    for (const detail of ['request','plan']) {
+      assert.equal(nav.includes('rival-'+detail+'-count'),!tab)
+      assert.equal(nav.includes('aria-describedby="rival-'+detail+'s"'),!tab)
+    }
     assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m=>m[1]),[
       '/rivals?tab=contacts&amp;open=inbox','/rivals?tab=contacts','/rivals?tab=crew','/rivals?tab=calendar',
     ]);

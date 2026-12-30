@@ -11,16 +11,20 @@ type Section='contacts'|'calendar'|'crew';
 export function RivalNav({current}:{current?:Section}){
   return <nav className="rival-nav" aria-label="Rivalen">
     <Link to="/rivals?tab=contacts&open=inbox" state={{fromRivals:true}}>
-      <MessageCircleMore size={22} aria-hidden/>Chat-Lobby<span className="rival-inbox-count"/>
+      <MessageCircleMore size={22} aria-hidden/>Chat-Lobby<span className="rival-nav-count rival-inbox-count"/>
     </Link>
-    <Link to="/rivals?tab=contacts" aria-current={current==='contacts'?'page':undefined}>
+    <Link to="/rivals?tab=contacts" aria-current={current==='contacts'?'page':undefined}
+      aria-label="Kontakte" aria-describedby={current?undefined:'rival-requests'}>
       <UsersRound size={22} aria-hidden/>Kontakte
+      {!current && <span id="rival-requests" className="rival-nav-count rival-request-count"/>}
     </Link>
     <Link to="/rivals?tab=crew" aria-current={current==='crew'?'page':undefined}>
       <Shield size={22} aria-hidden/>Crews
     </Link>
-    <Link to="/rivals?tab=calendar" aria-current={current==='calendar'?'page':undefined}>
+    <Link to="/rivals?tab=calendar" aria-current={current==='calendar'?'page':undefined}
+      aria-label="Termine" aria-describedby={current?undefined:'rival-plans'}>
       <CalendarDays size={21} aria-hidden/>Termine
+      {!current && <span id="rival-plans" className="rival-nav-count rival-plan-count"/>}
     </Link>
   </nav>;
 }

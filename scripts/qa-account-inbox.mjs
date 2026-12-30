@@ -276,7 +276,7 @@ async function exercise(width,height){
             assert.deepEqual(args,{p_user_id:identity,p_action:action,p_peer_id:null,p_version:null,p_through:null})
             if(action==='list')assert.ok(calls.includes(stage+':contacts'))
             calls.push(stage+':'+action)
-            if(homeTotals && stage==='updated')return send({ok:true,...homeTotals,threads:[],
+            if(homeTotals && (stage==='updated'||rivals && stage==='home'))return send({ok:true,...homeTotals,threads:[],
               latest_us:homeTotals.unread?1798560000000000:null})
             if(legacy)return send({ok:true,requests:1,plans:1,
               unread:legacyThreads.reduce((n,t)=>n+t.unread,0),threads:action==='list'?legacyThreads:[]})
@@ -550,6 +550,20 @@ async function exercise(width,height){
       },identity)
       const nav=page.locator('.rival-nav')
       const orb=page.locator('.chat-orb')
+      const contactsLink=nav.getByRole('link',{name:'Kontakte',exact:true})
+      const calendarLink=nav.getByRole('link',{name:'Termine',exact:true})
+      const checkCounts=async (requests,plans)=>{
+        assert.equal(await contactsLink.getAttribute('href'),contacts)
+        assert.equal(await calendarLink.getAttribute('href'),'/rivals?tab=calendar')
+        for(const [link,slot,value] of [[contactsLink,'request',requests],[calendarLink,'plan',plans]]){
+          const badge=link.locator('.rival-'+slot+'-count > strong')
+          if(value)await badge.waitFor()
+          assert.deepEqual(await badge.allTextContents(),value?[String(value)]:[])
+          const label=slot==='request'?'Kontaktanfrage':'Terminanfrage'
+          const description=await link.evaluate(el=>document.getElementById(el.getAttribute('aria-describedby'))?.querySelector('.sr-only')?.textContent)
+          assert.equal(description,value?value+' '+label+(value===1?'':'n'):undefined)
+        }
+      }
       const checkBar=async()=>{
         const links=nav.getByRole('link')
         assert.equal(await links.count(),4)
@@ -570,6 +584,38 @@ async function exercise(width,height){
         }),'Default orb covers a menu control or title')
       }
       const pause=async()=>{if(film)await page.waitForTimeout(1400)}
+      if(!film){
+        // Distinct values catch interchanged badges. Home and Rivals must
+        // each use their existing summary, with no thread or contact list.
+        homeTotals={requests:1,plans:3,unread:2}
+        await checkHome(6)
+        const posts=[]
+        const watch=req=>{
+          if(req.method()==='POST')posts.push(new URL(req.url()).pathname.split('/').pop()+':'+req.postDataJSON().p_action)
+        }
+        page.on('request',watch)
+        await bell(6).tap()
+        await page.waitForURL(origin+'/rivals')
+        await page.locator('.account-rivals').getByText(/Nach deinem ersten/).waitFor()
+        await checkCounts(1,3)
+        await orb.locator('strong').filter({hasText:/^2$/}).waitFor()
+        await capture(null,'Rivalen-gemischt')
+        await checkBar()
+        page.off('request',watch)
+        assert.deepEqual(posts.sort(),['rival_crew_inbox:list','rival_inbox:activity'])
+        await untouched()
+        // A fresh summary after reconnect must retire both badges without
+        // changing either destination. The chat count remains independent.
+        await context.setOffline(true)
+        await orb.locator('strong').waitFor({state:'detached'})
+        homeTotals={requests:0,plans:0,unread:2}
+        await context.setOffline(false)
+        await orb.locator('strong').filter({hasText:/^2$/}).waitFor()
+        await checkCounts(0,0)
+        await capture(null,'Rivalen-ohne-Hinweise')
+        await untouched()
+        homeTotals=undefined
+      }
       await page.goto(origin+home)
       await page.locator('.aero-dock a[href="/rivals"]').tap()
       await page.locator('.account-rivals').getByText(/Nach deinem ersten/).waitFor()
@@ -588,7 +634,7 @@ async function exercise(width,height){
         await capture(null,'Rivalen-zurueck')
         await checkBar()
         stage='contacts'
-        await nav.getByRole('link',{name:'Kontakte'}).tap()
+        await contactsLink.tap()
         await checkDirectory()
         await orb.locator('strong').filter({hasText:/^2$/}).waitFor()
         await capture(null,'Kontakte-mit-Blase')
@@ -630,7 +676,7 @@ async function exercise(width,height){
       assert.equal(await orb.count(),0)
       await pause()
       stage='contacts'
-      await nav.getByRole('link',{name:'Kontakte'}).tap()
+      await contactsLink.tap()
       await checkDirectory()
       await capture(null,'Kontakte')
       assert.equal(await orb.count(),0)
