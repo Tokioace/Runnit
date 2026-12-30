@@ -13,15 +13,7 @@ const center={latitude:48.761,longitude:10.237}
 const style='https://tiles.openfreemap.org/styles/liberty'
 const backend='https://runnit-preview.invalid'
 
-// The pinned reference harness can pass its archived district factory, which
-// resolves the vector-tile libraries from the isolated lockfile installation.
-export async function captureMapStates(page,origin,capture,factory,legacy=false,delays) {
-  const createDistrict=factory??(await import('./street-qa-district.mjs')).createDistrict
-  const district=createDistrict(origin,center,{overview:!factory})
-  const context=page.context()
-  const fixture=route=>district.handle(route)
-  await context.route(style,fixture)
-  await context.route(origin+'/qa/**',fixture)
+async function installMapFix(page,legacy){
   await page.addInitScript(({position,legacy})=>{
     if(!['/map','/leaderboard'].includes(location.pathname))return
     const watches=new Map()
@@ -49,6 +41,18 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false,
     window.qaMapWatches=()=>[...watches.keys()]
     window.qaLocationRequests=()=>requests
   },{position:center,legacy})
+}
+
+// The pinned reference harness can pass its archived district factory, which
+// resolves the vector-tile libraries from the isolated lockfile installation.
+export async function captureMapStates(page,origin,capture,factory,legacy=false,delays) {
+  const createDistrict=factory??(await import('./street-qa-district.mjs')).createDistrict
+  const district=createDistrict(origin,center,{overview:!factory})
+  const context=page.context()
+  const fixture=route=>district.handle(route)
+  await context.route(style,fixture)
+  await context.route(origin+'/qa/**',fixture)
+  await installMapFix(page,legacy)
 
   const button=name=>page.getByRole('button',{name,exact:true})
   const fix=accuracy=>page.evaluate(value=>window.qaMapAccuracy(value),accuracy)
@@ -489,11 +493,6 @@ async function checkHostRecovery(page,origin,capture,session){
   const attempts=[]
   const cancellations=[]
   let owned,online=false
-  // Retire only the two local fixtures from the preceding join scenario.
-  await page.evaluate(id=>{
-    localStorage.removeItem('runnit:active-duel:v1:'+id)
-    localStorage.removeItem('runnit:pending-finish:v1:'+id)
-  },owner)
   const intercept=async route=>{
     const request=route.request()
     const params=new URL(request.url()).searchParams
@@ -1030,9 +1029,13 @@ async function main(){
       errors.push(req.method()+' '+url.origin+' '+req.resourceType())
       return route.abort()
     })
-    const page=await context.newPage()
-    page.setDefaultTimeout(15000)
-    page.on('pageerror',err=>errors.push(err.name))
+    const newPage=async()=>{
+      const tab=await context.newPage()
+      tab.setDefaultTimeout(15000)
+      tab.on('pageerror',err=>errors.push(err.name))
+      return tab
+    }
+    let page=await newPage()
     const fixStyles=new Map()
     const lockedStyles=new Map()
     const capture=scene=>watchBrowserProgress('map',scene,async step=>{
@@ -1223,6 +1226,17 @@ async function main(){
       assert.equal(lookups,0,'Map entry must not query IP geolocation, reverse geocoding or city rankings')
       if(legacy){
         assert.ok(hostQueries>0,'Missing host nickname query')
+        // Retire only the two local fixtures from the preceding join scenario.
+        await page.evaluate(id=>{
+          localStorage.removeItem('runnit:active-duel:v1:'+id)
+          localStorage.removeItem('runnit:pending-finish:v1:'+id)
+        },session.user.id)
+        // The join scenarios keep several WebGL scenes alive in Chromium's
+        // navigation history. Release their renderer before starting a new
+        // independent host scenario. Keep the same account and HTTP guards.
+        await page.close()
+        page=await newPage()
+        await installMapFix(page,legacy)
         await checkHostRecovery(page,origin,capture,session)
         await checkPairDuringCreation(page,origin,root,output,session)
       }

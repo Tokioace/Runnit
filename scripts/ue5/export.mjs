@@ -22,7 +22,7 @@ assert.equal((await readdir(output)).length,0,'Choose an empty export directory'
 const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
 const origin='http://127.0.0.1:4173'
 const modules=new Map()
-for(const path of ['/studio/garments.ts','/settings.ts']){
+for(const path of ['/studio/garments.ts','/studio/legacyPortrait.ts','/settings.ts']){
   const source=await readFile(new URL('../../src/street/motion'+path,import.meta.url),'utf8')
   modules.set(origin+path,stripTypeScriptTypes(source))
 }
