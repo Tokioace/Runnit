@@ -1,3 +1,4 @@
+import {sceneOffset,setSceneTime} from './qa-scene-time.mjs'
 // Offline integrated test, built with VITE_RUNNIT_PODIUM_ENABLED=true.
 // No real account, data, location, ranking changes or notifications.
 import { createRequire } from 'node:module'
@@ -18,6 +19,12 @@ const regionConsent=process.argv.includes('--region-consent')
 const regions=regionConsent||process.argv.includes('--regions')
 const regionsOff=process.argv.includes('--regions-off')
 const noWebGL=process.argv.includes('--no-webgl')
+const weather=process.argv.includes('--weather')
+const relief=process.argv.includes('--relief')
+const trafficClip=process.argv.includes('--traffic')
+const climate=weather||relief||trafficClip||process.argv.includes('--sky')
+const follow=process.argv.includes('--follow')
+const lights=process.argv.includes('--lights')
 const turning=process.argv.includes('--turn')
 const eventFlight=journey || process.argv.includes('--event')
 const collide=process.argv.includes('--collide')
@@ -32,7 +39,7 @@ const portrait=(eventFlight||editorMap) && process.argv.includes('--compact')?{w
   eventFlight && process.argv.includes('--large')?{width:440,height:956}:{width:390,height:844}
 const wide=eventFlight && process.argv.includes('--landscape')
 const viewport=wide?{width:portrait.height,height:portrait.width}:portrait
-const streetNames=editorMap||process.argv.includes('--street-names')
+const streetNames=climate||editorMap||process.argv.includes('--street-names')
 const alley=eventFlight||turning||streetNames||process.argv.includes('--alley')
 const root=resolve(process.argv[2]||'dist')
 const out=resolve(process.argv[3])
@@ -46,14 +53,17 @@ const session_id='20000000-0000-4000-8000-000000000001'
 const session={access_token:'header.'+Buffer.from(JSON.stringify({sub,session_id})).toString('base64url')+'.sig',
   refresh_token:'local-fixture',expires_at:Math.floor(Date.now()/1000)+3600,
   user:{id:sub,user_metadata:{display_name:'AeroPilot'},app_metadata:{provider:'email'},aud:'authenticated'}}
-const look={...teamLook(1,true),face:3,hair:7,tint:1,skin:2,accent:1}
+const neon=climate&&process.argv.includes('--neon')
+const look=neon?{...teamLook(0,false),face:5,hair:8,tint:5,top:4,legs:2,shoes:5,fabric:4,accent:3}:
+  {...teamLook(1,true),face:3,hair:7,tint:1,skin:2,accent:1}
 const leaders=[teamLook(0,false),look,{...teamLook(1,false),skin:4,hair:9,face:4,top:4,accent:2,fabric:1}]
 const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try {
   const context=await browser.newContext({viewport,hasTouch:true,isMobile:true,
-    reducedMotion:turning||(eventFlight&&!still)?'no-preference':'reduce',serviceWorkers:'block',deviceScaleFactor:medals?3:turning?1.5:alley||savedLook||scrollbar?2:1})
+    reducedMotion:follow||lights||turning||(eventFlight&&!still)?'no-preference':'reduce',serviceWorkers:'block',deviceScaleFactor:medals?3:turning?1.5:alley||savedLook||scrollbar?2:1})
   const page=await context.newPage()
+  if(sceneOffset)await page.addInitScript(setSceneTime,sceneOffset)
   page.setDefaultTimeout(eventFlight||streetNames?90000:25000)
   let viewer=session
   let published=null,own=2,navigationOnly=false,total=291
@@ -1144,6 +1154,16 @@ try {
       for(const pin of await pins.all())await reachable(pin)
       await unobstructed('.rt-manual summary','.rt-map-tools','.rt-locate')
     }
+    if(lights){
+      const flow=page.locator('.rt-route-lights .rt-course-flow path').first()
+      for(const type of ['start','finish'])await page.locator('.rt-gate-'+type).waitFor({timeout:8000})
+      await flow.waitFor({timeout:8000})
+      assert.equal(await flow.evaluate(el=>getComputedStyle(el).animationName),'rt-route-light-run')
+      const lead=await flow.evaluate(el=>getComputedStyle(el).strokeDashoffset)
+      await page.waitForTimeout(300)
+      assert.notEqual(await flow.evaluate(el=>getComputedStyle(el).strokeDashoffset),lead)
+      console.log('Both glass gates visible and A to B pulse advancing')
+    }
     await capture('editor-ab')
     await checkNames('editor-ab')
     await checkPins()
@@ -1245,7 +1265,10 @@ try {
       return r.fulfill({json:offers})
     })
     await page.addInitScript(({position,crownVertices,turning})=>{
-      const send=success=>success({timestamp:Date.now(),coords:{...position,heading:null,speed:null,altitude:null,altitudeAccuracy:null}})
+      let east=0
+      window.qaWalk=meters=>{east=meters}
+      const send=success=>success({timestamp:Date.now(),coords:{...position,heading:null,speed:null,altitude:null,altitudeAccuracy:null,
+        longitude:position.longitude+east/(111195*Math.cos(position.latitude*Math.PI/180))}})
       Object.defineProperty(navigator,'geolocation',{value:{
         getCurrentPosition:send,
         watchPosition(success){
@@ -1288,6 +1311,18 @@ try {
         return mesh.apply(this,args)
       }
     },{position:center,crownVertices,turning})
+    let code=0,count=0
+    if(climate)await page.route('https://api.open-meteo.com/**',r=>{
+      const req=r.request(),url=new URL(req.url()),q=url.searchParams
+      count++
+      assert.equal(req.method(),'GET')
+      assert.equal(url.pathname,'/v1/forecast')
+      assert.equal(q.get('latitude'),'48.8')
+      assert.equal(q.get('longitude'),'10.2')
+      assert.ok(!req.headers().authorization&&!req.headers().cookie&&!req.headers().referer)
+      return r.fulfill({json:{current:{weather_code:code,time:Math.floor(Date.now()/1000),
+        temperature_2m:code===73?-2:14,wind_speed_10m:17.2}}})
+    })
     await page.goto(origin+'/map')
     await page.locator('.map-athlete[data-live]').waitFor()
     await page.waitForFunction(()=>window.qaDraws>0 && window.qaCrowns>0 && window.qaRunnerPasses===3)
@@ -1295,10 +1330,11 @@ try {
     assert.deepEqual(await athlete.evaluate(el=>[el.width,el.height]),[mapCanvasSize,mapCanvasSize])
     assert.doesNotMatch(await athlete.evaluate(el=>getComputedStyle(el).filter+getComputedStyle(el.parentElement).filter),/drop-shadow/)
     assert.ok(district.buildings>0)
-    if(kit){
+    if(kit||neon){
       // Check the drawn uniforms rather than a second copy of storage.
       const {teamColors}=await import('../src/street/motion/studio/teamLook.ts')
-      const colors=teamColors(kit)
+      const selected=kit??look
+      const colors=teamColors(selected)
       const rgb=hex=>(hex??'#000000').slice(1).match(/../g).map(channel=>parseInt(channel,16))
       const drawn=await athlete.evaluate(canvas=>{
         const gl=canvas.getContext('webgl2'),program=gl.getParameter(gl.CURRENT_PROGRAM)
@@ -1307,15 +1343,123 @@ try {
         return {model:uniform('model'),features:[...uniform('features')],outfit:[...uniform('outfit')].slice(0,3),
           skin:color('skinColor'),hair:color('hairColor'),accent:color('accentColor'),fabric:color('fabricColor')}
       })
-      assert.deepEqual(drawn,{model:kit.model,features:[kit.hair,kit.face,kit.build,kit.accessory],
-        outfit:[kit.top,kit.legs,kit.shoes],skin:rgb(colors.skin),hair:rgb(colors.hair),
+      assert.deepEqual(drawn,{model:selected.model,features:[selected.hair,selected.face,selected.build,selected.accessory],
+        outfit:[selected.top,selected.legs,selected.shoes],skin:rgb(colors.skin),hair:rgb(colors.hair),
         accent:rgb(colors.accent),fabric:rgb(colors.fabric)})
       assert.equal(published,null)
-      console.log('Same private runner confirmed in the Creator, bubble, podium, lobby and map shader')
+      console.log(neon?'Personal kit colours and outfit retained on the map':
+        'Same private runner confirmed in the Creator, bubble, podium, lobby and map shader')
     }
     await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
     await page.locator('.runnit-gl-gps:not([data-warning])').waitFor()
-    if(eventGroup){
+    if(sceneOffset)assert.equal(await page.locator('.maplibregl-canvas-container').first()
+      .evaluate(el=>el.hasAttribute('data-city-night')),['--night','--dusk','--quarter'].some(v=>process.argv.includes(v)))
+    if(climate){
+      const chip=page.locator('.map-weather-switch')
+      await chip.waitFor({timeout:20000})
+      await reachable(chip)
+      await checkNames('sky')
+      await page.waitForTimeout(1700)
+      assert.equal(count,0)
+      if(process.argv.includes('--sunrise'))await page.locator('.map-sun[data-phase=rise]').waitFor()
+      if(process.argv.includes('--sunset'))await page.locator('.map-sun[data-phase=set]').waitFor()
+      if(process.argv.includes('--night')||process.argv.includes('--quarter'))await page.locator('.map-moon').waitFor()
+      await capture('sky')
+      if(relief){
+        const {checkRelief,stopRelief}=await import('./qa-map-relief.mjs')
+        console.log('Relief',await checkRelief(page))
+        await capture('relief')
+        await stopRelief(page)
+      }
+      const traffic=page.locator('.map-air-traffic')
+      const checkTraffic=()=>traffic.evaluate(el=>{
+        const ctx=el.getContext('2d')
+        const pixels=ctx.getImageData(0,0,el.width,el.height).data
+        let lit=0,hash=0
+        for(let i=3;i<pixels.length;i+=4)if(pixels[i]){lit++;hash=(hash+i*pixels[i])>>>0}
+        return {lit,hash,events:getComputedStyle(el).pointerEvents}
+      })
+      const frame=await checkTraffic()
+      console.log('Air traffic',frame,errors)
+      assert.equal(frame.events,'none')
+      assert.ok(frame.lit>20)
+      const choose=async on=>{
+        await chip.tap()
+        const control=page.getByRole('button',{name:on?'Wetter einschalten':'Wetter ausschalten',exact:true})
+        await reachable(control)
+        await control.tap()
+      }
+      if(trafficClip){
+        const {recordStorm}=await import('./qa-map-storm.mjs')
+        code=95
+        await recordStorm(page,out,choose)
+      }else if(weather){
+        for(const [index,[kind,wmo]] of [['rain',61],['snow',73],['storm',95],['fog',45],['overcast',3],['clouds',2],['drizzle',51],['clear',0]].entries()){
+          code=wmo
+          await choose(true)
+          const sky=page.locator('.map-weather-sky')
+          await chip.getByText(code===73?'-2 °C':'14 °C',{exact:false}).waitFor({timeout:18000})
+          assert.equal(count,index+1)
+          if(kind==='clear'){
+            assert.equal(await sky.count(),0)
+          }else{
+            await page.locator('.map-weather-sky[data-kind='+kind+']').waitFor({timeout:5000})
+            assert.equal(await page.locator('.map-sun,.map-moon').count(),0)
+            assert.equal(await sky.evaluate(el=>getComputedStyle(el).pointerEvents),'none')
+            if(kind==='storm')assert.equal(await sky.locator('.map-weather-bolt').count(),1)
+            if(kind==='snow'||kind==='rain')assert.equal(await sky.locator('.map-weather-drops').count(),2)
+          }
+          await capture(kind)
+          await choose(false)
+          await sky.waitFor({state:'detached'})
+          console.log('Weather',kind,'OK')
+        }
+      }
+      assert.deepEqual(errors,[])
+      console.log('Weather consent, simulated conditions and sky OK')
+    }else if(follow){
+      const pin=page.locator('.runnit-gl-gps')
+      const pixel=()=>pin.evaluate(el=>{const b=el.getBoundingClientRect();return b.x+b.width/2})
+      const until=async(target,check)=>{
+        await page.waitForFunction(({target,check})=>{
+          const el=document.querySelector('.runnit-gl-gps')
+          if(!el)return false
+          const b=el.getBoundingClientRect()
+          return (b.x+b.width/2-target)*check>14
+        },{target,check},{timeout:13000,polling:50})
+      }
+      const locate=page.getByRole('button',{name:'Meinen Standort anzeigen'})
+      await page.waitForTimeout(1200)
+      const mid=await pixel()
+      const names=()=>page.locator('.runnit-street-names span').evaluateAll(nodes=>
+        Object.fromEntries(nodes.map(el=>[el.textContent,el.getBoundingClientRect().x])))
+      const before=await names()
+      await page.evaluate(()=>window.qaWalk(16))
+      // Track the actual street movement instead of trying to sample a
+      // transient marker position within a single software-rendered frame.
+      await page.waitForFunction(prev=>[...document.querySelectorAll('.runnit-street-names span')].some(el=>
+        el.getBoundingClientRect().x<prev[el.textContent]-12),before,{timeout:18000})
+      await page.waitForTimeout(1200)
+      console.log('GPS follow px',mid,await pixel(),before,await names())
+      assert.ok(Math.abs((await pixel())-mid)<4,'Runner was not followed')
+      await page.mouse.move(128,321)
+      await page.mouse.down()
+      await page.mouse.move(78,321,{steps:9})
+      await page.waitForTimeout(300)
+      await page.mouse.up()
+      await page.waitForTimeout(1100)
+      await until(mid,-1)
+      const dragged=await pixel()
+      await page.evaluate(()=>window.qaWalk(8))
+      await until(dragged,-1)
+      await page.waitForTimeout(1450)
+      assert.ok((await pixel())<dragged-14,'A new sample undid the drag')
+      await locate.tap()
+      await page.waitForTimeout(2300)
+      assert.ok(Math.abs((await pixel())-mid)<4,'Locate failed to resume tracking')
+      assert.deepEqual(errors,[])
+      console.log('Followed GPS, released camera after a drag, resumed via locate')
+    }else if(eventGroup){
       const live='button.runnit-gl-run.event-beacon:not(.is-demo)'
       const group=page.locator(live+'.is-own.is-run-group[data-group-count="3"]')
       const separate=page.locator(live+':not(.is-run-group):visible')

@@ -6,8 +6,93 @@ const sides=16, bands=8, row=2*(sides+1)+2;
 export const crownVertices=row*bands;
 export const architecture=architectureGLSL+'\n'+roofGLSL;
 
+// Keep the window pattern fixed to the building's existing metre UVs.
+// No frame clock, scrolling texture or extra transparent draw is required.
+export const nightMaterial=`
+vec3 moonlight(vec3 daylightColor){
+  return vec3(.018,.049,.15)+daylightColor*vec3(.18,.32,.49);
+}
+float lightStrip(float distanceToLine,float width){
+  float aa=max(.0001,fwidth(distanceToLine));
+  float edge=max(width,.54*aa);
+  return (1.-smoothstep(edge*.29,edge+aa*.65,abs(distanceToLine)))*min(1.,width*2.7/aa);
+}
+// The roof, podium and tower on one plot share a single accent.
+vec3 nightTrim(){
+  float k=palette.z;
+  if(k<.055)return vec3(1.,.12,.33);
+  if(k<.13)return vec3(.69,.27,1.);
+  if(k>.94)return vec3(.67,1.,.13);
+  return mix(vec3(.13,.58,1.),vec3(.05,1.,.91),k);
+}
+// A tiny centre and a softer falloff, both confined to the actual mesh.
+vec3 beacon(vec2 delta,vec3 tint){
+  vec2 width=max(vec2(1.),.92*fwidth(delta));
+  float d=length(delta/width);
+  float fade=1.-smoothstep(2.,6.,max(width.x,width.y));
+  return fade*(tint*(1.-smoothstep(.0,3.8,d))*.84+
+    (tint+.46)*(1.-smoothstep(.18,1.22,d)));
+}
+vec3 litBays(vec2 grid,vec2 aa){
+  vec2 cell=floor(grid+.5);
+  vec3 h=fract(vec3(cell,palette.z*127.)*vec3(.1031,.1030,.0973));
+  h+=dot(h,h.yzx+33.33);
+  float occupancy=fract((h.x+h.y)*h.z);
+  vec2 size=vec2(.27+.1*palette.z,.29-.08*palette.z);
+  vec2 face=1.-smoothstep(size-.04-aa*.46,size+.04+aa*.46,abs(grid-cell));
+  vec3 light=occupancy>.58+.20*palette.z?vec3(1.,.66,.25):vec3(.21,.85,1.);
+  float on=smoothstep(.19,.42,occupancy);
+  return light*on*(.08+face.x*face.y*(.59+.40*occupancy));
+}
+// Blend whole banks of windows in before individual panes fall below
+// two pixels. Beyond that, keep their average glow instead of aliasing.
+vec3 windows(vec2 grid){
+  vec2 aa=fwidth(grid);
+  float scale=max(aa.x,aa.y);
+  vec3 rooms=litBays(grid,aa);
+  vec3 banks=litBays(grid*.375+.5,aa*.375);
+  vec3 lights=mix(rooms,banks,smoothstep(.27,.58,scale));
+  return mix(lights,vec3(.11,.18,.22),smoothstep(1.05,2.1,scale));
+}
+vec3 crownLights(vec3 glass,vec3 normal){
+  int shape=int(tower.x);
+  float z=local.z;
+  float band=lightStrip(z-.82,.028);
+  float base=lightStrip(z-.15,.021);
+  float ribs=seam(uv.x*12.+.5,.034);
+  vec3 trim=nightTrim();
+  vec3 reflection=glass*glass*vec3(.25,.36,.56);
+  float horizon=z+.24*normal.x-.14*normal.y;
+  float sheen=1.-smoothstep(.0,.24,abs(horizon-.62));
+  vec3 lit=moonlight(glass)+reflection+trim*(.76*band+.51*base+.27*ribs);
+  lit+=vec3(.12,.34,.48)*sheen+vec3(.34,.48,.51)*lightStrip(horizon-.69,.027);
+  if(shape==FIN || shape==COLUMN){
+    float side=smoothstep(.125,.22,uv.y)*(1.-smoothstep(.78,.875,uv.y));
+    lit+=.83*side*windows(vec2(uv.x*20.,(uv.y-.125)*9.));
+  }
+  // Only the tallest component gets a navigation light. Sloping fins
+  // peak at the negative X edge. Round domes converge at the pole.
+  if(tower.y>.98 && int(facade)!=LEAF && shape!=HALO){
+    vec2 delta=(uv-vec2(.5,.875))*vec2(34.,16.);
+    if(shape==ORB || shape==SPIRE)delta=local.xy*7.;
+    if(shape==ARCH)delta=vec2(38.*(uv.x-.25),12.*(z-1.));
+    lit+=beacon(delta,vec3(1.,.12,.20))*smoothstep(.74,.94,z);
+  }
+  return lit;
+}
+vec3 windowLights(vec3 wall,float pane,float story,float t,float flank,float gleam){
+  float visible=smoothstep(.07,.17,t)*(1.-smoothstep(.83,.94,t));
+  vec3 room=moonlight(wall)+wall*.09+visible*windows(vec2(pane,story));
+  room+=vec3(.13,.24,.31)*gleam;
+  float sill=1.-smoothstep(0.,.20,abs(t-.10));
+  float rim=lightStrip(t-.93,.023)+.75*lightStrip(t-.105,.022);
+  float rail=lightStrip(flank-.965,.036);
+  return room+nightTrim()*(.94*rim+.52*rail+.32*sill*sill);
+}
+`;
+
 export const crownVertex=`
-void crown(float height){
+void crown(float height,float datum){
   int ix=clamp(gl_VertexID%${row}-1,0,${row-3});
   float u=float(ix/2)/${sides}.;
   float v=float(gl_VertexID/${row}+ix%2)/${bands}.;
@@ -44,13 +129,14 @@ void crown(float height){
     xy*=radius;
   }
   vec2 p=extent.xy+mat2(extra.x,extra.y,-extra.y,extra.x)*(xy*edge.xy);
-  vec4 foot=matrix*vec4(p,0.,1.);
+  vec4 foot=matrix*vec4(p,datum,1.);
   float rise=mix(edge.z,edge.w,z)*min(height,riseLimit(foot,athlete*.48));
-  world=vec3(p,rise);
+  world=vec3(p,datum+rise);
   gl_Position=matrix*vec4(world,1.);
   local=vec3(xy,z);
   uv=vec2(u,v);
   facade=extent.w;
+  tower=vec2(extent.z,edge.w);
 }
 `;
 

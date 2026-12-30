@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {GeoJSONVT} from '@maplibre/geojson-vt'
 import {fromGeojsonVt} from '@maplibre/vt-pbf'
 
-function district(center,alley,labels){
+function district(center,alley,labels,quarters){
   const xy=([x,y])=>[center.longitude+x/(111195*Math.cos(center.latitude*Math.PI/180)),center.latitude+y/111195]
   const layers={}
   let id=0,seed=2206
@@ -21,11 +21,13 @@ function district(center,alley,labels){
     const [[x,y],[x2]]=points
     const ew=['Seestraße','Bergweg','Sonnenallee','Hafenstraße','Am Stadtpark','Brückenstraße','Wiesenweg']
     const ns=['Nordring','Lindenweg','Uferweg','Parkallee','Gartenstraße','Rosenweg','Kirchstraße']
-    const name=kind==='path'?(x<-80?'Uferweg':'Seeweg'):x===x2?ns[(x/102+17)%7]:ew[((y+26)/90+17)%7]
+    const name=quarters&&x===x2&&x===102?'Cityring':
+      quarters&&kind==='path'&&x<0?'Hafenpromenade':
+      kind==='path'?(x<-80?'Uferweg':'Seeweg'):x===x2?ns[(x/102+17)%7]:ew[((y+26)/90+17)%7]
     feature('transportation_name',points,{class:kind,name},false)
   }
   const box=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]]
-  const river=y=>-84+32*Math.sin(y/96)
+  const river=y=>quarters?-103+19*Math.sin(y/96):-84+32*Math.sin(y/96)
   const bank=offset=>Array.from({length:201},(_,i)=>[river(i*12-1000)+offset,i*12-1000])
   feature('landuse',box(-1000,-1000,2000,2400),{class:'residential'})
   feature('water',[...bank(-17),...bank(17).reverse()],{class:'river'})
@@ -38,7 +40,8 @@ function district(center,alley,labels){
       if(i===0&&j%3===0)road('primary',[[-1000,y],[1000,y]])
       else if(i===0)for(const d of [-1,1])road('minor',[[d*1000,y],[river(y)+d*23,y]])
       if(i===-1||i===-2)continue
-      if((i===0&&j===1)||rand()<.09){
+      const core=quarters&&i>=0&&i<3&&j>=-2&&j<=4
+      if((i===0&&j===1)||(!core&&rand()<.09)){
         feature('park',box(x+8,y+7,86,76))
         road('path',[[x,y+20],[x+38,y+24],[x+73,y+72],[x+102,y+60]])
         continue
@@ -48,8 +51,19 @@ function district(center,alley,labels){
         const base=x+10+k*28+rand()*2, south=y+10+m*37+rand()*2
         const footprint=box(base,south,w,h)
         if(rand()<.4)footprint.splice(2,1,[base+w,south+h*.52],[base+w*.54,south+h*.52],[base+w*.54,south+h])
-        feature('building',footprint,{render_height:Math.floor(8+rand()**3*47),render_min_height:0})
+        const height=core ? Math.floor((i===0?22:34)+rand()*(i===0?16:37)):Math.floor(8+rand()**3*47)
+        feature('building',footprint,{render_height:height,render_min_height:0})
       }
+    }
+  }
+  if(quarters){
+    // At the normal GPS camera the river lies west, the park north-east,
+    // and a tall business district extends east. The production renderer
+    // receives only ordinary footprints and heights, no styling flags.
+    for(let j=-4;j<=8;j++)for(let row=0;row<2;row++){
+      const y=j*90-15+row*36
+      const x=river(y+13)+37
+      feature('building',box(x,y,23,26),{render_height:32+Math.floor(rand()*20),render_min_height:0})
     }
   }
   if(alley){
@@ -86,9 +100,9 @@ function overviewWater(){
     geometry:{type:'Polygon',coordinates:[coast]}},{maxZoom:5})
 }
 
-export function createDistrict(origin,center,{overview=false,alley=false,labels=false}={}){
+export function createDistrict(origin,center,{overview=false,alley=false,labels=false,quarters=process.argv.includes('--quarters')}={}){
   assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
-  const indexes=district(center,alley,labels)
+  const indexes=district(center,alley&&!quarters,labels,quarters)
   const world=overview?overviewWater():null
   const style={version:8,name:'QA district',sources:{
     openmaptiles:{type:'vector',attribution:'RUNNIT · Synthetische Vektorkarte',tiles:[origin+'/qa/{z}/{x}/{y}.pbf'],minzoom:overview?0:13,maxzoom:16}

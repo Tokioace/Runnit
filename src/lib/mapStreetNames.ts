@@ -145,7 +145,7 @@ export function installStreetNames(map:GLMap,layers:StreetLayer[]) {
       }
     }
     const root=surface.closest('.rt-map,.runnit-map-arcade')??surface;
-    const tools=[...root.querySelectorAll('.rt-pin,.rt-locate,.rt-map-tools,.map-athlete,.runnit-gl-run,.map-compass,.runnit-gl-tilt-button')];
+    const tools=[...root.querySelectorAll('.rt-pin,.rt-start-pin,.rt-start-distance,.map-weather-switch,.rt-weather-source,.rt-locate,.rt-map-tools,.map-athlete,.runnit-gl-run,.map-compass,.runnit-gl-tilt-button')];
     const orb=document.querySelector('.chat-orb');
     if(orb)tools.push(orb);
     const reserved=tools

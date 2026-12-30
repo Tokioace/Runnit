@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Compass } from 'lucide-react';
 import type { Map as GLMap } from 'maplibre-gl';
 import { attachSkylineRunner } from '../../lib/mapSkyline';
+import { mapNight } from '../../lib/mapSolar';
 import { attachGpsCircle } from '../../lib/mapGpsCircle';
 import { runnerYaw, type MapStride } from '../../lib/mapRunnerMotion';
 import { screenHeading } from '../../lib/routeStartGuide';
@@ -104,7 +105,9 @@ export default function MapRunner({map,anchor,location,accuracyMeters,userId,str
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     let device:Awaited<ReturnType<typeof import('./mapAthlete').openMapAthlete>>;
     let frame=0,timer=0,cycle=0,last=0;
-    let visible=true;
+    const surface=map.getCanvasContainer();
+    let visible=true,paused=false;
+    let night=mapNight(map);
     function stop(){
       window.clearTimeout(timer);
       cancelAnimationFrame(frame);
@@ -119,7 +122,7 @@ export default function MapRunner({map,anchor,location,accuracyMeters,userId,str
     }
     function draw(now:number){
       frame=0;
-      if(!device||!visible||document.hidden||controller.signal.aborted)return;
+      if(!device||paused||!visible||document.hidden||controller.signal.aborted)return;
       const step=movement.current;
       const running=step&&Date.now()<=step.expires?step:undefined;
       const bearing=map.getBearing();
@@ -128,18 +131,24 @@ export default function MapRunner({map,anchor,location,accuracyMeters,userId,str
       last=now;
       if(running)cycle=(cycle+dt*Math.min(2.55,.65+running.speed*.25))%1;
       try{
-        device.draw(yaw,cycle,!reduced.matches&&running?running.speed:0,reduced.matches?0:Math.sin(now*.00195),bearing,map.getPitch());
+        device.draw(yaw,cycle,!reduced.matches&&running?running.speed:0,reduced.matches?0:Math.sin(now*.00195),bearing,map.getPitch(),night);
       }catch{release();return;}
       show(true);
       if(!reduced.matches)timer=window.setTimeout(schedule,running?26:110);
     }
     function schedule(){
       window.clearTimeout(timer);
-      if(!document.hidden&&visible&&device&&!frame)frame=requestAnimationFrame(draw);
+      if(!paused&&!document.hidden&&visible&&device&&!frame)frame=requestAnimationFrame(draw);
+    }
+    function relight(){
+      night=mapNight(map);
+      schedule();
     }
     function visibility(){
-      if(document.hidden)stop();else schedule();
+      if(document.hidden)stop();else relight();
     }
+    function pause(){paused=true;stop();}
+    function resume(){paused=false;relight();}
     function restore(){restart(n=>n+1);}
     function lost(event:Event){event.preventDefault();release();}
     const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(([entry])=>{
@@ -149,7 +158,10 @@ export default function MapRunner({map,anchor,location,accuracyMeters,userId,str
     observer?.observe(node);
     wake.current=schedule;
     reduced.addEventListener('change',schedule);
+    surface.addEventListener('runnit:twilight',relight);
     document.addEventListener('visibilitychange',visibility);
+    document.addEventListener('pause',pause);
+    document.addEventListener('resume',resume);
     node.addEventListener('webglcontextlost',lost);
     node.addEventListener('webglcontextrestored',restore);
     map.on('rotate',schedule);
@@ -168,7 +180,10 @@ export default function MapRunner({map,anchor,location,accuracyMeters,userId,str
     return ()=>{
       wake.current=undefined;
       reduced.removeEventListener('change',schedule);
+      surface.removeEventListener('runnit:twilight',relight);
       document.removeEventListener('visibilitychange',visibility);
+      document.removeEventListener('pause',pause);
+      document.removeEventListener('resume',resume);
       node.removeEventListener('webglcontextlost',lost);
       node.removeEventListener('webglcontextrestored',restore);
       observer?.disconnect();

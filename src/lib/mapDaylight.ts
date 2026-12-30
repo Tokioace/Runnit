@@ -2,6 +2,7 @@ import type { ExpressionSpecification, Map as GLMap } from 'maplibre-gl';
 import { skylineLayer, SKYLINE_ID } from './mapSkyline.ts';
 import { installStreetNames, isStreetName } from './mapStreetNames.ts';
 import { registerFinish } from './mapSurfaces.ts';
+import { installTwilight, streetSky } from './mapTwilight.ts';
 export { isStreetName } from './mapStreetNames.ts';
 
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
@@ -27,10 +28,8 @@ export function syncBuildings(map: GLMap) {
 
 /** Preserve Liberty’s roads, paths, boundaries and labels. Fade into daylight at city zoom. */
 export function styleDaylight(map: GLMap, street = import.meta.env?.MODE === 'street') {
-  if (street) map.setSky({
-    'sky-color':'#0584ef','horizon-color':'#ceffff','fog-color':'#b3f4ff',
-    'horizon-fog-blend':.18,'sky-horizon-blend':.32,'fog-ground-blend':.58
-  });
+  if (street && map.getLayer(SKYLINE_ID)?.type==='custom') return;
+  if (street) streetSky(map,0);
   // Garden courtyards and glass use the same local light.
   map.setLight(street
     ? { anchor: 'viewport', color: '#fffef9', intensity: 0.56, position: [1.45, 235, 47] }
@@ -261,6 +260,7 @@ export function styleDaylight(map: GLMap, street = import.meta.env?.MODE === 'st
     },before);
     map.addLayer(skylineLayer(map,SITES,source),before);
     installStreetNames(map,layers.filter(isStreetName));
+    installTwilight(map,SKYLINE_ID);
     return;
   }
   if (!map.getLayer(BUILDING_LAYER_ID)) {

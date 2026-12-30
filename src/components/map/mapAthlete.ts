@@ -23,6 +23,7 @@ export async function openMapAthlete(canvas:HTMLCanvasElement,look:Look,signal:A
   const pose=new Float32Array(teamPaletteSize);
   const start=firstIndex(hideShield(id,look.accessory),look.accessory);
   const sun=gl.getUniformLocation(device.program,'mapSun');
+  const dusk=gl.getUniformLocation(device.program,'mapNight');
   const cast=gl.getUniformLocation(device.program,'mapCast');
   const shadow=gl.getUniformLocation(device.program,'mapShadow');
   gl.uniform1f(design,Math.max(0,visorStyle(look.accessory)));
@@ -31,7 +32,7 @@ export async function openMapAthlete(canvas:HTMLCanvasElement,look:Look,signal:A
   let first=true;
   return {
     close,
-    draw(yaw:number,cycle:number,speed:number,breath:number,bearing:number,pitch:number){
+    draw(yaw:number,cycle:number,speed:number,breath:number,bearing:number,pitch:number,night=0){
       const {rise,grip:hand}=mapRunnerPose(id,pose,cycle,speed,breath);
       const light=mapSun(bearing,pitch);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -40,6 +41,7 @@ export async function openMapAthlete(canvas:HTMLCanvasElement,look:Look,signal:A
       gl.uniform3f(camera,yaw,light.span,light.ground);
       gl.uniform3f(target,rise,light.up,light.depth);
       gl.uniform3f(sun,...light.sunlight);
+      gl.uniform1f(dusk,night);
       gl.uniform2f(cast,...light.shadow);
       // One pose and one depth buffer. The projected mesh writes premultiplied
       // colour once per sample, so overlapping triangles never darken a patch.

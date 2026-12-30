@@ -1,0 +1,99 @@
+/* Keep the map fully interactive. The centre remains clear for names,
+   event beacons, the live athlete and the course. */
+.map-weather-sky {
+  position:absolute;inset:0;overflow:hidden;contain:strict;
+  pointer-events:none;user-select:none;isolation:isolate;
+  --rim:rgba(221,252,255,calc(.45 - .27 * var(--weather-night)));
+  --mist:rgba(159,222,255,calc(.26 - .14 * var(--weather-night)));
+  --cover:.68;
+}
+.map-weather-sky * {pointer-events:none}
+.runnit-map-arcade > .map-weather-sky {z-index:1}
+.runnit-gl-canvas.is-offline ~ .map-weather-sky,
+.runnit-map-arcade:has(> .runnit-arcade-map-list) > .map-weather-sky,
+.rt-map:not([data-map=mapped],[data-map=partial]) > .map-weather-sky {display:none}
+.runnit-gl-canvas:has(.maplibregl-popup) ~ .map-weather-sky {opacity:.42}
+.rt-map > .map-weather-sky {opacity:.78}
+
+/* Banks of pearl-lit cloud at the upper edge. The light shafts taper
+   towards the centre of the map and never introduce a second sun. */
+.map-weather-bank {
+  position:absolute;inset:0 -16% auto;height:38%;opacity:var(--cover);
+  background:
+    radial-gradient(ellipse 14% 34% at 20% 28%,var(--mist) 40%,var(--rim) 70%,transparent 84%),
+    radial-gradient(ellipse 13% 27% at 32% 30%,var(--mist) 40%,var(--rim) 70%,transparent 86%),
+    radial-gradient(ellipse 15% 23% at 9% 44%,var(--rim) 45%,transparent 96%),
+    radial-gradient(ellipse 18% 29% at 85% 22%,var(--mist) 50%,var(--rim) 72%,transparent 94%),
+    radial-gradient(ellipse 10% 18% at 69% 24%,var(--rim) 50%,transparent 90%),
+    radial-gradient(ellipse 21% 26% at 46% 6%,var(--mist) 35%,transparent 94%);
+  animation:map-weather-drift var(--cloud-time) ease-in-out infinite alternate;
+}
+.map-weather-sky[data-kind=clouds] {
+  --cover:.88;
+  background:radial-gradient(ellipse 50% 32% at 68% 7%,var(--mist),transparent 82%);
+}
+.map-weather-sky[data-kind=clouds]::after {
+  content:"";position:absolute;inset:0 0 57%;
+  background:linear-gradient(123deg,transparent 42%,#fff5 44%,transparent 45%,#daffff47 46%,transparent 51%);
+  mask-image:linear-gradient(transparent,#000 24%,transparent);
+  opacity:calc(.65 - .5 * var(--weather-night));
+}
+.map-weather-sky:is([data-kind=overcast],[data-kind=drizzle],[data-kind=rain],[data-kind=storm]) {
+  background:linear-gradient(#0b295fa6,transparent 40%),linear-gradient(170deg,#0133892e,#00204e09 64%,#001f502b);
+}
+.map-weather-sky:is([data-kind=rain],[data-kind=storm]) {
+  --rim:rgba(119,203,255,calc(.32 - .16 * var(--weather-night)));
+  --mist:#1c41845c;
+}
+.map-weather-sky[data-kind=storm] {
+  background:linear-gradient(#09124cd9,transparent 44%),linear-gradient(168deg,#00225b52,#00205d17 64%,#0b155844);
+}
+.map-weather-sky[data-kind=snow] {
+  background:linear-gradient(var(--rim),transparent 36%,transparent 78%,var(--mist));
+}
+.map-weather-sky[data-kind=fog] {
+  background:linear-gradient(var(--rim),transparent 56%,var(--mist));
+}
+.map-weather-sky[data-kind=fog] .map-weather-bank {
+  height:100%;opacity:.94;
+  background:
+    radial-gradient(ellipse 65% 13% at 24% 26%,var(--rim),transparent),
+    radial-gradient(ellipse 62% 18% at 86% 37%,var(--mist),transparent),
+    radial-gradient(ellipse 48% 10% at 11% 62%,var(--mist),transparent),
+    radial-gradient(ellipse 60% 19% at 84% 78%,var(--rim),transparent);
+}
+.map-weather-sky .map-weather-drops {
+  position:absolute;left:calc(-1 * var(--drift));top:calc(-1 * var(--fall));
+  width:calc(100% + var(--drift));height:calc(100% + var(--fall));max-width:none;
+  opacity:.62;animation:map-weather-fall linear infinite;
+}
+.map-weather-sky[data-kind=snow] .map-weather-drops {opacity:.88}
+.map-weather-sky .map-weather-drops[data-far] {opacity:.34}
+
+/* One small, isolated discharge with a fading blue afterglow. */
+.map-weather-sky .map-weather-bolt {
+  position:absolute;top:calc(var(--runnit-map-tools-top, 10px) - 7px);left:34%;width:35%;
+  height:clamp(96px,16%,154px);opacity:0;
+  background:radial-gradient(ellipse closest-side at 52% 32%,#bebeffd1,transparent);
+  filter:drop-shadow(0 0 3px #8badff) drop-shadow(0 0 6px #806bff);
+}
+.map-weather-sky .map-weather-bolt[data-strike] {animation:map-weather-discharge 1.15s ease-out}
+.rt-map .map-weather-bolt {top:0}
+@keyframes map-weather-drift {
+  from {transform:translateX(-8%)}
+  to {transform:translateX(8%)}
+}
+@keyframes map-weather-fall {
+  to {transform:translate(var(--drift),var(--fall))}
+}
+@keyframes map-weather-discharge {
+  0%,100% {opacity:0}
+  4% {opacity:1}
+  22% {opacity:.7}
+  60% {opacity:.21}
+}
+.map-weather-sky[data-paused] > * {animation-play-state:paused}
+@media (prefers-reduced-motion:reduce) {
+  .map-weather-sky > * {animation:none!important}
+  .map-weather-sky .map-weather-bolt {opacity:.34}
+}

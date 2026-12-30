@@ -20,7 +20,8 @@ export const architectureGLSL=buildings.map(([name],i)=>'const int '+name+'='+i+
   '\nint building(float sampleId){return min('+ (buildings.length-1)+',int(sampleId*'+buildings.length+'.));}\n';
 
 type Point=readonly [number,number];
-export type Parcel={seed:number;centre:Point;design:number;height:number;convex:boolean;rings:Point[][]};
+export type Parcel={seed:number;centre:Point;design:number;height:number;convex:boolean;rings:Point[][];
+  district?:'harbour'|'garden'|'centre'};
 
 // A decoration must stay on the actual parcel. A polygon with a courtyard
 // may have its centroid in the void. Use an inscribed circle of one of
@@ -111,6 +112,34 @@ export function buildCrown(lot:Parcel,coords:number[],indices:number[],output:nu
   const width=.5+random()*.46;
   const offset=random()*.46-.23;
   const detail=random();
+  // Local landmarks fit inside the same inscribed disc and height budget.
+  // Cylindrical glass tanks share a porcelain stem and two polished rims.
+  if(lot.district==='harbour' && kind==='OBSERVATORY'){
+    const r=.68+.24*size,neck=.36+.14*detail;
+    part('column','pearl',0,0,.24,.24,-.08,neck+.1);
+    part('orb','aqua',0,0,r,r,neck-.16,neck+.28);
+    part('column',width>.7?'ice':'aqua',0,0,r,r,neck,.88);
+    part('halo','chrome',0,0,r+.04,r+.04,neck,neck+.08);
+    part('orb','ice',0,0,r,r,.78,1);
+    part('halo','pearl',0,0,r+.045,r+.045,.83,.92);
+    return;
+  }
+  if(lot.district==='garden' && kind==='BIOSPHERE'){
+    const r=.81+.16*width;
+    part('orb',detail<.48?'aqua':'ice',0,0,r,r,-.22,.98);
+    part('halo','pearl',0,0,r,r,.01,.14);
+    for(let i=0;i<n;i++)part('arch','chrome',0,0,r+.02,.046,-.24,1,Math.PI*i/n);
+    return;
+  }
+  if(lot.district==='centre' && kind==='TWIN'){
+    for(const dir of [-1,1]){
+      const top=dir<0?.64+.25*detail:1;
+      part('fin','pearl',dir*.34,0,.30,width*.58,-.06,top,0,.15);
+      part('fin','ice',dir*.31,0,.24,width*.67,-.05,top*.985,0,.15);
+    }
+    part('fin','chrome',0,0,.54,.11,.35,.42);
+    return;
+  }
   // Compose a second, independent skyline over any occupied deck. A spine
   // carries twisting terraces, or a fan of blades grows from the deck.
   // Their bearings, spacing and materials are local to the parcel so a

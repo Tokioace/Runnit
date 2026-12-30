@@ -15,6 +15,8 @@ const code=ts.transpileModule(source,{fileName:'MapRunner.tsx',compilerOptions:{
 // With reduced motion no idle animation can mask an incorrect fallback.
 function marker(){
   const exports={},canvas=new EventTarget(),opens=[],frames=new Map()
+  const surface=new EventTarget(),document=new EventTarget()
+  let night=0
   const state=[],refs=[],effects=[]
   let saved,live,i,j,k,sequence=0
   function jsx(type,props){
@@ -38,6 +40,7 @@ function marker(){
       }
     },
     '../../lib/mapSkyline':{attachSkylineRunner(){}},
+    '../../lib/mapSolar':{mapNight:()=>night},
     '../../lib/mapRunnerMotion':{runnerYaw:()=>0},
     '../../street/motion/Runner':{useSavedOutfit:()=>({saved})},
     './mapAthlete':{openMapAthlete(node,look,signal){
@@ -47,10 +50,10 @@ function marker(){
     }}
   }
   runInNewContext(code,{exports,require:name=>modules[name]??{},AbortController,
-    document:new EventTarget(),window:{clearTimeout},matchMedia:()=>Object.assign(new EventTarget(),{matches:true}),
+    document,window:{clearTimeout},matchMedia:()=>Object.assign(new EventTarget(),{matches:true}),
     requestAnimationFrame:fn=>{frames.set(++sequence,fn);return sequence},cancelAnimationFrame:id=>frames.delete(id)
   })
-  const props={userId:'owner',location:{lat:1,lng:1},anchor:{},map:{on(){},off(){},getBearing:()=>0,getPitch:()=>0}}
+  const props={userId:'owner',location:{lat:1,lng:1},anchor:{},map:{on(){},off(){},getBearing:()=>0,getPitch:()=>0,getCanvasContainer:()=>surface}}
   function render(look=saved){
     saved=look
     i=j=k=0
@@ -61,13 +64,46 @@ function marker(){
     }
     return live
   }
-  return {render,opens,draw(){
+  return {render,opens,frames,document,relight(value){
+    night=value
+    surface.dispatchEvent(new Event('runnit:twilight'))
+  },draw(){
     assert.equal(frames.size,1)
     const [id,frame]=frames.entries().next().value
     frames.delete(id)
     frame(16)
   },close:()=>effects.forEach(effect=>effect.stop?.())}
 }
+
+test('the idle reduced-motion athlete relights once per update and sleeps while paused or hidden',async()=>{
+  const app=marker(),levels=[]
+  app.render(teamLook(0,false))
+  await flush()
+  app.opens[0].resolve({draw:(...args)=>levels.push(args[6]),close(){}})
+  await flush()
+  app.draw()
+  assert.equal(app.frames.size,0)
+  app.relight(.2)
+  app.relight(.45)
+  app.draw()
+  assert.equal(app.frames.size,0)
+  app.document.dispatchEvent(new Event('pause'))
+  app.relight(.8)
+  assert.equal(app.frames.size,0)
+  app.document.dispatchEvent(new Event('resume'))
+  app.draw()
+  app.document.hidden=true
+  app.relight(1)
+  assert.equal(app.frames.size,0)
+  app.document.hidden=false
+  app.document.dispatchEvent(new Event('visibilitychange'))
+  app.draw()
+  assert.deepEqual(levels,[0,.45,.8,1])
+  assert.equal(app.opens.length,1)
+  app.close()
+  app.relight(0)
+  assert.equal(app.frames.size,0)
+})
 
 for(const late of ['reject','resolve'])test('a replaced map load cannot hide the new model on late '+late,async()=>{
   const app=marker(),events=[]

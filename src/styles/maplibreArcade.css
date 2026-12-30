@@ -83,7 +83,16 @@
 }
 .runnit-map-arcade .maplibregl-canvas{-webkit-touch-callout:none;touch-action:none}
 
-
+/* Preserve the fixed text metrics and the real street bearings. The dark
+   keyline stays readable across luminous roads, greenery and glass roofs. */
+.maplibregl-canvas-container[data-city-night] .runnit-street-names span {
+  color:#f1ffff;
+  -webkit-text-stroke-color:#001535;
+  text-shadow:0 1px 3px #00102c,0 0 5px #009dff;
+}
+.rt-map[data-tilted]:is([data-map=mapped],[data-map=partial]) .maplibregl-canvas-container[data-city-night]::after {
+  background:linear-gradient(180deg,#084dcb38,transparent 24%,transparent 82%,#000e3328);
+}
 /* MapLibre owns the geographic transform on the outer shell. The inner
    button alone is zoom-scaled, so tiny distant markers cannot drift or clamp
    at the edge of a tilted/rotated map. */

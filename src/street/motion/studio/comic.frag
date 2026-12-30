@@ -12,6 +12,7 @@ out vec4 pixel;
 #ifdef MAP_VIEW
 uniform bool mapShadow;
 uniform vec3 mapSun;
+uniform float mapNight;
 uniform vec3 target;
 in float mapHeight;
 #endif
@@ -397,6 +398,23 @@ void main(){
  art+=vec3(.24,.25,.29)*(spec*.88+sheen*(textile?.42:.24));
  art+=vec3(.22,.154,.095)*pow(light,4.)*(textile?.66:1.);
  art=mix(art,a+.09,.44*reflectivePrint);
+ // The original, fully patterned kit supplies the emissive colour.
+ // Brighten the existing weave, crest and shoe panels within the mesh.
+ vec3 night=art;
+ if(textile){
+   float peak=max(a.r,max(a.g,a.b));
+   vec3 tint=a/max(peak,.10);
+   float emission=smoothstep(.02,.55,peak);
+   float gloss=.15*sheen+.09*spec+.15*pow(1.-facing,2.);
+   float gain=.20+.38*emission+.18*reflectivePrint+gloss;
+   night=art*.86+tint*gain;
+ }else{
+   float skinLight=tag==1?1.:covered;
+   night=art*mix(vec3(.72,.86,1.02),vec3(.99,.95,.98),skinLight);
+   night+=vec3(.026,.045,.066)*(.54+.46*hemisphere);
+   night+=vec3(.03,.13,.23)*(sheen+spec*.5+skyLight*.36);
+ }
+ art=mix(art,night,mapNight);
  // Roll off sunlit whites while retaining differences in the light kits.
  vec3 highlights=max(art-.78,vec3(0.));
  art=min(art,vec3(.78))+.22*highlights/(highlights+.22);

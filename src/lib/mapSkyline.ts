@@ -1,10 +1,18 @@
-import { architecture, crownMaterial, crownVertex, crownVertices, envelopeVertex } from './mapArchitectureShader.ts';
+import { architecture, crownMaterial, crownVertex, crownVertices, envelopeVertex, nightMaterial } from './mapArchitectureShader.ts';
+import {districtPlan,mappedHeight} from './mapArchitectureDistrict.ts';
+import {groundInstances} from './mapArchitectureGround.ts';
+import {mapNight} from './mapSolar.ts';
 import { MercatorCoordinate, type Map as GLMap, type CustomLayerInterface, type MapSourceDataEvent } from 'maplibre-gl';
 import { cityLot, gardenEdge, blockInstances, stride } from './mapBlocks.ts';
 
 export const SKYLINE_ID='runnit-skyline';
+// Share only the public custom-layer transform with the lightweight flight
+// overlay. It never needs a second render pass or MapLibre camera internals.
+const projections=new WeakMap<GLMap,ArrayLike<number>>();
+export function skylineProjection(map:GLMap){return projections.get(map)}
 const maxLots=480;
 const levels=16;
+type SkylineBlocks=ReturnType<typeof blockInstances>&{groundOffset?:number};
 
 // A map with a visible GPS runner has one protected contact point. Read the
 // current canvas size, including compact viewports, rather than enlarging or
@@ -61,6 +69,8 @@ layout(location=1) in vec4 extent;
 layout(location=2) in vec4 edge;
 layout(location=3) in vec4 extra;
 layout(location=4) in vec4 traits;
+layout(location=5) in vec3 foundation;
+uniform bool relief;
 flat out vec3 palette;
 uniform mat4 matrix;
 uniform float growth;
@@ -84,25 +94,27 @@ out vec3 world;
 out vec2 uv;
 flat out float design;
 flat out float facade;
+flat out vec2 tower;
 ${architecture}
 ${crownVertex}
 ${envelopeVertex}
 void main(){
+  float datum=relief?foundation.x:0.;
   if(pass==3){
     float angle=6.2831853*float((gl_VertexID/2)%10)/9.;
     float level=float(gl_VertexID/20+gl_VertexID%2)/5.;
     vec2 dir=vec2(cos(angle),sin(angle));
     float cone=site.w>.67?1.-level*.61:1.;
     vec2 pos=site.xy+dir*site.z*cone*sin(level*3.14159265);
-    vec4 root=matrix*vec4(pos,0.,1.);
+    vec4 root=matrix*vec4(pos,datum,1.);
     float gap=length((screenAt(root)-view.zw)/athlete);
     float h=min(site.z*(2.+site.w*1.44)*growth,riseLimit(root,athlete*.28));
-    gl_Position=matrix*vec4(pos,.1+level*h*smoothstep(.22,.48,gap),1.);
+    gl_Position=matrix*vec4(pos,datum+.1+level*h*smoothstep(.22,.48,gap),1.);
     local=vec3(dir,level);
     design=site.w;
     return;
   }
-  vec4 base=matrix*vec4(site.xy,0.,1.);
+  vec4 base=matrix*vec4(site.xy,datum,1.);
   vec2 delta=(screenAt(base)-view.zw)/athlete;
   // Lower whole lots towards the feet and in the foreground. Preserve the
   // footprint. A narrow street must never move or widen under a GPS fix.
@@ -114,7 +126,7 @@ void main(){
   height=height*cap/sqrt(height*height+cap*cap);
   design=site.w;
   palette=traits.yzw;
-  if(pass==4){crown(height);return;}
+  if(pass==4){crown(height,datum);return;}
   bool roof=pass==1;
   bool shadow=pass==2;
   float t=roof?1.:float(gl_VertexID/2)/${levels-1}.;
@@ -123,9 +135,10 @@ void main(){
   vec2 n=(ground-site.xy)/extent.xy;
   vec3 form=envelope(building(design),n,t,fract(design*271.));
   vec2 pos=(ground-site.xy)*mix(vec2(1.),form.xy,extent.z);
-  vec4 foot=matrix*vec4(site.xy+pos,0.,1.);
+  vec4 foot=matrix*vec4(site.xy+pos,datum,1.);
   float rise=t*extent.w*min(height*form.z,riseLimit(foot,athlete*.48));
-  world=vec3(site.xy+pos,rise);
+  float baseZ=relief && t==0.?mix(foundation.y,foundation.z,right):datum;
+  world=vec3(site.xy+pos,baseZ+rise);
   if(shadow)world=vec3(ground+vec2(.23,.18)*height,.07);
   gl_Position=matrix*vec4(world,1.);
   local=vec3(n,t);
@@ -141,8 +154,10 @@ in vec2 uv;
 flat in vec3 palette;
 flat in float design;
 flat in float facade;
+flat in vec2 tower;
 uniform highp int pass;
 uniform vec3 contact;
+uniform float night;
 out vec4 color;
 
 // Keep the nearby glass visible all the way to the street. Only the
@@ -158,7 +173,7 @@ vec4 scene(vec3 paint){
     reveal*=smoothstep(.16,.29,silhouette);
   }
   float a=mix(pass==3?0.:.36,1.,reveal);
-  vec3 glass=mix(vec3(.58,.88,.97),paint,.28+.72*reveal);
+  vec3 glass=mix(mix(vec3(.58,.88,.97),vec3(.09,.29,.60),night),paint,.28+.72*reveal);
   return vec4(glass*a,a);
 }
 float seam(float x,float width){
@@ -169,17 +184,23 @@ float seam(float x,float width){
 }
 ${architecture}
 ${crownMaterial}
+${nightMaterial}
 void main(){
   if(pass==3){
     float light=clamp(.17+local.z*.82+dot(local.xy,vec2(-.34,.10)),0.,1.);
     vec3 leaves=mix(vec3(.015,.31,.23),vec3(.31,.77,.024),light);
     leaves=mix(leaves,vec3(.87,1.,.13),pow(light,4.)*(.46+.47*design));
-    color=scene(leaves);
+    color=scene(mix(leaves,leaves*vec3(.15,.43,.72)+vec3(.01,.038,.11),night));
     return;
   }
-  if(pass==2){color=scene(vec3(.03,.25,.52))*.26;return;}
+  if(pass==2){color=scene(mix(vec3(.03,.25,.52),vec3(.009,.02,.08),night))*.26;return;}
   vec3 normal=normalize(cross(dFdx(world),dFdy(world)));
-  if(pass==4){color=scene(glassCrown(normal));return;}
+  if(pass==4){
+    vec3 glass=glassCrown(normal);
+    if(night>0.)glass=mix(glass,crownLights(glass,normal),night);
+    color=scene(glass);
+    return;
+  }
   float t=local.z;
   int kind=building(design);
   int skin=int(palette.x);
@@ -194,6 +215,8 @@ void main(){
   vec3 accent=tint<.18?vec3(1.,.51,.19):tint<.43?vec3(.63,.98,.12):
     tint<.81?lagoon:vec3(.66,.32,.94);
   vec3 shell=mix(vec3(.29,.55,.75),porcelain,sun);
+  if(kind==CRYSTAL||kind==TWIN)shell=mix(shell,porcelain,.47);
+  if(kind==OBSERVATORY||kind==MARINA)sky=mix(sky,lagoon,.46);
   vec2 p=local.xy;
   float d=length(p);
   float density=max(fwidth(p.x),fwidth(p.y));
@@ -255,7 +278,18 @@ void main(){
       if(border<.35)surface=porcelain;
       if(border<split*.82)surface=canopy;
     }
-    color=scene(mix(mix(sky,porcelain,.54),surface,.45+.55*detail));
+    vec3 roof=mix(mix(sky,porcelain,.54),surface,.45+.55*detail);
+    if(night>0.){
+      vec3 trim=nightTrim();
+      float edge=1.-smoothstep(.0,.11,abs(border-.418));
+      vec3 glow=trim*(lightStrip(border-.418,.018)+.24*edge*edge)+.36*vec3(.3,.57,1.)*grid*detail;
+      // One pair of lights on the parapet. The deck orientation changes
+      // from lot to lot, but stays fixed while orbiting the neighbourhood.
+      glow+=beacon((vec2(abs(p.x),p.y)-.418)*41.,mix(trim,vec3(1.,.15,.27),step(.72,shift)));
+      if(plan==1)glow+=.41*lagoon*(1.-smoothstep(.25,.36,d));
+      roof=mix(roof,moonlight(roof)+glow,night);
+    }
+    color=scene(roof);
     return;
   }
   float flank=abs(uv.y*2.-1.);
@@ -314,7 +348,9 @@ void main(){
   if(t>.94 || (t>.08 && t<.123))paint=shell;
   if(t>.91&&t<.94&&(skin&8)>0)paint=accent;
   paint*=mix(vec3(.52,.73,.85),porcelain,smoothstep(.0,.42,t));
-  color=scene(mix(mix(deep,sky,.3+.44*sun),paint,.46+.54*detail));
+  vec3 wall=mix(mix(deep,sky,.3+.44*sun),paint,.46+.54*detail);
+  if(night>0.)wall=mix(wall,windowLights(wall,pane,story,t,flank,glint+.72*shine),night);
+  color=scene(wall);
 }`;
 
 function towerDevice(gl:WebGL2RenderingContext) {
@@ -331,43 +367,57 @@ function towerDevice(gl:WebGL2RenderingContext) {
   }
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS)){dispose();return;}
-  function bind(first:number) {
+  function bind(first:number,groundOffset:number) {
     for(let i=0;i<stride/4;i++){
       gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(i,4,gl.FLOAT,false,4*stride,4*(stride*first+i*4));
       gl.vertexAttribDivisor(i,1);
     }
+    if(groundOffset){
+      gl.enableVertexAttribArray(5);
+      gl.vertexAttribPointer(5,3,gl.FLOAT,false,12,4*(groundOffset+3*first));
+      gl.vertexAttribDivisor(5,1);
+    }
   }
+  const relief=gl.getUniformLocation(program,'relief');
   const contact=gl.getUniformLocation(program,'contact');
   const view=gl.getUniformLocation(program,'view'), athlete=gl.getUniformLocation(program,'athlete');
   const pass=gl.getUniformLocation(program,'pass');
+  const night=gl.getUniformLocation(program,'night');
   const matrix=gl.getUniformLocation(program,'matrix'),growth=gl.getUniformLocation(program,'growth');
-  return {dispose,draw(blocks:ReturnType<typeof blockInstances>,changed:boolean,transform:Float32Array,scale:number,focus:ReturnType<typeof skylineView>){
+  return {dispose,draw(blocks:SkylineBlocks,changed:boolean,transform:Float32Array,scale:number,focus:ReturnType<typeof skylineView>,dark:number){
     gl.useProgram(program);
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     if(changed)gl.bufferData(gl.ARRAY_BUFFER,blocks.data,gl.STATIC_DRAW);
+    const groundOffset=blocks.groundOffset??0;
+    gl.uniform1i(relief,groundOffset?1:0);
+    if(!groundOffset)gl.disableVertexAttribArray(5);
     gl.uniformMatrix4fv(matrix,false,transform);
     gl.uniform1f(growth,scale);
+    gl.uniform1f(night,dark);
     gl.uniform4f(view,focus.width,focus.height,focus.x,focus.y);
     gl.uniform1f(athlete,focus.scale);
     const dpr=gl.drawingBufferHeight/Math.max(1,focus.height);
     gl.uniform3f(contact,(focus.x+focus.width/2)*dpr,(focus.y+focus.height/2)*dpr,focus.scale*dpr);
-    bind(blocks.walls);
-    gl.uniform1i(pass,2);
-    gl.drawArraysInstanced(gl.TRIANGLES,0,3,blocks.roofs);
+    bind(blocks.walls,groundOffset);
+    // The offset shadow is planar. It would float over a downhill road.
+    if(!groundOffset){
+      gl.uniform1i(pass,2);
+      gl.drawArraysInstanced(gl.TRIANGLES,0,3,blocks.roofs);
+    }
     gl.uniform1i(pass,1);
     gl.drawArraysInstanced(gl.TRIANGLES,0,3,blocks.roofs);
-    bind(0);
+    bind(0,groundOffset);
     gl.uniform1i(pass,0);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,2*levels,blocks.walls);
     if(blocks.trees){
-      bind(blocks.walls+blocks.roofs);
+      bind(blocks.walls+blocks.roofs,groundOffset);
       gl.uniform1i(pass,3);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,100,blocks.trees);
     }
     if(blocks.crowns){
-      bind(blocks.walls+blocks.roofs+blocks.trees);
+      bind(blocks.walls+blocks.roofs+blocks.trees,groundOffset);
       gl.uniform1i(pass,4);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,crownVertices,blocks.crowns);
     }
@@ -378,19 +428,28 @@ function towerDevice(gl:WebGL2RenderingContext) {
 
 export function skylineLayer(map:GLMap, footprintLayer:string, tileSource='openmaptiles'): CustomLayerInterface {
   let origin:MercatorCoordinate;
-  let blocks=blockInstances([]);
+  let blocks:SkylineBlocks=blockInstances([]);
   let device:ReturnType<typeof towerDevice>;
   let dirty=true, changed=false, failed=false, mounted=false;
+  let groundVersion=0,sceneVersion=0;
   let owner:ReturnType<GLMap['getLayer']>;
   const transform=new Float32Array(16);
   const invalidate=()=>{dirty=true;};
-  const source=(event:MapSourceDataEvent)=>{if(event.sourceId===tileSource)invalidate();};
+  // setTerrain also fires on removal or an exaggeration change. An old
+  // snapshot must never restore a flat city on a newly raised surface.
+  const terrain=()=>{groundVersion++;invalidate();};
+  const source=(event:MapSourceDataEvent)=>{
+    if(event.sourceId===tileSource)invalidate();
+    // Keep the last sampled foundations visible while panning across a
+    // tile seam. Only switching relief on or off changes the datum.
+    else if(event.sourceId && event.sourceId===map.getTerrain?.()?.source)invalidate();
+  };
   const reset=()=>{device=undefined;changed=true;dirty=true;failed=false;};
   const remember=()=>{
     if(!origin || !blocks.walls || map.getPitch()<=0 || map.getZoom()<15)return;
-    const saved=blocks,centre=origin,layer=owner;
+    const saved=blocks,centre=origin,layer=owner,version=sceneVersion;
     return ()=>{
-      if(!mounted || failed || layer!==owner || scenes.get(map)!==remember || blocks===saved)return;
+      if(!mounted || failed || layer!==owner || scenes.get(map)!==remember || blocks===saved || version!==groundVersion)return;
       blocks=saved;
       origin=centre;
       changed=true;
@@ -402,7 +461,8 @@ export function skylineLayer(map:GLMap, footprintLayer:string, tileSource='openm
     if(!mounted||!dirty||failed||map.getZoom()<15||map.getPitch()<1||!map.getLayer(footprintLayer))return;
     dirty=false;
     const center=MercatorCoordinate.fromLngLat(map.getCenter());
-    const sites=new Map<string,NonNullable<ReturnType<typeof cityLot>>>();
+    const districts=districtPlan(center);
+    const sites=new Map<string,NonNullable<ReturnType<typeof cityLot>> & {sourceHeight?:number}>();
     const canvas=map.getCanvas();
     // At steep pitch the top corners can be above the horizon. Only query
     // the ground so the viewport polygon never wraps onto the far hemisphere.
@@ -414,7 +474,11 @@ export function skylineLayer(map:GLMap, footprintLayer:string, tileSource='openm
     if(green.length)for(const hit of map.queryRenderedFeatures(bounds,{layers:green}).slice(0,100)){
       const shape=hit.geometry;
       const polygons=shape.type==='Polygon'?[shape.coordinates]:shape.type==='MultiPolygon'?shape.coordinates:[];
-      for(const poly of polygons)gardenEdge(poly[0],center,hit.layer.id==='water',trees);
+      for(const poly of polygons){
+        const water=hit.layer.id==='water';
+        gardenEdge(poly[0],center,water,trees);
+        districts.boundary(poly[0],water);
+      }
     }
     for(const hit of hits.slice(0,3200)){
       const shape=hit.geometry;
@@ -423,13 +487,15 @@ export function skylineLayer(map:GLMap, footprintLayer:string, tileSource='openm
         const lot=cityLot(polygon,center);
         if(!lot)continue;
         const key=lot.centre.map(v=>Math.round(v*10)).join(',')+':'+Math.round(lot.width*10);
-        sites.set(key,lot);
+        sites.set(key,{...lot,sourceHeight:mappedHeight(hit.properties?.render_height??hit.properties?.height)});
       }
     }
     const distance=(lot:NonNullable<ReturnType<typeof cityLot>>)=>lot.centre[0]**2+lot.centre[1]**2;
     const nearest=Array.from(sites.values()).sort((a,b)=>distance(a)-distance(b)).slice(0,maxLots);
     origin=center;
-    blocks=blockInstances(nearest,trees);
+    const flat=blockInstances(districts.apply(nearest),trees);
+    blocks=map.getTerrain?.()?groundInstances(flat,origin,map):flat;
+    sceneVersion=groundVersion;
     changed=true;
     map.triggerRepaint();
   };
@@ -438,10 +504,11 @@ export function skylineLayer(map:GLMap, footprintLayer:string, tileSource='openm
   function retire(){
     if(!mounted)return;
     mounted=false;
-    if(scenes.get(map)===remember)scenes.delete(map);
+    if(scenes.get(map)===remember){scenes.delete(map);projections.delete(map)}
     map.off('idle',refresh);
     map.off('moveend',invalidate);
     map.off('sourcedata',source);
+    map.off('terrain',terrain);
     map.off('webglcontextrestored',reset);
     map.off('style.load',checkOwner);
     map.off('remove',retire);
@@ -462,19 +529,24 @@ export function skylineLayer(map:GLMap, footprintLayer:string, tileSource='openm
       map.on('idle',refresh);
       map.on('moveend',invalidate);
       map.on('sourcedata',source);
+      map.on('terrain',terrain);
       map.on('webglcontextrestored',reset);
     },
     onRemove:retire,
     render(gl,{defaultProjectionData}){
-      if(!mounted||failed||(!blocks.walls&&!blocks.trees)||map.getPitch()<=0||map.getZoom()<15)return;
+      if(mounted && map.getPitch()>0 && map.getZoom()>=15)projections.set(map,defaultProjectionData.mainMatrix);
+      if(!mounted||failed||sceneVersion!==groundVersion||(!blocks.walls&&!blocks.trees)||map.getPitch()<=0||map.getZoom()<15)return;
       device??=towerDevice(gl);
       if(!device){failed=true;return;}
       const m=defaultProjectionData.mainMatrix, unit=origin.meterInMercatorCoordinateUnits();
-      for(let j=0;j<12;j++)transform[j]=m[j]*unit;
+      // The XY offsets still refer to the last idle origin. MapLibre
+      // scales altitude at the current camera latitude even mid-pan.
+      const vertical=blocks.groundOffset?MercatorCoordinate.fromLngLat(map.getCenter()).meterInMercatorCoordinateUnits():unit;
+      for(let j=0;j<12;j++)transform[j]=m[j]*(j<8?unit:vertical);
       for(let j=0;j<4;j++)transform[j+12]=m[j]*origin.x+m[j+4]*origin.y+m[j+12];
       // Shorten the towers at close inspection, keeping the lane legible.
       const growth=Math.min(1,map.getZoom()-15,map.getPitch()/35,2**(17.25-map.getZoom()));
-      device.draw(blocks,changed,transform,growth,skylineView(map));
+      device.draw(blocks,changed,transform,growth,skylineView(map),mapNight(map));
       changed=false;
     },
   };

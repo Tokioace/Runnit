@@ -1,6 +1,9 @@
 import { addEventBeacon } from './eventBeacon';
 import { createEventCamera } from '../../lib/eventCamera';
 import MapRunner from './MapRunner';
+import MapClimate from './MapClimate';
+import {isTerrainError} from '../../lib/mapTerrain';
+import { followMovement, onCameraOverride } from '../../lib/mapFollow';
 import type { MapStride } from '../../lib/mapRunnerMotion';
 import { isSprintDistance } from '../../lib/sprintDistance';
 import { BEARING_DEGREES, PITCH_DEGREES, STYLE_URL, styleDaylight, syncBuildings } from '../../lib/mapDaylight';
@@ -356,6 +359,11 @@ export default function ArcadeMapLibreView({
   const firstIP = useRef(false);
   const previousRecenter = useRef(recenterTick);
   const recenterDeadline = useRef(0);
+  const followRunner = useRef(true);
+  function releaseCamera() {
+    recenterDeadline.current = 0;
+    followRunner.current = false;
+  }
   const [webglRetry, setWebglRetry] = useState(0);
   // A GPS fix may change every second. It must NEVER tear down an open race
   // popup or recreate distant race pins. The popup has its own event location.
@@ -419,7 +427,8 @@ export default function ArcadeMapLibreView({
         callbacks.current.onTilesError();
       }
     };
-    const onFailure = () => {
+    const onFailure = (event?:unknown) => {
+      if (isTerrainError(event)) return;
       if (mapRef.current !== map) return;
       // A sprite, label or individual tile error is not proof of an
       // outage. Street checks visible geometry once the map settles.
@@ -442,7 +451,7 @@ export default function ArcadeMapLibreView({
       const geometry = event.features?.[0]?.geometry;
       if (!geometry || geometry.type !== 'Point') return;
       const coordinates = geometry.coordinates;
-      recenterDeadline.current = 0;
+      releaseCamera();
       map.easeTo({ center: [coordinates[0], coordinates[1]], zoom: Math.min(map.getZoom() + 2.5, 13), duration: 400 });
     };
     map.on('style.load', onStyle);
@@ -473,6 +482,7 @@ export default function ArcadeMapLibreView({
     map.on('click', COMMUNITY_SINGLE_SIGNAL_RING, onCommunityClusterClick);
     const onTestHotspotClick = (event: import('maplibre-gl').MapLayerMouseEvent) => {
       if (mapRef.current !== map || latestViewRef.current !== 'map' || !hotspotEnabledRef.current) return;
+      releaseCamera();
       const revision = ++hotspotClickRevision.current;
       const feature = event.features?.[0];
       const geometry = feature?.geometry;
@@ -502,8 +512,7 @@ export default function ArcadeMapLibreView({
       map.easeTo({ center: target, zoom: Math.max(13.2, map.getZoom()), duration: 500 });
     };
     map.on('click', HOTSPOT_TEST_CIRCLES, onTestHotspotClick);
-    const retireHotspotClick = () => { hotspotClickRevision.current++; recenterDeadline.current = 0; };
-    map.on('dragstart', retireHotspotClick);
+    const stopTracking = onCameraOverride(map,()=>{hotspotClickRevision.current++;releaseCamera()});
     return () => {
       mapRef.current = null;
       coverage.current?.dispose();
@@ -519,7 +528,7 @@ export default function ArcadeMapLibreView({
       map.off('click', COMMUNITY_RACE_DOT_LAYER, onCommunityClusterClick);
       map.off('click', COMMUNITY_SINGLE_SIGNAL_RING, onCommunityClusterClick);
       map.off('click', HOTSPOT_TEST_CIRCLES, onTestHotspotClick);
-      map.off('dragstart', retireHotspotClick);
+      stopTracking();
       activeRunPopupRef.current?.remove();
       activeRunPopupRef.current = null;
       hostPopupRef.current?.remove();
@@ -542,10 +551,10 @@ export default function ArcadeMapLibreView({
     const map = mapRef.current;
     if (!map || !ready) return;
     const requested = previousRecenter.current !== recenterTick;
-    // A locate tap replaces the watch. Center on an existing position now
-    // and follow the first incoming fix once, unless the user has panned.
-    if (!requested && (eventCameraRef.current?.flying || activeRunPopupRef.current)) {
-      recenterDeadline.current = 0;
+    // Locate resumes tracking. An event visit, a gesture or placement owns
+    // the camera until then, even if the first real GPS fix arrives late.
+    if (!requested && (eventCameraRef.current?.flying || activeRunPopupRef.current || hostPopupRef.current || aiming.current)) {
+      releaseCamera();
       if (pin && finiteCoords(pin)) firstGPS.current = true;
       if (ipCoords && finiteCoords(ipCoords)) firstIP.current = true;
       return;
@@ -555,7 +564,9 @@ export default function ArcadeMapLibreView({
       // Retire its card so it cannot suppress the requested fresh fix.
       eventCameraRef.current?.cancel();
       activeRunPopupRef.current?.remove();
+      followRunner.current = true;
     }
+    if (!followRunner.current || view !== 'map') return;
     const followFix = !requested && performance.now() < recenterDeadline.current;
     if (requested) recenterDeadline.current = performance.now() + 20000;
     if (pin && finiteCoords(pin)) {
@@ -565,13 +576,17 @@ export default function ArcadeMapLibreView({
         else if (followFix) recenterDeadline.current = 0;
         map.easeTo({ center: [pin.lng, pin.lat], zoom: Math.max(map.getZoom(), 16.65), pitch: tilted ? cityPitch : 0, duration: 450 });
         firstGPS.current = true;
+      } else if (streetMap && userCoords && !displayPin && !pinWarning && !hotspotDemoEnabled &&
+        !map.isMoving() && followMovement(map.getCenter(),userCoords,map.getZoom())) {
+        // Preserve the chosen projection. MapLibre honors reduced motion.
+        map.easeTo({center:[userCoords.lng,userCoords.lat],duration:550});
       }
     } else if (ipCoords && finiteCoords(ipCoords) && !firstIP.current) {
       map.easeTo({ center: [ipCoords.lng, ipCoords.lat], zoom: Math.max(map.getZoom(), 13), duration: 450 });
       firstIP.current = true;
     }
     previousRecenter.current = recenterTick;
-  }, [ready, pin?.lat, pin?.lng, pin?.sampledAtMs, displayPin, ipCoords?.lat, ipCoords?.lng, recenterTick]);
+  }, [ready, pin?.lat, pin?.lng, pin?.sampledAtMs, displayPin, ipCoords?.lat, ipCoords?.lng, recenterTick, view, streetMap, pinWarning, hotspotDemoEnabled]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1210,7 +1225,7 @@ export default function ArcadeMapLibreView({
         const groupCount = Number(el.dataset.groupCount || '0');
         if (groupCount > 1) {
           // A delayed fix from Locate must not undo the user's group zoom.
-          recenterDeadline.current = 0;
+          releaseCamera();
           closePopup();
           // Keep geographic anchors intact. Reveal individual flags with zoom;
           // exact coordinate duplicates open the searchable list at street scale.
@@ -1235,7 +1250,7 @@ export default function ArcadeMapLibreView({
         closePopup();
         hostPopupRef.current?.remove();
         hostPopupRef.current = null;
-        recenterDeadline.current = 0;
+        releaseCamera();
         selected = marker;
         camera.visit(eventPopupLngLat(run), el, openDetails);
       });
@@ -1308,6 +1323,7 @@ export default function ArcadeMapLibreView({
         setReady(false);
         setPopupVisible(false);
         firstGPS.current = firstIP.current = false;
+        followRunner.current = true;
         setWebglRetry(retryTick);
         return;
       }
@@ -1324,6 +1340,8 @@ export default function ArcadeMapLibreView({
       <div ref={canvasRef} className="runnit-gl-canvas" role="application" aria-label={canPickStart
         ? 'Dreidimensionale Karte mit Rennen in deiner Nähe. Zum Veranstalten Karte an einem Punkt im 500-Meter-Radar länger gedrückt halten.'
         : 'Dreidimensionale Karte mit Rennen in deiner Nähe.'} />
+      {streetMap && runnerId && ready && mapped && view==='map' && mapRef.current &&
+        <MapClimate key={runnerId} userId={runnerId} map={mapRef.current} obscured={hostPreview||popupVisible}/>}
       <div ref={atmosphereRef} className={'runnit-gl-distance-atmosphere' + (view === 'list' ? ' is-hidden' : '')} aria-hidden="true" />
       {runnerId && runnerAnchor && userCoords && !displayPin && view==='map' && ready && mapRef.current &&
         <MapRunner key={runnerId} userId={runnerId} map={mapRef.current} anchor={runnerAnchor} location={userCoords}

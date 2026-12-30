@@ -49,9 +49,9 @@ test('one live pose and index range feed the shadow first and the athlete second
   })
   t.after(()=>{hooks.deregister();delete globalThis.mapSunDevice})
   const {openMapAthlete}=await import(module)
-  const calls=[]
+  const calls=[],lighting=[]
   const gl={TRIANGLES:4,UNSIGNED_INT:5125,NO_ERROR:0,getError:()=>0,isContextLost:()=>false,
-    getUniformLocation:(_,name)=>name,viewport(){},uniform1f(){},clear(){},
+    getUniformLocation:(_,name)=>name,viewport(){},uniform1f(name,val){if(name==='mapNight')lighting.push(val)},clear(){},
     uniform2f(){},uniform3f(){},uniform4fv:(_,pose)=>calls.push(pose.slice()),
     uniform1i:(name,pass)=>calls.push([name,pass]),drawElements:(...args)=>calls.push(args)}
   globalThis.mapSunDevice=(_canvas,_id,_signal,_bind,_pair,stadium,mapView)=>{
@@ -60,13 +60,14 @@ test('one live pose and index range feed the shadow first and the athlete second
     return {gl,bones:{},firstIndex:()=>3,indexCount:45,palette(){},dispose(){}}
   }
   const device=await openMapAthlete({},teamLook(0,false),new AbortController().signal)
-  for(const speed of [0,1.5,4]){
+  for(const [speed,night] of [[0,undefined],[1.5,.4],[4,1]]){
     calls.length=0
-    device.draw(.45,.22,speed,0,85,68)
+    device.draw(.45,.22,speed,0,85,68,night)
     assert.ok(calls[0] instanceof Float32Array && calls[0].every(Number.isFinite))
     assert.deepEqual(calls.slice(1),[
       ['mapShadow',1],[4,42,5125,12],['mapShadow',0],[4,42,5125,12],
     ])
   }
+  assert.deepEqual(lighting,[0,.4,1])
   device.close()
 })
