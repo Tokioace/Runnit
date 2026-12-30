@@ -163,3 +163,15 @@ BEGIN
 END
 $cleanup$;
 ROLLBACK;
+DO $rolled_back$
+BEGIN
+ IF to_regclass('runnit_private.podium_looks') IS NOT NULL
+ OR to_regprocedure('public.list_runnit_sprint_page(integer,text,text,text,integer)') IS NOT NULL
+ OR to_regprocedure('public.runnit_podium_look(uuid,text,jsonb)') IS NOT NULL
+ OR EXISTS(SELECT FROM auth.users) OR EXISTS(SELECT FROM public.users)
+ OR EXISTS(SELECT FROM auth.sessions) OR EXISTS(SELECT FROM public.duels)
+ OR EXISTS(SELECT FROM public.duel_results)
+ THEN RAISE EXCEPTION 'Podium fixture rollback incomplete'; END IF;
+END
+$rolled_back$;
+\echo [podium] 283 accounts, 281 places, regions, opt-in, revocation, erasure and rollback passed

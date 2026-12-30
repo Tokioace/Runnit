@@ -38,7 +38,7 @@ WITH expected(fn, signature, arguments, result_type, defaults, body_hash, delega
     'd7eafbc55512dbc8876e1d372dccc73665bdc2373dc98aa73229f1033c76ef7f', NULL),
   ('rival_inbox', '(uuid,text,uuid,uuid,bigint)',
     '{p_user_id,p_action,p_peer_id,p_version,p_through}'::text[], 'jsonb'::regtype, 0,
-    'a61807b8453d84c9c4c9be7c184876ebc5a1e1a0aa4b9a0376bedbb32d12f915', NULL),
+    '8a307453adeb37c386bd45e960e3bd3453200b6d75c55dc4578020a30e443e7a', NULL),
   ('rival_calendar', '(uuid)',
     '{p_user_id}'::text[], 'jsonb'::regtype, 0,
     '7491e6fe524b4ab9f80b0f484353c164699333087cafa9adf9031c65b3a3205b', NULL),

@@ -212,6 +212,10 @@ END
 $login$;
 ROLLBACK TO revoked;
 
+-- A backwards clock adjustment must never bring an already-read message
+-- back into the opt-in preview while the same contact has new messages.
+UPDATE runnit_private.rival_messages SET sent_at=clock_timestamp()+interval '1 minute'
+ WHERE sender_id=current_setting('test.b')::uuid AND id=1;
 SET LOCAL ROLE authenticated;
 DO $seen$
 DECLARE a uuid:=auth.uid(); b uuid:=current_setting('test.b')::uuid; c uuid:=current_setting('test.c')::uuid;
@@ -219,6 +223,8 @@ DECLARE a uuid:=auth.uid(); b uuid:=current_setting('test.b')::uuid; c uuid:=cur
  ack jsonb:='{"ok":true}'; expected jsonb; peer_view jsonb;
 BEGIN
  IF public.rival_inbox(a,'seen',b,vb,1) IS DISTINCT FROM ack THEN RAISE EXCEPTION 'First cursor failed'; END IF;
+ IF public.rival_inbox(a,'preview',NULL,NULL,NULL)->>'preview' IS DISTINCT FROM 'Other contact'
+ THEN RAISE EXCEPTION 'Read message exposed in new preview'; END IF;
  expected:=jsonb_set(jsonb_set(current_setting('test.full')::jsonb,'{unread}','2'),'{threads,0,unread}','1');
  PERFORM inbox_fixture.expect_inbox(expected);
  PERFORM inbox_fixture.login('b');

@@ -106,7 +106,7 @@ BEGIN
   checked_at:=clock_timestamp();
   now_ms:=floor(extract(epoch FROM checked_at)*1000)::bigint;
   WITH items AS MATERIALIZED (
-   SELECT o.peer,c.revision_lo AS version,
+   SELECT o.peer,c.revision_lo AS version,coalesce(s.through_id,0) AS seen_through,
      (c.requester=o.peer AND c.pending_until>checked_at) AS incoming,
      (c.accepted AND EXISTS(SELECT FROM runnit_private.rival_duel_plans p
         WHERE p.lo=c.lo AND p.hi=c.hi AND p.contact_version=c.revision_lo
@@ -133,8 +133,8 @@ BEGIN
       JOIN runnit_private.rival_messages m
         ON m.lo=least(actor,incoming.peer) AND m.hi=greatest(actor,incoming.peer)
         AND m.revision=incoming.version AND m.sender_id=incoming.peer
-      WHERE incoming.unread>0
-      ORDER BY m.sent_at DESC,m.id DESC LIMIT 1
+      WHERE incoming.unread>0 AND m.id>incoming.seen_through
+      ORDER BY m.sent_at DESC,m.id DESC,incoming.peer LIMIT 1
     )) ELSE '{}'::jsonb END
    INTO result FROM items i;
   -- If a lease expires during aggregation, discard all message-derived

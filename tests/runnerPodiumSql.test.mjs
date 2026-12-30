@@ -38,5 +38,5 @@ test('paging uses the regional eligibility source and exposes only the ranked pr
   assert.match(page,/LEFT JOIN runnit_private\.podium_looks p ON r\.rank_position<=3 AND p\.user_id=r\.user_id/)
   assert.match(page,/FILTER \(WHERE v\.rank_position>p_offset AND v\.rank_position<=p_offset::bigint\+100\)/)
   assert.doesNotMatch(page,/auth\.uid|duel_results|ghost_runs|SELECT u\.\*/)
-  assert.match(read('test_runner_podium.sql'),/current_database\(\)<>'runnit_schema_test'[\s\S]*ROLLBACK;\s*$/)
+  assert.match(read('test_runner_podium.sql'),/current_database\(\)<>'runnit_schema_test'[\s\S]*ROLLBACK;\s*DO \$rolled_back\$[\s\S]*Podium fixture rollback incomplete/)
 })
