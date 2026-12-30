@@ -132,6 +132,37 @@ struct RunnitOrientationTrace: Encodable {
         return true
     }
 }
+// Immutable, terminal native data for a manual local export only. Never put
+// the orientation samples on the JS bridge or in the account summary.
+struct RunnitDiagnosticAttachment {
+    let trace: RunnitOrientationTrace
+    let target: Int
+    let status: String
+    let elapsedMs: Double
+    let armOffsetMs: Double?
+
+    func addingOrientation(to data: Data) -> Data {
+        guard let object = try? JSONSerialization.jsonObject(with: data),
+              var payload = object as? [String: Any],
+              payload["schema"] as? String == "runnit-ghost-diagnostic-v1",
+              payload["target_distance_m"] as? Int == target,
+              payload["native_diagnostic_pending"] as? Bool == false,
+              let diagnostic = payload["native_diagnostic"] as? [String: Any],
+              let sprint = diagnostic["sprint"] as? [String: Any],
+              sprint["targetM"] as? Int == target,
+              diagnostic["diagnostic_only"] as? Bool == true,
+              trace.matchesTerminalWindow(status: status, elapsedMs: elapsedMs, armOffsetMs: armOffsetMs,
+                  reportedStatus: diagnostic["status"] as? String, reportedElapsedMs: diagnostic["elapsedMs"] as? Double,
+                  reportedArmOffsetMs: sprint["startOffsetMs"] as? Double),
+              let encoded = try? JSONEncoder().encode(trace),
+              let localTrace = try? JSONSerialization.jsonObject(with: encoded) else { return data }
+        payload["native_orientation_trace"] = localTrace
+        guard let augmented = try? JSONSerialization.data(withJSONObject: payload),
+              augmented.count <= 16 * 1024 * 1024 else { return data }
+        return augmented
+    }
+}
+
 struct RunnitMotionCapture {
     private struct Sample {
         let t: Double

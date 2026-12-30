@@ -113,6 +113,7 @@ export default function DuelFinishScreen({
   const [confirmAbort, setConfirmAbort] = useState(false);
   const [abortError, setAbortError] = useState<string | null>(null);
   const [exportPending, setExportPending] = useState(false);
+  const [exportError, setExportError] = useState('');
   const exportPendingRef = useRef(false);
   const exportLifetime = useRef(createMeasurementLifetime());
   useLayoutEffect(() => {
@@ -120,6 +121,7 @@ export default function DuelFinishScreen({
     lifetime.open();
     exportPendingRef.current = false;
     setExportPending(false);
+    setExportError('');
     return () => lifetime.close();
   }, [duelId, userId, referenceReport, rhythmDiagnosticReader]);
   const refreshResults = useRef<(reason?: 'lost-abort') => Promise<void>>(async () => {});
@@ -405,13 +407,14 @@ export default function DuelFinishScreen({
   const exportJson = async () => {
     if (!canExportDiagnostic || !referenceReport || exportPendingRef.current || !exportLifetime.current.isActive()) return;
     const isLive = exportLifetime.current.capture();
+    setExportError('');
     exportPendingRef.current = true;
     setExportPending(true);
     try {
       const report = rhythmDiagnosticReader ? { ...referenceReport, rhythm_diagnostic: rhythmDiagnosticReader() } : referenceReport;
       await exportRaceDiagnostic(window, JSON.stringify(report), targetDistanceM, 'duel');
     } catch (error) {
-      if (isLive()) window.alert(diagnosticExportMessage(error));
+      if (isLive()) setExportError(diagnosticExportMessage(error));
     } finally {
       if (isLive()) {
         exportPendingRef.current = false;
@@ -465,6 +468,12 @@ export default function DuelFinishScreen({
 
   return (
     <div className="race-arcade-screen race-arcade-finish"
+      onClickCapture={event => {
+        if (exportPendingRef.current) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
       data-awaiting={verifySave ? 'save' : awaitingResult ? (awaitingVerdict ? 'verdict' : 'opponent') : undefined}
       data-verdict={!activeSprint ? 'recovery' : regular ? outcome : undefined}
       data-podium={podium || (pair ? true : undefined)} data-waiting={showFinishStage || undefined} role="dialog" aria-modal="true" aria-labelledby="duel-finish-title">
@@ -647,6 +656,7 @@ export default function DuelFinishScreen({
             {exportPending ? 'DIAGNOSE WIRD EXPORTIERT …' : 'DIAGNOSE EXPORTIEREN »'}
           </button>
         )}
+        {canExportDiagnostic && exportError && <p className="race-arcade-error" role="alert">{exportError}</p>}
         {traceAtRisk ? (
           confirmLeave ? <div className="race-arcade-confirm" role="alertdialog" aria-label="Ohne bestätigte Laufspur schließen">
             <p>Deine Laufspur ist noch nicht bestätigt. Wenn du jetzt gehst, kann der Vergleich für beide verloren gehen.</p>

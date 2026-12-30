@@ -382,7 +382,7 @@ test('device package keeps exact Street assets including dynamic voice, runner a
    cpSync(original,target,{recursive:true});
   }
  }
- for(const relative of ['voice/Zak-6.mp3','voice/Zoe-solo.mp3','kit/city-MaiS.webp']){
+ for(const relative of ['slipstream.mp3','terraces.mp3','voice/arcade-en.mp3','voice/Zak-6.mp3','voice/Zoe-solo.mp3','kit/city-MaiS.webp']){
   for(const root of [source,dir])rmSync(join(root,'street',relative));
   assert.throws(()=>verifyStreetAssets(dir,source),{message:'Missing Street asset: '+relative});
   for(const root of [source,dir])copyFileSync(join('public/street',relative),join(root,'street',relative));

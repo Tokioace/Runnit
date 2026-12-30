@@ -59,6 +59,9 @@ try{
   await page.getByRole('button',{name:/Start- und Zielton: Aus/i}).waitFor()
   await page.evaluate(()=>{window.fromMutedSprint=true;window.lines=[];window.crowds=0})
   await page.getByRole('link',{name:'Rennvorschau ohne GPS'}).click()
+  // The outgoing sprint releases its mute during layout cleanup. Inspect
+  // the first interactive control, then verify every actual cue below.
+  await page.getByRole('button',{name:'Stadionton',exact:true,disabled:false}).waitFor({timeout:2000})
   assert.equal(await btn('Stadionton').getAttribute('aria-pressed'),'true')
   assert.equal(await page.evaluate(()=>window.fromMutedSprint),true)
   await btn('Jubel wiederholen').waitFor({timeout:24000})

@@ -1,6 +1,7 @@
 import { getEffectsVolume, observeEffectsVolume, raceSoundAllowed, sharedRaceAudioContext } from '../../lib/arcadeRaceAudio';
 import type { CoachName } from './Mascot';
 import ranges from './voiceRanges.json';
+import { decodeStreetAudio } from './bundledAudio.ts';
 
 // The clip name is selected locally. Race distances and comparisons never
 // appear in a URL. Load one German pack per run, even on a phone without TTS.
@@ -10,8 +11,7 @@ export function routeVoice(coach: CoachName) {
   let buffer: AudioBuffer | undefined;
   let active: (() => void) | undefined;
   if (ctx) {
-    fetch('/street/voice/' + coach + '-route.mp3', {signal:request.signal})
-      .then(async r => { if (!r.ok) throw Error(); return ctx.decodeAudioData(await r.arrayBuffer()); })
+    decodeStreetAudio(ctx, 'voice/' + coach + '-route', request.signal)
       .then(value => { if (!request.signal.aborted) buffer = value; })
       .catch(() => { /* Keep visual feedback and haptics available offline. */ });
   }
@@ -115,9 +115,7 @@ export function narrate(coach: CoachName, clip: string, unavailable: (message: s
   document.addEventListener('visibilitychange', stop);
   const read = async () => {
     try {
-      const file = await fetch('/street/voice/' + coach + '-' + clip + '.mp3', {signal:request.signal});
-      if (!file.ok) throw Error();
-      const buffer = await ctx.decodeAudioData(await file.arrayBuffer());
+      const buffer = await decodeStreetAudio(ctx, 'voice/' + coach + '-' + clip, request.signal);
       if (request.signal.aborted || document.hidden) return;
       if (ctx.state !== 'running') {
         unavailable('Tippe auf Wiederholen.');

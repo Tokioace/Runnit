@@ -1,5 +1,17 @@
 # Lokale Abnahme für Street Rivals
 
+## Start A finden
+
+Bei einer privaten Strecke mit freier Sicht prüfen, dass vor der Standortfreigabe keine Kompassabfrage erscheint. Außerhalb des Startkreises müssen „DU“, „A“, Luftlinie und Norden sichtbar sein. Bei verweigertem Kompass bleibt Norden oben. Nach Freigabe das Telefon im Stand flach drehen und links, rechts und geradeaus prüfen. Bei ungenauer oder veralteter Position muss die Richtung verschwinden. Abbrechen und den automatischen Wechsel in den Lauf getrennt prüfen.
+
+Während der Diagnosevorbereitung die Ergebnisansicht schließen oder einen zweiten Lauf starten. Die Aktion muss bis zur Rückkehr aus dem Teilen warten. Danach müssen die Schaltflächen auch bei abgebrochener Freigabe funktionieren.
+
+## Ton nach dem TestFlight-Update
+
+1. Für den automatischen Vergleich `tests/streetBundledAudio.test.mjs` sowie im lokalen Browser `scripts/street-qa-opening.mjs`, `scripts/street-qa-intro-audio.mjs` und `scripts/street-qa-announcer.mjs` verwenden. Der Test der iOS-Antworten bildet den Dateidienst nach.
+2. Auf dem iPhone nach dem Update mit eingeschalteten Tönen und normaler Bewegung das Intro einmal vollständig abspielen. Bei gesperrtem Ton „Ton aktivieren“ antippen. Musik und Effekte müssen parallel hörbar sein. „RUNNIT“ muss einmal beim Logo erklingen. „Start your run“ soll einen Bestätigungston und Stadionjubel auslösen. Im Menü darf nur die Menümusik weiterlaufen, sobald der Jubel endet.
+3. Sprint öffnen und „Let’s Race“ prüfen. Im Demolauf „Ready“, „Set“ und „Go“ im Sekundentakt mit der Anzeige vergleichen. Abbrechen oder die App verlassen darf keine verspätete Ansage auslösen. Gespeicherte Schalter für Musik, Sprecher und Tastentöne sowie die iPhone-Stummschaltung respektieren. Ein Browserprotokoll ersetzt die Hörprobe auf dem Gerät nicht.
+
 ## Rückkehr aus der Sprintanmeldung
 
 1. Aus der Gast-Demo 50, 60 und 100 m jeweils zum Solo wechseln. Die Zielflagge im Formular muss die richtige Distanz zeigen. Bei 50 m den oberen Home-Pfeil, bei 60 m die Gasttaste wählen. Home muss dieselbe Solo-Distanz zeigen. Einmal zurück führt zur Rennwahl. Vor der Anmeldung darf kein Konto entstehen.
@@ -7,6 +19,13 @@
 3. Ohne Sitzung je eine öffentliche Solo- und Ghost-Vorbereitung öffnen. Die Anmeldekarte und das Formular müssen zusammenpassen. Bei 320 × 568 und 125 % Schrift auf 100 m und die Zielflagge achten. Zusätzliche Parameter oder private Angaben dürfen kein Sprintziel im Formular erzeugen.
 4. Auf dem iPhone die Rückkehr mit Tastatur, VoiceOver, Anmeldecode und echtem Konto separat prüfen. Der Browsertest deckt die simulierte Passwortanmeldung ab. Die Wiederkehr an einem späteren Tag bleibt offen.
 5. Bei einer unbestätigten Speicherung nach dem Zieleinlauf den Pfeil zu Home wählen und die Rückfrage ablehnen. Die Zielansicht und derselbe Beleg müssen erhalten bleiben. Es darf kein zweiter Speichervorgang beginnen.
+
+## Export nach langem Solo
+
+1. `tests/ghostDiagnosticExport.test.mjs` simuliert ein 78 Sekunden langes Solo mit 4.680 Bewegungswerten und einer nach 30 Sekunden abgeschlossenen nativen Probe. Berichtserstellung und Dialog nacheinander scheitern lassen. Die Meldung muss direkt am Ergebnis erscheinen. Der nächste Versuch muss denselben Bericht ohne absolute Positionen und Laufkennung übergeben.
+2. In `native/ios-preview/tests/main.swift` die vollständige Webaufzeichnung mit der begrenzten nativen Spur prüfen. Bei ausstehender Antwort und abweichender Distanz müssen die ursprünglichen Bytes erhalten bleiben.
+3. Im iOS-Test mit synthetischen Daten „Diagnose exportieren“ doppelt antippen, abbrechen und erneut in „Dateien“ sichern. Vor dem Öffnen des Dialogs auch einen App-Wechsel und die Rückkehr zur Rennwahl prüfen. Kein verspäteter Dialog über einem anderen Ergebnis. Nach Abschluss muss der temporäre Export entfernt sein. Verlauf und Replay müssen erhalten bleiben.
+4. Den gemeldeten Absturz anhand von Build, Ausnahmetyp, Abbruchgrund und betroffenem Thread aus dem Apple-Bericht untersuchen. Keine persönlichen Diagnose- oder Absturzdateien ins Repository übernehmen.
 
 ## Persönlicher Ghost im Replay
 
@@ -26,6 +45,12 @@
 2. Auf 320 × 568 und 390 × 844 bei der bestätigten 100-m-Messung die Unterkante der zwei Ziele vor dem Scrollen prüfen. Mindestens 8 CSS-Pixel zum Rand lassen. Bei 125 % Schrift beide Ziele einzeln erreichen. Ein zweiter Tipp auf die Position der Speicherprüfung muss den passiven Beleg treffen. Bei direkter Bestätigung ohne Beleg die Überschrift über den Tasten prüfen.
 3. Nach dem unterbrochenen Folgelauf die einzelne 50-m-Zeit aus dem Verlauf übernehmen. Einen zweiten Lauf mit abweichender Messzeit speichern, „Ziel behalten“ antippen und die ursprüngliche Zeit in Rennwahl und Vorbereitung prüfen. Die Auswahl darf weder GPS anfordern noch einen weiteren Lauf schreiben. Keine Zeit in Adresse oder Navigationszustand.
 4. Beim privaten Ghost-Lauf die selbst gemessene Zeit in Zieltafel, Zeitkarte, Replay und nächstem Solo vergleichen. In der großen Ansicht zu beiden Zieleinläufen springen. Uhr, Regler und jeweilige Bahn müssen übereinstimmen. Bei 8,011 s gegen 9,122 s ergibt sich 1,111 s Vorsprung. Das 1v1 behält seine eigene Rundung. Die reale Bedienung mit VoiceOver und die Sensorprüfung bleiben Geräteaufgaben.
+
+## Offenes Duell absagen
+
+In der regulären App ein eigenes offenes Duell ohne Gegner über den Kartenmarker und über die Liste öffnen. Nach „Absagen“ muss die Bestätigung über der jeweiligen Ansicht erscheinen. Der Fokus liegt auf „Nein, Rennen behalten“. Beide Tasten müssen erreichbar sein. Nach Abbruch muss das Rennen erhalten bleiben. Erst „Ja, Rennen absagen“ darf eine Änderung für genau dieses Duell anfordern.
+
+`scripts/qa-account-map.mjs` prüft nach einer verlorenen Erstellungsantwort das Behalten in der Liste und die Absage über den Marker. In der isolierten Browserprobe zusätzlich die Ablehnung der Änderung und den erneuten Versuch prüfen. Bei fehlender Bestätigung darf das offene Rennen nicht einfach verschwinden. Auf dem iPhone beide Wege mit einem Testkonto wiederholen.
 
 ## Von der Revanche zum Check-in
 

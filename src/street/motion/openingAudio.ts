@@ -1,15 +1,11 @@
 import {getEffectsVolume,observeEffectsVolume,raceSoundAllowed,sharedRaceAudioContext} from '../../lib/arcadeRaceAudio'
+import {decodeStreetAudio} from './bundledAudio.ts'
 
 // Download only in the opening. The decoded music belongs to one visit.
 // The short crowd buffer can keep playing as the title gives way to Home.
-async function decode(ctx:AudioContext,name:string){
-  const res=await fetch('/street/'+name+'.mp3')
-  if(!res.ok)throw Error('Missing opening audio')
-  return ctx.decodeAudioData(await res.arrayBuffer())
-}
 let fans:Promise<AudioBuffer>|undefined
 function loadFans(ctx:AudioContext){
-  return fans??=decode(ctx,'terraces').catch(err=>{fans=undefined;throw err})
+  return fans??=decodeStreetAudio(ctx,'terraces').catch(err=>{fans=undefined;throw err})
 }
 export function prepareFans(){
   if(!raceSoundAllowed())return
@@ -84,7 +80,7 @@ export function openingTrack(){
     return source?.context.state==='running'?(source.context.currentTime-zero)*1000:undefined
   }
   function load(ctx:AudioContext){
-    return buffer??=decode(ctx,'slipstream').catch(error=>{buffer=undefined;throw error})
+    return buffer??=decodeStreetAudio(ctx,'slipstream').catch(error=>{buffer=undefined;throw error})
   }
   // One uninterrupted audio source. Once playing, the edit follows the
   // audio clock, not the time it took the phone to draw the preceding frame.

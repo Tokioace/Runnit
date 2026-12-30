@@ -324,7 +324,7 @@ export default function Intro({ userId }: Identity) {
           elapsed.current=0;
           cut(0);
         }}><RotateCcw size={16}/> Intro</button>}
-        <button className="aero-cta run-start" data-quiet onClick={()=>{
+        <button className="aero-cta run-start" onClick={()=>{
           track.stop();
           try { entrance(); } catch { /* Audio must never block the entrance. */ }
           home();

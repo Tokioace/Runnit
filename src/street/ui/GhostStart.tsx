@@ -1,8 +1,8 @@
 import { randomIndex } from '../../lib/randomIndex';
 import { raceForeground } from '../../lib/raceForeground'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ChevronLeft, Crown, Flame, Hand, RotateCcw, Volume2, VolumeX, Zap, Trophy } from 'lucide-react'
-import { sharedRaceAudioContext, raceSoundAllowed } from '../../lib/arcadeRaceAudio'
+import { sharedRaceAudioContext, observeEffectsVolume, raceSoundAllowed } from '../../lib/arcadeRaceAudio'
 import { startCall } from '../motion/announcer'
 import { readPref } from '../motion/settings'
 import { pulse } from '../motion/useRaceCoach'
@@ -29,7 +29,9 @@ const labels={
 
 export default function GhostStart({userId,distance,exit,children,rematch,rival,guestReturn,muted}:Props){
   const [level,pick]=useState(0)
-  const [sound,enable]=useState(()=>!muted&&raceSoundAllowed())
+  const [localSound,enable]=useState(!muted)
+  const soundAllowed=useSyncExternalStore(observeEffectsVolume,raceSoundAllowed)
+  const sound=localSound&&soundAllowed
   const [phase,set]=useState<Phase>('idle')
   const [attempt,run]=useState<Attempt>()
   const [best,save]=useState(0)
@@ -151,7 +153,7 @@ export default function GhostStart({userId,distance,exit,children,rematch,rival,
         <button className="aero-glass" onClick={exit} aria-label={guestReturn?'Zurück zu Home':'Zurück zur Auswahl'}><ChevronLeft/></button>
         <Wordmark/>
         <button className="aero-glass" aria-label="Stadionton" aria-pressed={sound}
-          disabled={!raceSoundAllowed()} onClick={()=>{
+          disabled={!soundAllowed} onClick={()=>{
             if(sound)gate.current?.cancel?.()
             else primeStadium()
             enable(!sound)

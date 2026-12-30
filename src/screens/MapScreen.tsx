@@ -490,14 +490,14 @@ function colorForUsernameToHex(username: string): string {
   return colorToHex(hashStringToHsl(username || 'runner'));
 }
 
-function useStreetMapDialog(open: boolean, enabled=street) {
+function useStreetMapDialog(open: boolean) {
   const panel = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const modal = panel.current;
-    if (!enabled || !open || !modal || !(modal instanceof HTMLDialogElement)) return;
+    if (!open || !modal || !(modal instanceof HTMLDialogElement)) return;
     if (!modal.open) modal.showModal();
     return () => modal.close();
-  }, [open, enabled]);
+  }, [open]);
 
   return panel;
 }
@@ -540,7 +540,7 @@ function HostRunDialog({
   const [distance, setDistance] = useState<number>(defaultDistance ?? 50);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
-  const panel = useStreetMapDialog(open, streetLayout);
+  const panel = useStreetMapDialog(open && streetLayout);
   const [checkSession, setCheckSession] = useState(false);
   const [checkPlan, setCheckPlan] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
@@ -1056,8 +1056,9 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
   // React removes the Link. Invalidate only the detour, never a race read.
   const previewRevisionRef = useRef(0);
   const [cancelConfirmation, setCancelConfirmation] = useState<HostedOpenDuel | null>(null);
+  // Both builds use the same map layout. Only a modal dialog sits above the
+  // map canvas and the race list when the overlay uses display: contents.
   const cancelPanel = useStreetMapDialog(Boolean(cancelConfirmation));
-  const CancelSurface = street ? 'dialog' : 'section';
   const keepHostedRun = () => {
     if (cancelHostedPendingRef.current) return;
     setCancelConfirmation(null);
@@ -3562,7 +3563,7 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
 
       {cancelConfirmation && (
         <div className="runnit-cancel-overlay">
-          <CancelSurface ref={cancelPanel} onCancel={event => {
+          <dialog ref={cancelPanel} onCancel={event => {
             event.preventDefault();
             keepHostedRun();
           }} role="dialog" aria-modal="true" aria-labelledby="cancel-hosted-title"
@@ -3578,20 +3579,17 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
               <span>WARTET AUF GEGNER</span>
             </div>
             <p className="runnit-cancel-explainer">
-              {street ? 'Dein Duell verschwindet von der Karte. Du kannst es nur absagen, solange du allein bist.' :
-                'Absagen ist nur möglich, solange noch niemand beigetreten ist. Danach verschwindet die offene Challenge von der Karte.'}
+              Dein Duell verschwindet von der Karte. Du kannst es nur absagen, solange du allein bist.
             </p>
             {cancelError && <p role="alert" className="runnit-cancel-error">{cancelError}</p>}
-            {street && <button type="button" disabled={Boolean(cancellingRunId)}
-              onClick={keepHostedRun} className="runnit-cancel-keep">NEIN, RENNEN BEHALTEN</button>}
+            <button type="button" disabled={Boolean(cancellingRunId)}
+              onClick={keepHostedRun} className="runnit-cancel-keep">NEIN, RENNEN BEHALTEN</button>
             <button type="button" disabled={Boolean(cancellingRunId)}
               onClick={() => { void confirmCancelHostedRun(); }}
               className="runnit-cancel-confirm">
               {cancellingRunId ? 'ABSAGE WIRD BESTÄTIGT …' : 'JA, RENNEN ABSAGEN ›'}
             </button>
-            {!street && <button type="button" disabled={Boolean(cancellingRunId)}
-              onClick={keepHostedRun} className="runnit-cancel-keep">NEIN, RENNEN BEHALTEN</button>}
-          </CancelSurface>
+          </dialog>
         </div>
       )}
 

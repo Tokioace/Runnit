@@ -1,20 +1,42 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 28. Dezember 2026 · Exportprüfung der internen Beta · `develop`
+Stand 28. Dezember 2026 · Audio nach dem internen Update · `develop`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
+
+## Internes Update nach 1490
+
+Beim Warten auf Start A zeigt die App Entfernung und Richtung aus dem letzten gültigen GPS-Punkt. Die Darstellung ist zunächst nach Norden ausgerichtet. Erst nach Antippen und bei zuverlässiger absoluter Ausrichtung zeigt sie einen Drehhinweis. Die Startregel bleibt unverändert. Simulierte Tests ersetzen keine Kompassprüfung am Gerät.
+
+Beim manuellen Diagnoseexport bleiben die Ergebnisaktionen bis zum Ende des Teilens gesperrt. Der Bericht mit 282 Schritten bei einem langsamen 100-m-Lauf lässt keinen festen Korrekturfaktor zu. Die Messdetails kennzeichnen die Schätzung. Vor einer Anpassung die gezählten Bodenkontakte mit einer unabhängigen Beobachtung vergleichen.
+
+## Audio nach TestFlight 1.1 (1490)
+
+Nach [PR #916](https://github.com/Tokioace/Runnit/pull/916) gelangen [Export 1489](https://github.com/Tokioace/Runnit/actions/runs/52230639066) und [Upload 1490](https://github.com/Tokioace/Runnit/actions/runs/52231558113) auf `bf4be25b`. Das Update auf einem iPhone erhielt laut Rückmeldung die Daten. Menümusik, Intro-Effekte und normale Klicks waren hörbar. Es fehlten Intro-Musik, Sprecher, Countdown-Ansagen und die Rückmeldung der Starttaste.
+
+Der [lokale Dateidienst von Capacitor 8.6.2](https://github.com/ionic-team/capacitor/blob/8.6.2/ios/Capacitor/Capacitor/WebViewAssetHandler.swift) liefert Medien ohne Bereichsanfrage als einfache URLResponse. Der bisherige Decoder verwarf Antworten ohne erfolgreichen HTTP-Status. Die neue iOS-Anfrage fordert die gesamte Datei ab Byte null an und prüft Teillieferungen vor dem Dekodieren. Die Starttaste gibt bei aktivierten Tastentönen zusätzlich zum Stadionjubel einen Bestätigungston aus. Der Menüplayer und die Startzeit bleiben unverändert.
+
+Beim Übergang vom stummen Solo zur Vorschau konnte der erste Renderdurchlauf die Stummschaltung des alten Bildschirms als eigene Wahl speichern. Die Vorschau und der Ghost-Start berücksichtigen die aktuelle Tonfreigabe getrennt von ihrer lokalen Einstellung. Die bestehende Entscheidung im Solo bleibt erhalten.
+
+Der genaue Antwortstatus auf dem betroffenen Gerät wurde nicht aufgezeichnet. Die [Hörprobe auf dem iPhone](street-qa.md#ton-nach-dem-testflight-update) steht für den korrigierten Stand aus.
 
 ## Signaturprüfung nach der Integration
 
 [PR #914](https://github.com/Tokioace/Runnit/pull/914) wurde mit `3ff19894` in `develop` integriert. Der [Testlauf](https://github.com/Tokioace/Runnit/actions/runs/52189034454/job/161384106371) bestand mit 3.245 von 3.245 Tests. Beim [internen Export 1483](https://github.com/Tokioace/Runnit/actions/runs/52189551450/job/161397427643) erstellte Xcode das Archiv und die IPA. Beim Einlesen der Signaturdaten brach die Prüfung ab. Der Upload war deaktiviert.
 
-Nach [PR #915](https://github.com/Tokioace/Runnit/pull/915) konnte [Export 1486](https://github.com/Tokioace/Runnit/actions/runs/52229436771/job/161513982581) die Berechtigungen als XML lesen. Die App-Kennung stimmte mit der hinterlegten Kennung von 951 überein. Die abschließende Prüfung von Signatur und Profil schlug fehl. Laut [Apples Grammatik](https://github.com/apple-oss-distributions/Security/blob/main/OSX/libsecurity_codesigning/requirements.grammar) benötigt der Schlüssel `application-identifier` wegen des Bindestrichs Anführungszeichen. Die Signaturregeln bleiben bestehen. Der erneute Export und ein Update auf einem iPhone mit vorhandener Sitzung sind getrennt nachzuweisen.
+Nach [PR #915](https://github.com/Tokioace/Runnit/pull/915) konnte [Export 1486](https://github.com/Tokioace/Runnit/actions/runs/52229436771/job/161513982581) die Berechtigungen als XML lesen. Die App-Kennung stimmte mit der hinterlegten Kennung von 951 überein. Die abschließende Prüfung von Signatur und Profil schlug fehl. Laut [Apples Grammatik](https://github.com/apple-oss-distributions/Security/blob/main/OSX/libsecurity_codesigning/requirements.grammar) benötigt der Schlüssel `application-identifier` wegen des Bindestrichs Anführungszeichen. Die Signaturregeln bleiben bestehen. Die nachfolgenden Nachweise stehen oben.
 
 ## Update von 951 mit offener Zielzeit
 
 Der [iOS-Simulator](https://github.com/Tokioace/Runnit/actions/runs/52178903666/job/161351789690) übernahm auf `798b3ca4` die Testsitzung und das 75-m-Archiv. [Profil und Home](https://github.com/Tokioace/Runnit/actions/runs/52178903666/artifacts/18004112719) zeigten dieselbe 60-m-Zeit von 8,12 s. Im Sprintmenü blieb der lokale Ghost mit 8,00 s getrennt. Der [zweite Bildsatz](https://github.com/Tokioace/Runnit/actions/runs/52178903666/artifacts/18004771932) enthält unter anderem die Meldung bei verweigertem Standortzugriff.
 
 Der [Browsertest](street-qa.md#anzeige-der-zielbestätigung-aus-951) wiederholt den Wechsel bei ausgebliebener Zielantwort jetzt auch ohne Simulatorfunktionen und ohne die optionalen Kontoaktionen. Dabei fehlt zunächst die Serverbestätigung für 60 m. Beim erneuten Start mit einem anderen Konto und bei der Rückkehr liegt sie vor. Weiter offen sind die Signaturprüfung und der Konten- und Laufvergleich beim Update auf dem iPhone.
+
+## Diagnose nach einem langen Solo
+
+Der gemeldete iPhone-Absturz trat beim Antippen von „Diagnose exportieren“ nach einem 100-m-Training auf. TestFlight-Feedback wurde laut Tester gesendet. Der Apple-Absturzbericht liegt hier noch nicht vor. Verlauf, Wochenansicht und lokaler Ghost zeigten den Lauf auch nach dem Neustart.
+
+Der Änderungsvorschlag bereitet die lokale Datei außerhalb des iOS-Hauptthreads vor und prüft vor dem Öffnen des Teilen-Dialogs erneut den aktiven Bildschirm und den Lauf. Bei Fehlern bleibt der Hinweis auf dem Ergebnisbildschirm. Der [Regressionstest](street-qa.md#export-nach-langem-solo) deckt die Wiederholung im Webcode ab. Ob der Absturz damit auf dem iPhone behoben ist, bleibt zu prüfen.
 
 ## Kontolöschung auf RUNNIT-TEST
 
@@ -33,6 +55,12 @@ Im [100-m-Test mit unterbrochener Speicherbestätigung](https://github.com/Tokio
 Die [erste Probe](https://github.com/Tokioace/Runnit/actions/runs/52081666208/job/161039691615) bestand über alle drei Distanzen. In den [Aufnahmen](https://github.com/Tokioace/Runnit/actions/runs/52081666208/artifacts/17965335261) blieben die eigenen 9,015 s statt der gegnerischen 8,004 s bis zur Vorbereitung erhalten. Bei 125 % Schrift braucht der Zurückpfeil seinen vollen Platz. Auf kurzen Hochformaten kann das Zielfoto jetzt etwas Höhe für die Distanzfilter freigeben.
 
 Im angemeldeten Konto führt „Meine Rennen“ auch nach dem erneuten Öffnen eines vollständigen 1v1 über „Meine Zeit schlagen“ zum Solo. Die eigene Zeit bleibt auf die aktuelle Auswahl beschränkt. Die Taste braucht keine geteilte Laufspur. Bei einer archivierten Einzelzeit, während des Ladens, nach einem Lesefehler oder bei gesperrter Distanz fehlt sie. „Neues 1v1“ bleibt erreichbar. [Bedienprobe mit simuliertem Konto](street-qa.md#gespeichertes-duell-als-solo-ziel) und tatsächliche Wiederkehr an einem anderen Tag getrennt bewerten.
+
+## Absage über Karte und Liste
+
+Im regulären Build auf Basis von `bf4be25b` verdeckten Karte und Liste die Rückfrage beim Absagen eines offenen 1v1. Beide Ansichten öffnen jetzt denselben modalen Dialog. Die Regeln für Kontoinhaber, offene Rennen und Serverbestätigung bleiben erhalten.
+
+Die [Touchprobe](street-qa.md#offenes-duell-absagen) mit einem synthetischen 100-m-Duell bestätigte die Erreichbarkeit beider Tasten bei 320 × 568, 390 × 844, 440 × 956, 568 × 320 und 844 × 390. Behalten, Absagen, abgelehnte Änderung und erneuter Versuch wurden in Chromium geprüft. Die iPhone-Prüfung steht aus.
 
 ## Vom Duell zum eigenen Solo
 
