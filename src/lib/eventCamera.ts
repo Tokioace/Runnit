@@ -37,39 +37,44 @@ export function createEventCamera(map: GLMap) {
       return Math.abs(map.getZoom() - zoom) < .02 && Math.abs(map.getPitch() - pitch) < .1 &&
         Math.abs(point.x - targetX) < 3 && Math.abs(point.y - targetY) < 3;
     };
+    // Both legs can be interrupted by a tab switch, an explicit locate or
+    // app suspension. Only the outbound flight may open the event card.
+    function fly(options: Parameters<GLMap['flyTo']>[0], onArrival?: () => void) {
+      const release = () => {
+        cancel = undefined;
+        if (onArrival) button.classList.remove('is-approaching');
+        map.off('moveend', finish);
+        document.removeEventListener('visibilitychange', stop);
+        document.removeEventListener('pause', stop);
+      };
+      const stop = () => {
+        if (cancel !== stop) return;
+        release();
+        map.stop();
+      };
+      const finish = () => {
+        // MapLibre also sends moveend when a gesture interrupts a flight.
+        if (cancel !== stop) return;
+        release();
+        if (onArrival && !document.hidden && atDestination()) onArrival();
+      };
+      cancel = stop;
+      if (onArrival) button.classList.add('is-approaching');
+      document.addEventListener('visibilitychange', stop);
+      document.addEventListener('pause', stop);
+      map.on('moveend', finish);
+      // MapLibre automatically uses an instant ease for reduced motion.
+      map.flyTo(options);
+    }
     const back = () => {
       // A manual pan or an explicit locate request supersedes this visit.
       if (cancel || map.isMoving() || !atDestination()) return;
       restoreBuildings?.();
-      map.flyTo({...origin, duration: 720});
+      fly({...origin, duration: 720});
     };
-    const release = () => {
-      cancel = undefined;
-      button.classList.remove('is-approaching');
-      map.off('moveend', finish);
-      document.removeEventListener('visibilitychange', stop);
-      document.removeEventListener('pause', stop);
-    };
-    const stop = () => {
-      if (cancel !== stop) return;
-      release();
-      map.stop();
-    };
-    const finish = () => {
-      // MapLibre also sends moveend when a gesture interrupts a flight.
-      if (cancel !== stop) return;
-      release();
-      if (!document.hidden && atDestination()) arrive(back);
-    };
-    cancel = stop;
-    button.classList.add('is-approaching');
-    document.addEventListener('visibilitychange', stop);
-    document.addEventListener('pause', stop);
-    map.on('moveend', finish);
-    // MapLibre automatically uses an instant ease for reduced motion.
-    map.flyTo({center: position, zoom, pitch, offset, curve: 1.7,
+    fly({center: position, zoom, pitch, offset, curve: 1.7,
       duration: Math.round(810 + Math.min(360, distance * .85)),
-      easing: t => .5 - .5 * Math.cos(Math.PI * t)});
+      easing: t => .5 - .5 * Math.cos(Math.PI * t)}, () => arrive(back));
   }
   return {visit, cancel: () => cancel?.(), get flying() { return Boolean(cancel); }};
 }

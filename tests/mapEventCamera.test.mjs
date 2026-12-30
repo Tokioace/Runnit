@@ -13,17 +13,17 @@ function scene(t,{compact=true,landscape=false,instant=false,tilt=68}={}){
   const start={lng:10.237,lat:48.761}
   const container={clientWidth:landscape?(compact?568:844):(compact?390:980),
     clientHeight:landscape?330:800,getBoundingClientRect:()=>({top:0})}
-  let zoom=16.65,pitch=tilt,here={x:325,y:330}
+  let zoom=16.65,pitch=tilt,here={x:325,y:330},stops=0
   const fire=()=>{for(const listener of [...listeners])listener()}
   const land=()=>{
     const f=flights.at(-1)
     zoom=f.zoom
     pitch=f.pitch
-    here={x:container.clientWidth/2+f.offset[0],y:container.clientHeight/2+f.offset[1]}
+    here=f.offset?{x:container.clientWidth/2+f.offset[0],y:container.clientHeight/2+f.offset[1]}:{x:325,y:330}
     fire()
   }
   const map={
-    stop:fire,
+    stop(){stops++;fire()},
     getCenter:()=>start,getZoom:()=>zoom,getPitch:()=>pitch,getBearing:()=>-13,
     getMaxZoom:()=>22,getContainer:()=>container,
     on(name,listener){assert.equal(name,'moveend');listeners.add(listener)},
@@ -32,14 +32,14 @@ function scene(t,{compact=true,landscape=false,instant=false,tilt=68}={}){
     flyTo(opts){
       flights.push(opts)
       assert.ok(!opts.essential)
-      if(instant && opts.offset)land()
+      if(instant)land()
     },
     isMoving:()=>false
   }
   const camera=createEventCamera(map)
   const arrivals=[]
   const visit=(point=[10.24,48.76])=>camera.visit(point,button,back=>arrivals.push(back))
-  return {camera,visit,flights,arrivals,classes,listeners,start,land,interrupt:fire,doc,pan:()=>{here.x+=50}}
+  return {camera,visit,flights,arrivals,classes,listeners,start,land,interrupt:fire,doc,get stops(){return stops},pan:()=>{here.x+=50}}
 }
 
 test('the event opens after landing, closing it restores the original camera',t=>{
@@ -57,6 +57,39 @@ test('the event opens after landing, closing it restores the original camera',t=
   assert.equal(s.listeners.size,0)
   s.arrivals[0]()
   assert.deepEqual(s.flights[1],{center:s.start,zoom:16.65,pitch:68,bearing:-13,duration:720})
+  assert.equal(s.camera.flying,true)
+  assert.equal(s.classes.size,0)
+  s.land()
+  assert.equal(s.camera.flying,false)
+  assert.equal(s.listeners.size,0)
+  assert.equal(s.arrivals.length,1)
+})
+
+test('switching to the list or pausing the app stops a return trip without reopening the event',t=>{
+  const s=scene(t)
+  for(const stop of [s.camera.cancel,()=>s.doc.dispatchEvent(new Event('pause')),
+    ()=>s.doc.dispatchEvent(new Event('visibilitychange'))]){
+    s.visit()
+    s.land()
+    const count=s.arrivals.length
+    s.arrivals.at(-1)()
+    const before=s.stops
+    stop()
+    assert.equal(s.stops,before+1)
+    assert.equal(s.camera.flying,false)
+    assert.equal(s.listeners.size,0)
+    assert.equal(s.arrivals.length,count)
+  }
+})
+
+test('instant return releases the camera immediately',t=>{
+  const s=scene(t,{instant:true})
+  s.visit()
+  s.arrivals[0]()
+  assert.equal(s.flights.length,2)
+  assert.equal(s.camera.flying,false)
+  assert.equal(s.listeners.size,0)
+  assert.equal(s.arrivals.length,1)
 })
 
 test('instant landing stays flat and leaves space above a desktop event',t=>{
