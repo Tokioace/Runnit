@@ -59,6 +59,8 @@ STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp
 STREET_QA_BROWSER=/usr/bin/chromium RUNNIT_QA_MONACO=/tmp/monaco.osm.gz node scripts/qa-personal-menus.mjs dist /tmp/runnit-monaco --monaco --day
 STREET_QA_BROWSER=/usr/bin/chromium RUNNIT_QA_MONACO=/tmp/monaco.osm.gz node scripts/qa-personal-menus.mjs dist /tmp/runnit-altstadt --monaco --old-town --day
 STREET_QA_BROWSER=/usr/bin/chromium RUNNIT_QA_MONACO=/tmp/monaco.osm.gz node scripts/qa-personal-menus.mjs dist /tmp/runnit-altstadt-nacht --monaco --old-town --night
+STREET_QA_BROWSER=/usr/bin/chromium RUNNIT_QA_MONACO=/tmp/monaco.osm.gz node scripts/qa-personal-menus.mjs dist /tmp/runnit-rampe --monaco --corner --day
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-vorschau --look --broken-preview
 STREET_QA_BROWSER=/usr/bin/chromium RUNNIT_QA_MONACO=/tmp/monaco.osm.gz node scripts/qa-personal-menus.mjs dist /tmp/runnit-treppen --monaco --stairs --night
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-kurzer-weg --gestures --short-drop
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-hof-klein --editor-map --details --compact --night
@@ -185,6 +187,12 @@ Beim Eintreffen einer Nachricht im Profil bleiben Level, XP, Bestzeit und der Cr
 81. Die Chatblase mit `--gestures --short-drop` bei 320 und 390 Pixel Breite fünf Pixel vor dem Versteckziel ablegen. Nach langem Halten darf ein Pixel Bewegung die Blase nicht entfernen. Bei gezieltem Ziehen auf das Kreuz und Loslassen verschwindet sie. Bei einer neuen Nachricht wieder rechts einblenden. Bei der Rangliste eine vertauschte Reihenfolge in einer älteren Serverantwort abweisen. Im Creator die Vorschauleiste nach Modellwechsel und Rückkehr in die App prüfen.
 
 82. `tests/mapRunnerCity.test.mjs` prüft bei langen Hauszeilen, Innenhöfen und Rücksprüngen beide Umlaufrichtungen der Polygone. Alle fünf Aufbauten müssen auf den eigenen Dachflächen bleiben. Höhen, Richtung und Mittelpunkt der Schatten mit dem jeweiligen Aufbau abgleichen. Im browserbasierten Monaco-Test an der Rue Basse auf die gestuften Terrassen vorne und die versetzten Glasflügel dahinter achten. Bei Tag und Nacht dürfen sich die Grundrisse und die Lage der Wege nicht ändern. Im Editor mit `--editor-map --seam --day` und `--editor-map --details --compact --night` die gleichen Kartendetails auch neben den Streckenpunkten prüfen.
+
+83. Mit `--monaco --corner --day` die Rampe Major vor und nach Verschieben und Zoomen prüfen. Die Kontur der Kennung 864 muss zur Quelle passen. Im gesamten Auszug gleiche mehrteilige Kennungen auch bei umgekehrter Kachelreihenfolge verlangen. Im Streckeneditor mit `--editor-map --seam --day` alle 76 simulierten Geometrien prüfen. Nach Widerruf müssen alle Zusatzdaten verschwinden.
+
+84. Mit `--look --broken-preview` den beschädigten ersten Platz im Schrank wiederherstellen. Der aktive zweite Look und sein Platz auf dem Podest bleiben erhalten.
+
+85. In `tests/leaderboardAccountQueryLifetime.test.mjs` die globale und regionale Reihenfolge bei gleichen Punkten und falscher ELO-Sortierung prüfen. Die Offline-Schalter nicht auf den signierten internen Build übertragen.
 
 Für Standardansicht, Ortswahl und Scrollgriff jeweils das zuletzt erstellte Paket verwenden. Die folgenden Befehle in einem separaten Arbeitsverzeichnis mit unverändertem Lockfile ausführen.
 

@@ -14,6 +14,8 @@ Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt fr
 
 ## Nächster verbindlicher Schritt
 
+Auf Wunsch des Eigentümers die Designrunde bei `f7c76dd0` abschließen und den [internen Update-Kandidaten](docs/street-rivals-status.md#interner-update-kandidat) über den regulären PR nach `develop` prüfen. Bestehende Schalter und Serverdaten beibehalten. Die Bildabnahme und der Gerätevergleich können mit der internen Version fortgesetzt werden. Externe Verteilung bleibt gesperrt.
+
 Den [Dachvergleich in Monaco](docs/street-rivals-status.md#ortsvergleich-mit-historischen-kartendaten) mit `2f1b79b8` und die übrigen persönlichen Ansichten vom Eigentümer abnehmen lassen. Das gleichförmige Oberlichtraster aus `26ecbade` war ihm zu generisch. Bei langen Häusern verschiedene räumliche Silhouetten beibehalten, nur kartierte Schwimmbäder als solche darstellen. Historische Kartendaten und simulierte Positionen in den [Prüfungen 79 bis 82](docs/street-qa.md#persönlicher-runner-und-chat-im-lokalen-designzweig) getrennt vom heutigen Vor-Ort-Vergleich und der iPhone-Abnahme behandeln.
 
 Bei der [Bildabnahme der vier Menüs](docs/street-rivals-status.md#streckeneditor-und-persönliche-ansichten) die Nahaufnahme der Gasse im Editor vor und nach einer kleinen Kamerabewegung zeigen. `bfba0076`, `47abd55c` und `4a02e206` zusammen prüfen. [Prüfungen 74 bis 78](docs/street-qa.md#persönlicher-runner-und-chat-im-lokalen-designzweig) ergänzen die Ortsprüfung. Den Editor im Browser separat von rechenintensiven Builds ausführen. Die einmalige GPS-Position verfällt nach 30 Sekunden. Auch auf dem iPhone muss ein veralteter Standort verschwinden.

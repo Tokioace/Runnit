@@ -22,6 +22,14 @@ Ziel bleibt eine vollständig geprüfte App vor dem externen TestFlight. Die fol
 
 - Die Karte behält die gewählte Veranstaltungsgruppe auch bei einem später eintreffenden GPS-Standort. Der Runner lädt sein Outfit nach Rückkehr in die App oder einer reinen Porträtänderung nicht erneut (`1367e8c4`, `eba5d7de`).
 
+### Interner Update-Kandidat
+
+Am 30.12.2026 hat der Eigentümer das interne Update vor weiteren Entwürfen priorisiert. Ausgangspunkt ist `c6266bfd` mit Build 1500. Der lokale Stand bis `f7c76dd0` enthält keine Freigabe für externe Tests und erfordert keine automatische Änderung an der Datenbank. Die neuen Serverabfragen für geteilte Podestbilder und Ortslisten bleiben im signierten Paket gesperrt. Erweiterte Chatbestätigungen hängen vom Serverstand ab.
+
+`eb9fc6be` verarbeitet überlappende Ausschnitte desselben Gebäudes gemeinsam. Sofern vorhanden bestimmt die Gebäudekennung den Entwurf auch bei wechselnder Zoomstufe. Von 962 Hausumrissen in der historischen Monaco-Probe hatten 179 mehrere Teilstücke. Neun Kennungen blieben nach der Prüfung in beiden Reihenfolgen mehrteilig. `f7c76dd0` bevorzugt passende unverrundete Ecken bei Zusatzdaten, behält Sträucher neben Bäumen und explizit eingetragene Gartenzäune. Alle 76 Testobjekte im Streckeneditor stimmten vor der Kachelerstellung mit ihren simulierten Ausgangsdaten überein. Das belegt keine vollständige Abdeckung realer Orte.
+
+`948eb1c6` prüft die absteigende ELO-Reihenfolge, `afc6da1e` und `359d724e` stellen im Creator ein unlesbares Vorschaubild aus dem gespeicherten Look wieder her. Typprüfung, Street- und Offline-Build gelangen lokal. 81 iOS-Paketprüfungen bestanden, zwei Swift-Prüfungen blieben lokal offen. Vor Geräteabnahme den tatsächlich signierten Stand mit der Vorgängerversion vergleichen.
+
 ### Ortsvergleich mit historischen Kartendaten
 
 Die blauen Ovale an der Rue Basse waren automatisch gezeichnete Dachpools. `26ecbade` entfernte sie einschließlich der Nachtbeleuchtung. Kartierte Schwimmbäder bleiben eigene Modelle. Dem Eigentümer war das anschließende Raster aus Oberlichtern zu generisch.
