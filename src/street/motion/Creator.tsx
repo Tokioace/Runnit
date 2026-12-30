@@ -5,7 +5,7 @@ import { type CSSProperties, type MouseEvent, useEffect, useLayoutEffect, useRef
 import { ArrowLeft, Columns2, Sparkles, Cloud, GraduationCap, X, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors, TriangleAlert,
   Rotate3D, Shirt, Shuffle, Smile, Undo2, Hand, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { choices, profileLook, teamLook, hasVisor, parseLook, saveLook, type Identity, type Look } from './settings';
+import { choices, loadPref, parseProfileLook, teamLook, hasVisor, parseLook, saveLook, type Identity, type Look } from './settings';
 import {type Frame} from './Runner';
 import './motion.css';
 import './creator.css';
@@ -103,35 +103,81 @@ export type OutfitBackup = {
   transfer: (action:'save'|'load'|'clear', look:Look, signal:AbortSignal) => Promise<unknown>;
 };
 type Props = Identity & { service?: OutfitBackup };
+type SavedDraft={look:Look;raw:string|null|undefined};
+// Bind the initial preview to the exact record we may later replace, even
+// for partial legacy looks that profileLook expands with model defaults.
+function readDraft(userId?:string):SavedDraft|undefined {
+  try{
+    const raw=loadPref(userId,'runner');
+    const look=parseProfileLook(raw);
+    if(look)return {look,raw};
+  }catch{ /* Keep the recovery screen available without authorizing a write. */ }
+}
 export default function Creator(props: Props) {
   return <ProfileEditor key={props.userId} {...props}/>;
 }
 function ProfileEditor(props:Props){
-  const [initial,choose]=useState(()=>profileLook(props.userId));
+  const [initial,choose]=useState(()=>readDraft(props.userId));
   if(initial)return <Editor initial={initial} {...props}/>;
   return <main className="kit-recover">
     <section className="aero-glass">
       <h1>Runner Creator</h1>
       <p role="status">Dein Look konnte nicht geladen werden. Er bleibt bis zum Speichern unverändert.</p>
-      <button className="aero-cta" onClick={()=>choose(profileLook(props.userId))}>Erneut laden</button>
-      <button className="aero-button" onClick={()=>choose(teamLook(0,false))}>Neuen Look entwerfen</button>
+      <button className="aero-cta" onClick={()=>choose(readDraft(props.userId))}>Erneut laden</button>
+      <button className="aero-button" onClick={()=>choose({look:teamLook(0,false),raw:undefined})}>Neuen Look entwerfen</button>
       <Link className="aero-button" to="/profile">Zurück zum Profil</Link>
     </section>
   </main>;
 }
-function Editor({ userId, service, initial }: Props & {initial:Look}) {
+function Editor({ userId, service, initial }: Props & {initial:SavedDraft}) {
   const backup=useRef<HTMLDialogElement>(null);
   const studio=useRef<Capture>(null);
   const [covered,cover]=useState(false);
   const [canTurn,enable]=useState(false);
   const [teamLoading,setTeamLoading]=useState(false);
-  const [draft,set]=useState<CreatorDraft>({look:initial});
+  const [draft,set]=useState<CreatorDraft>({look:initial.look});
   const {look}=draft;
   // Match the gallery entry. The first swatch changes the team palette
   // without replacing the athlete with a different garment's modular rig.
   const [field, select] = useState<keyof Look>(() => teamModel(look)===undefined?'top':'accent');
   const [history,remember] = useState<CreatorDraft[]>([]);
   const [notice, notify] = useState<{kind:'preview'|'saved'|'error';text:string}>();
+  const baseline=useRef(initial.raw);
+  const replace=useRef<HTMLDialogElement>(null);
+  const [conflict,ask]=useState<SavedDraft>();
+  useLayoutEffect(()=>{
+    if(conflict&&!replace.current?.open)replace.current?.showModal();
+  },[conflict]);
+  function save(approval?:SavedDraft){
+    if(!approval&&conflict)return;
+    if(approval){
+      if(!replace.current?.open || approval!==conflict || approval.look!==look)return;
+      replace.current.close();
+    }
+    let raw:string|null;
+    try{raw=loadPref(userId,'runner');}
+    catch{
+      notify({kind:'error',text:'Speicher nicht lesbar. Entwurf bleibt offen.'});
+      return;
+    }
+    if(approval && raw!==approval.raw){
+      notify({kind:'error',text:'Look erneut geändert. Bitte nochmals speichern.'});
+      return;
+    }
+    const next=JSON.stringify(parseLook(look));
+    if(!approval && raw!==baseline.current && raw!==next && !(baseline.current===undefined && raw===null)){
+      notify({kind:'preview',text:'Entwurf bleibt offen. Nichts gespeichert.'});
+      ask({look,raw});
+      cover(true);
+      return;
+    }
+    if(!saveLook(userId,look,()=>studio.current?.remember())){
+      notify({kind:'error',text:'Nicht gespeichert. Prüfe den Gerätespeicher.'});
+      return;
+    }
+    baseline.current=next;
+    notify({kind:'saved',text:cityMode?'Für diese Demo übernommen.':'Auf diesem Gerät gespeichert.'});
+  }
   const [backupNotice,report]=useState('');
   const [syncing,lock]=useState(false);
   const pending=useRef<AbortController>();
@@ -370,13 +416,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
           const title=id==='team'?'Team-Look':typeof id==='number'?'Look '+id:id;
           notify({kind:'preview',text:title+' · Vorschau'});
         }}/>
-        <button className="aero-cta" disabled={teamLoading} aria-busy={teamLoading} onClick={() => {
-          if(!saveLook(userId,look,()=>studio.current?.remember())){
-            notify({kind:'error',text:'Nicht gespeichert. Prüfe den Gerätespeicher.'});
-            return;
-          }
-          notify({kind:'saved',text:cityMode?'Für diese Demo übernommen.':'Auf diesem Gerät gespeichert.'});
-        }}>
+        <button className="aero-cta" disabled={teamLoading} aria-busy={teamLoading} onClick={()=>save()}>
           Look speichern <Check strokeWidth={3} size={22}/>
         </button>
         {cityMode?<Link className="kit-glass" to="/profile" aria-label="Demo-Profil"><ArrowLeft/></Link>:userId&&service?<button className="kit-glass" aria-haspopup="dialog" aria-label={'Privates Outfit im '+service.target} onClick={()=>{
@@ -387,6 +427,15 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
         {NoticeIcon&&<NoticeIcon size={16} aria-hidden/>}
         <span>{statusText}</span>
       </p>
+      {conflict&&<dialog ref={replace} className="run-backup aero-glass" aria-labelledby="kit-replace-title"
+        aria-describedby="kit-replace-note" onClose={()=>{ask(undefined);cover(false)}}>
+        <h2 id="kit-replace-title" className="aero-title">Look ersetzen?</h2>
+        <p id="kit-replace-note">{baseline.current===undefined?'Dein bisheriger Look war nicht lesbar.':'Der gespeicherte Look hat sich geändert.'} Möchtest du ihn auf diesem Gerät durch deinen Entwurf ersetzen?</p>
+        <div>
+          <button type="button" onClick={()=>replace.current?.close()}>Abbrechen</button>
+          <button type="button" className="kit-backup-save" onClick={()=>save(conflict)}>Look ersetzen</button>
+        </div>
+      </dialog>}
       {userId&&service&&!cityMode&&<dialog ref={backup} onCancel={()=>pending.current?.abort()}
         onClose={()=>{if(!backup.current?.open){pending.current?.abort();cover(false)}}} className="run-backup aero-glass" aria-label="Outfit sichern">
         <button className="kit-glass" aria-label="Sicherung schließen" onClick={()=>{pending.current?.abort();backup.current?.close()}}><X/></button>

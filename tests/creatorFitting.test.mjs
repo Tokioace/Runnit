@@ -14,12 +14,14 @@ const code=ts.transpileModule(source,{fileName:'Creator.tsx',compilerOptions:{
 }}).outputText
 
 function editor(initial){
-  const state=[],buttons=new Map(),exports={}
+  const state=[],refs=[],buttons=new Map(),exports={}
   const studio=Symbol(),locker=Symbol()
-  let index,visible,stored
+  let index,ref,visible,stored,status,raw=JSON.stringify(initial),unreadable=false
   function jsx(type,props){
     if(typeof type==='function')return type(props)
     if(type==='span')return props.children
+    if(type==='dialog')props.ref.current={open:true,close(){this.open=false;props.onClose()}}
+    if(type==='p'&&props.role==='status')status=props.children.at(-1)
     if(type===studio)visible=props.look
     if(type===locker)buttons.set('shuffle',props.shuffle)
     if(type==='button'){
@@ -29,14 +31,20 @@ function editor(initial){
   }
   const modules={
     'react/jsx-runtime':{jsx,jsxs:jsx},react:{
-      useLayoutEffect(){},useEffect(){},useRef:current=>({current}),
+      useLayoutEffect(){},useEffect(){},useRef:current=>refs[ref++]??={current},
       useState(start){
         const i=index++
         if(i===state.length)state.push(typeof start==='function'?start():start)
         return [state[i],next=>{state[i]=typeof next==='function'?next(state[i]):next}]
       }
     },
-    './settings':{...settings,profileLook:()=>initial,saveLook:(_,kit)=>{stored=kit;return true}},
+    './settings':{...settings,
+      loadPref:(id,key)=>{
+        assert.deepEqual([id,key],['owner','runner'])
+        if(unreadable)throw Error('Storage unavailable')
+        return raw
+      },
+      saveLook:(id,kit)=>{assert.equal(id,'owner');stored=kit;raw=JSON.stringify(kit);return true}},
     './studio/Looks':{default:locker},'./studio/Studio':{default:studio},
     './studio/teamLook':settings,'./studio/useCatalogue':{useCatalogue:()=>[]},
     './studio/collection':{collection},
@@ -44,17 +52,62 @@ function editor(initial){
   }
   runInNewContext(code,{exports,require:name=>modules[name]??{}})
   function render(){
-    index=0
+    index=ref=0
     buttons.clear()
     exports.default({userId:'owner'})
   }
   render()
-  return {visible:()=>visible,stored:()=>stored,click(label){
+  return {visible:()=>visible,stored:()=>stored,status:()=>status,has:label=>buttons.has(label),
+    change:look=>{raw=JSON.stringify(look)},block:value=>{unreadable=value},click(label){
     assert.ok(buttons.has(label),label)
     buttons.get(label)()
     render()
   }}
 }
+
+test('a stale draft retains both models and needs fresh approval for each newer save',()=>{
+  const old={...settings.teamLook(0,false),face:8,hair:1}
+  const other={...settings.teamLook(1,false),face:6,hair:9}
+  const {click,visible,stored,change,has,status}=editor(old)
+  click('Frau')
+  click('Haare')
+  click('Space Buns')
+  const draft=visible()
+  change(other)
+  click('Look speichern')
+  assert.equal(stored(),undefined)
+  click('Abbrechen')
+  assert.deepEqual(visible(),draft)
+  click('Mann')
+  assert.deepEqual(visible(),old)
+  click('Frau')
+  assert.deepEqual(visible(),draft)
+  click('Look speichern')
+  change({...other,hair:5})
+  click('Look ersetzen')
+  assert.equal(stored(),undefined)
+  assert.match(status(),/erneut geändert/)
+  assert.ok(!has('Look ersetzen'))
+  click('Look speichern')
+  click('Look ersetzen')
+  assert.deepEqual(stored(),draft)
+  click('Mann')
+  click('Look speichern')
+  assert.deepEqual(stored(),old)
+})
+
+test('failed reads cannot authorize either a save or a replacement',()=>{
+  const {click,stored,block,change}=editor(settings.teamLook(0,false))
+  block(true)
+  click('Look speichern')
+  assert.equal(stored(),undefined)
+  block(false)
+  change(settings.teamLook(1,false))
+  click('Look speichern')
+  block(true)
+  click('Look ersetzen')
+  assert.equal(stored(),undefined)
+})
 
 for(const model of [0,1])for(const action of ['Kleidung mischen','Polar Drift']){
   test('model '+model+' keeps the randomized runner during '+action+' over an older mixed look',()=>{

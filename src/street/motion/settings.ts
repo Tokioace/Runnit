@@ -136,10 +136,8 @@ export function writePref(userId: string | undefined, field: string, value: stri
 }
 // A new profile has the original team kit. Unreadable storage and corrupt
 // data cannot establish an identity and must never select another runner.
-export function profileLook(userId?:string):Look|undefined {
+export function parseProfileLook(raw:string|null):Look|undefined {
   try {
-    if(typeof window==='undefined'&&typeof localStorage==='undefined')return teamLook(0,false);
-    const raw=loadPref(userId,'runner');
     if(raw===null)return teamLook(0,false);
     const saved=JSON.parse(raw);
     if(!saved||typeof saved!=='object'||Array.isArray(saved))return;
@@ -147,6 +145,10 @@ export function profileLook(userId?:string):Look|undefined {
     const present=fields.filter(key=>Object.prototype.hasOwnProperty.call(saved,key));
     if(present.length&&present.every(key=>clean[key]===saved[key]))return clean;
   }catch{ /* A new read can recover on pageshow or the next outfit event. */ }
+}
+export function profileLook(userId?:string):Look|undefined {
+  if(typeof window==='undefined'&&typeof localStorage==='undefined')return teamLook(0,false);
+  try{return parseProfileLook(loadPref(userId,'runner'));}catch{ /* unavailable storage */ }
 }
 export function getLook(userId?: string) {
   try {
