@@ -1,5 +1,5 @@
 import {chatDate,chatTime} from '../lib/chatDate';
-import {visibleChatText} from '../lib/chatVisibility';
+import {watchChatText} from '../lib/chatVisibility';
 import {useChatGestures} from '../hooks/useChatGestures';
 import {useChatReceipts} from '../hooks/useChatReceipts';
 import {receiptState,type Receipt} from '../db/chatReceipts';
@@ -65,7 +65,7 @@ export function ChatLog(props:Conversation) {
   let previousSender:string|undefined;
   return <div ref={root} className="chat-posts">
     <svg width="0" height="0" aria-hidden className="soc-symbols">
-      <defs><symbol id={portrait} viewBox="0 0 40 40"><Runner userId={userId} head/></symbol></defs>
+      <defs><symbol id={portrait} viewBox="0 0 40 40"><Runner userId={userId} head portraitBadge/></symbol></defs>
     </svg>
     {posts.map(message=>{
       const waiting='clientId' in message;
@@ -264,58 +264,27 @@ export default function AccountChat({userId,session,peer}:Props) {
     const list=log.current;
     if(!list || view!=='ready' || !page || busy || pending.current || session.aborted || missingInbox.current)return;
     const messages=page.messages.filter(item=>item.sender_id===peer.id);
-    const posts=Array.from(list.querySelectorAll<HTMLElement>('.soc-post:not(.own) .chat-body')).reverse();
-    if(!messages.length || messages.length!==posts.length)return;
+    if(!messages.length)return;
     const controller=new AbortController();
-    let timer:number|undefined;
+    const {signal}=controller;
     let sending=false;
-    const visible=()=>{
-      if(sending || missingInbox.current || controller.signal.aborted || !lifecycle.current?.available() ||
-        !document.hasFocus() || session.aborted || flight.current || reviewing.current || !gate.current)return;
-      // The newest incoming message may be above a long outgoing reply or
-      // on an older page. Pair the ordered incoming DOM nodes with this
-      // authenticated page, without putting IDs in markup or history.
-      return messages.find((item,index)=>{
-        const text=posts[index];
-        if(item.id<=lastSeen.current || !text.isConnected || !list.contains(text))return false;
-        return visibleChatText(text);
-      });
-    };
-    const schedule=()=>{
-      clearTimeout(timer);
-      const incoming=visible();
-      if(!incoming)return;
-      timer=window.setTimeout(()=>{
-        if(visible()!==incoming)return;
+    const schedule=watchChatText(list,messages,session,controller,
+      item=>!sending && !missingInbox.current && lifecycle.current?.available() &&
+        !flight.current && !reviewing.current && gate.current && item.id>lastSeen.current,
+      ([incoming])=>{
+        // The authenticated list is newest first. Only move the cursor
+        // through a message that itself completed the reading delay.
         sending=true;
-        void markRivalSeen(supabase,{userId,session,signal:controller.signal},peer,incoming).then(()=>{
-          if(!controller.signal.aborted && !session.aborted)lastSeen.current=Math.max(lastSeen.current,incoming.id);
+        void markRivalSeen(supabase,{userId,session,signal},peer,incoming).then(()=>{
+          if(!signal.aborted && !session.aborted)lastSeen.current=Math.max(lastSeen.current,incoming.id);
         }).catch(error=>{
           if(error instanceof RivalInboxUnavailable)missingInbox.current=true;
-        }).finally(()=>{sending=false;});
-      },1200);
-    };
-    const retire=()=>{clearTimeout(timer);controller.abort();};
-    window.addEventListener('scroll',schedule,true);
-    window.addEventListener('focus',schedule);
-    window.addEventListener('blur',schedule);
-    window.addEventListener('resize',schedule);
-    window.addEventListener('pagehide',retire);
-    window.addEventListener('offline',retire);
-    session.addEventListener('abort',retire);
-    document.addEventListener('visibilitychange',schedule);
-    schedule();
-    return ()=>{
-      retire();
-      session.removeEventListener('abort',retire);
-      window.removeEventListener('pagehide',retire);
-      window.removeEventListener('offline',retire);
-      window.removeEventListener('scroll',schedule,true);
-      window.removeEventListener('focus',schedule);
-      window.removeEventListener('blur',schedule);
-      window.removeEventListener('resize',schedule);
-      document.removeEventListener('visibilitychange',schedule);
-    };
+        }).finally(()=>{
+          sending=false;
+          if(lastSeen.current>=incoming.id)schedule();
+        });
+      });
+    return ()=>controller.abort();
   },[page,view,busy,peer,userId,session]);
   const jump = ()=>{
     follow.current = true;

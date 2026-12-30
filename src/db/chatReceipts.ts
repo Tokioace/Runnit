@@ -10,6 +10,7 @@ export type ChatTarget={peer:RivalContact;crew?:never}|{crew:RivalCrew;peer?:nev
 export type Receipt=Readonly<{total:number;delivered:number;read:number}>;
 export type CrewCount=Readonly<{crew_id:string;revision:string;unread:number;latest_us:number}>;
 type Endpoint='rival_chat_receipts'|'rival_crew_inbox';
+export class ReceiptServiceUnavailable extends Error {}
 const missing=new WeakMap<AbortSignal,Set<Endpoint>>();
 const failed=()=>new Error('Nachrichtenstatus nicht verfügbar.');
 const positive=(x:unknown):x is number=>Number.isSafeInteger(x) && Number(x)>0;
@@ -82,6 +83,7 @@ async function invoke(client:SupabaseClient,scope:Scope,rpc:Endpoint,args:object
         missing.set(session,flags.add(rpc));
         return;
       }
+      if(rpc==='rival_chat_receipts' && [502,503,504].includes(response.status))throw new ReceiptServiceUnavailable();
       if(response.status!==200 || response.error!==null || !response.data)throw failed();
       return response.data as unknown;
     },undefined,controller.signal);

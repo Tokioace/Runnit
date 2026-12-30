@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState, type RefObject} from 'react';
-import {chatReceipts,crewInbox,type ChatTarget,type CrewCount,type Receipt} from '../db/chatReceipts.ts';
+import {chatReceipts,crewInbox,ReceiptServiceUnavailable,type ChatTarget,type CrewCount,type Receipt} from '../db/chatReceipts.ts';
 import type {RivalMessage} from '../db/rivalMessages.ts';
 import {supabase} from '../lib/supabaseClient.ts';
 import {subscribeContactRefresh} from '../lib/contactRefresh.ts';
-import {visibleChatText} from '../lib/chatVisibility.ts';
+import {watchChatText} from '../lib/chatVisibility.ts';
 
 export function useCrewInbox(userId:string,session?:AbortSignal){
   const [snapshot,show]=useState<{session:AbortSignal;counts:Map<string,CrewCount>}>();
@@ -62,11 +62,11 @@ export function useChatReceipts(userId:string,session:AbortSignal|undefined,thre
       incoming.filter(m=>previous.ids.has(m.id)).map(m=>m.id):[]);
     seen.current={session,target,ids:acknowledged};
     const observed=new Set(acknowledged);
-    const texts=Array.from(list.querySelectorAll<HTMLElement>('.soc-post:not(.own) .chat-body')).reverse();
-    let frame=0,stopped=false,sending=false;
-    const since=new Map<number,number>();
     const pending=new Set<number>();
-    const active=()=>!stopped && !session.aborted && document.visibilityState==='visible' && navigator.onLine!==false;
+    const retried=new Set<number>();
+    let sending=false;
+    const active=()=>!controller.signal.aborted && !session.aborted &&
+      document.visibilityState==='visible' && navigator.onLine!==false;
     const sync=async()=>{
       if(sending || !active())return;
       sending=true;
@@ -75,75 +75,34 @@ export function useChatReceipts(userId:string,session:AbortSignal|undefined,thre
       try{
         const states=await chatReceipts(supabase,scope,thread,messages,reading);
         if(!active())return;
-        if(!states){stop();return;}
+        if(!states){controller.abort();return;}
         show({session,target,states});
         for(const id of reading)acknowledged.add(id);
-      }catch{
-        // Optional capability. A network error neither upgrades nor discards
-        // a previously confirmed status. The next fresh page will retry.
+      }catch(error){
+        // While reading older Crew posts the access check keeps this same
+        // page mounted. Allow one retry after another full visible interval.
+        if(active() && error instanceof ReceiptServiceUnavailable){
+          for(const id of reading){
+            if(retried.has(id))continue;
+            retried.add(id);
+            observed.delete(id);
+          }
+          schedule();
+        }
       }finally{
         sending=false;
         if(pending.size && active())void sync();
       }
     };
-    // Match the exact authenticated posts to their elements. Observe while
-    // counting dwell time so an overlay or a short scroll restarts the delay.
-    const check=()=>{
-      frame=0;
-      if(!active() || !document.hasFocus() || texts.length!==incoming.length){since.clear();return;}
-      const now=performance.now();
-      for(let i=0;i<incoming.length;i++){
-        const m=incoming[i],el=texts[i];
-        if(observed.has(m.id) || !el.isConnected || !list.contains(el))continue;
-        if(!visibleChatText(el)){
-          since.delete(m.id);
-          continue;
-        }
-        const start=since.get(m.id)??now;
-        if(now-start>=1200){
-          since.delete(m.id);
-          observed.add(m.id);
-          pending.add(m.id);
-        }else since.set(m.id,start);
+    const schedule=watchChatText(list,incoming,session,controller,message=>!observed.has(message.id),ready=>{
+      for(const {id} of ready){
+        observed.add(id);
+        pending.add(id);
       }
-      if(pending.size)void sync();
-      if(since.size)frame=requestAnimationFrame(check);
-    };
-    function schedule(){
-      if(!frame && active())frame=requestAnimationFrame(check);
-    }
-    function blur(){since.clear();}
-    function visibility(){
-      if(document.hidden)blur();
-      else schedule();
-    }
-    function stop(){
-      stopped=true;
-      controller.abort();
-      cancelAnimationFrame(frame);
-      pending.clear();
-    }
-    window.addEventListener('scroll',schedule,true);
-    window.addEventListener('focus',schedule);
-    window.addEventListener('blur',blur);
-    document.addEventListener('visibilitychange',visibility);
-    window.addEventListener('resize',schedule);
-    window.addEventListener('offline',stop);
-    window.addEventListener('pagehide',stop);
-    session.addEventListener('abort',stop);
+      void sync();
+    });
     void sync();
-    schedule();
-    return ()=>{
-      stop();
-      session.removeEventListener('abort',stop);
-      window.removeEventListener('pagehide',stop);
-      window.removeEventListener('offline',stop);
-      window.removeEventListener('resize',schedule);
-      window.removeEventListener('blur',blur);
-      document.removeEventListener('visibilitychange',visibility);
-      window.removeEventListener('focus',schedule);
-      window.removeEventListener('scroll',schedule,true);
-    };
+    return ()=>controller.abort();
   },[userId,session,peer,crew,messages,root]);
   if(session && snapshot?.session===session && snapshot.target===target && !session.aborted)return snapshot.states;
 }

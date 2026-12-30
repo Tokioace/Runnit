@@ -42,7 +42,7 @@ function LobbyFrame({userId,error,ready,crew,children,unread}:Common & {
         </button>
         <img src="/street/wordmark.svg" alt="RUNNIT" width="840" height="216"/>
         <span className="lobby-portrait" aria-hidden>
-          <Runner userId={userId} portrait imageOnly/>
+          <Runner userId={userId} portrait preparePortrait/>
         </span>
       </header>
       <section className="aero-glass lobby-panel" aria-labelledby="lobby-title">

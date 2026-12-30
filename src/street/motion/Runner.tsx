@@ -34,9 +34,10 @@ export default function Runner(props: Props) {
   const kit = look ?? saved;
   const {camera,portraitOnly} = runnerFrame(props);
   const session=useContext(PortraitContext);
-  // Read-only race views may reuse a verified portrait. Locker previews
-  // and explicit crops never publish or receive the signed-in image.
-  const reader=camera==='portrait'&&!frame&&!look&&(imageOnly||!renderMissing)?session:undefined;
+  // Reuse a verified portrait across the lobby, its tabs and chat badges.
+  // Explicit crops and unsaved looks never use the signed-in image.
+  const canReuse=portraitOnly || (camera==='portrait'&&!frame&&!look&&(imageOnly||!renderMissing));
+  const reader=canReuse?session:undefined;
   const snapshotPortrait=()=>kit&&reader?.read(userId,kit);
   const portraitSrc=useSyncExternalStore(reader?.subscribe??noSubscription,snapshotPortrait,snapshotPortrait);
   const writer=preparePortrait&&!frame&&!look?session:undefined;
@@ -86,13 +87,12 @@ export default function Runner(props: Props) {
   useEffect(()=>{
     // Do not compile a shader and synchronously read three images while
     // acquiring the server clock or counting down to a measured start.
-    if(cached||!kit||imageOnly||!renderMissing||!canCaptureRunner(camera))return;
+    if(cached||portraitSrc||!kit||imageOnly||!renderMissing||!canCaptureRunner(camera))return;
     const accept=writer?.prepare(userId,kit);
     let active=true,release:(()=>void)|undefined;
     void import('./studio/profileStill').then(async({requestStills})=>{
       if(!active)return;
-      // Only a head badge crops the portrait. The greeting uses the full
-      // square and remains the only writer on Home.
+      // Head badges crop the same square used by the greeting and lobby.
       const crop=camera==='head'&&(portraitOnly||!!accept);
       const task=requestStills(userId,kit,portraitOnly||crop);
       release=task.release;
@@ -104,9 +104,9 @@ export default function Runner(props: Props) {
       }
     }).catch(()=>{ /* Keep the mark on a device without a matching 3D frame. */ });
     return ()=>{active=false;release?.();};
-  },[kit,userId,cached,camera,imageOnly,renderMissing,writer,portraitOnly]);
+  },[kit,userId,cached,camera,imageOnly,renderMissing,writer,portraitOnly,portraitSrc]);
   const width=camera==='body'?176:160,height=camera==='body'?376:160;
-  const transient=portraitSrc?{src:portraitSrc,width,height,viewport:'0 0 '+width+' '+height}:undefined;
+  const transient=portraitSrc?{src:portraitSrc,width,height,viewport:camera==='head'?'18 3 124 124':'0 0 '+width+' '+height}:undefined;
   const image=cached??transient??(rendered&&rendered.kit===kit&&rendered.owner===userId&&rendered.cut===camera?
     {src:rendered.src,width,height,viewport:rendered.crop?'18 3 124 124':'0 0 '+width+' '+height}:undefined);
   if(image)return <svg viewBox={image.viewport} role="img" aria-label="Persönlicher Runner" className={className}
