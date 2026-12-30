@@ -428,6 +428,14 @@ try {
         await capture('area-'+width)
         await choice('Deutschland').tap()
         await waitForBoard('Deutschland',2)
+        const label=filter.locator('bdi')
+        assert.ok(await label.evaluate(el=>el.clientWidth>=el.scrollWidth),
+          'Country name truncated at '+width)
+        assert.ok(await page.locator('.ranking-rail .soc-tabs button').evaluateAll(nodes=>
+          nodes.length===3&&nodes.every(el=>{
+            const box=el.getBoundingClientRect()
+            return box.width>=44&&box.height>=44&&el.scrollWidth<=el.clientWidth
+          })),'Distance target too small at '+width)
         await filter.tap()
         await choice('Global').tap()
         await waitForBoard('Global',3)
