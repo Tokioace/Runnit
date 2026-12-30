@@ -1,36 +1,8 @@
 import { PortraitContext } from './portraitSession.ts';
 import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { currentRunnerArt, preferenceKey, profileLook, teamLook, readPref, isRunnerImage, matchesArt, type Identity, type Look } from './settings';
-
-// Keep the revision local. An event for another account must not
-// invalidate this runner's transient image on a later React render.
-function outfitStore(userId?:string) {
-  const look = preferenceKey(userId,'runner');
-  const art = preferenceKey(userId,'runnerArt');
-  let revision = 0;
-  function subscribe(repaint: () => void) {
-    function changed() { ++revision; repaint(); }
-    function storage({key}:StorageEvent) {
-      if(key===null || key===look || key===art) changed();
-    }
-    window.addEventListener('runnit:outfit', changed);
-    window.addEventListener('storage', storage);
-    window.addEventListener('pageshow', changed);
-    return () => {
-      window.removeEventListener('runnit:outfit', changed);
-      window.removeEventListener('storage', storage);
-      window.removeEventListener('pageshow', changed);
-    };
-  }
-  return {subscribe,snapshot:()=>revision};
-}
-
-export function useSavedOutfit(userId?:string) {
-  const {subscribe,snapshot} = useMemo(()=>outfitStore(userId),[userId]);
-  const change = useSyncExternalStore(subscribe, snapshot, snapshot);
-  const saved = useMemo(() => profileLook(userId), [userId, change]);
-  return {saved, change};
-}
+import { currentRunnerArt, teamLook, readPref, isRunnerImage, matchesArt, type Identity, type Look } from './settings';
+import { useSavedOutfit } from './savedOutfit.ts';
+export { useSavedOutfit };
 
 // Only a capture of this exact outfit may represent the user.
 // No image or identifying data is sent to another account.

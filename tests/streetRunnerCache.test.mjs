@@ -6,6 +6,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
 import { initialLook, teamLook, rememberLookArt, saveLook, coachLooks, profileLook } from '../src/street/motion/settings.ts'
+import { outfitStore } from '../src/street/motion/savedOutfit.ts'
 import { creatorModel, editCreator } from '../src/street/motion/creatorChoices.ts'
 
 const source=new URL('../src/street/motion/Runner.tsx',import.meta.url)
@@ -23,6 +24,83 @@ const hooks=registerHooks({
 })
 const {default:Runner,runnerFrame,canCaptureRunner}=await import('../src/street/motion/Runner.tsx')
 hooks.deregister()
+
+function outfitDevice(t,first){
+  const key='runnit:street:v1:'+JSON.stringify(['owner','runner'])
+  const storage=new Map([[key,JSON.stringify(first)]])
+  const page=new EventTarget(),visibility=Object.assign(new EventTarget(),{hidden:false})
+  const device={getItem:k=>storage.get(k)??null,setItem:(k,value)=>storage.set(k,value)}
+  for(const [name,value] of Object.entries({window:page,document:visibility,localStorage:device})){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,name)
+    Object.defineProperty(globalThis,name,{configurable:true,value})
+    t.after(()=>previous?Object.defineProperty(globalThis,name,previous):delete globalThis[name])
+  }
+  function hide(hidden){
+    visibility.hidden=hidden
+    visibility.dispatchEvent(new Event('visibilitychange'))
+  }
+  return {page,hide,replace:look=>storage.set(key,JSON.stringify(look))}
+}
+
+for(const transition of ['subscribe','resume'])test('owner model switch without a delivered outfit event on '+transition,t=>{
+  const first={...teamLook(0,false),face:8,hair:1}
+  const next={...teamLook(1,false),face:6,hair:9}
+  const {hide,replace}=outfitDevice(t,first)
+  const store=outfitStore('owner')
+  const before=store.snapshot()
+  let updates=0
+  if(transition==='subscribe')saveLook('owner',next)
+  const stop=store.subscribe(()=>updates++)
+  if(transition==='resume'){
+    assert.equal(updates,0)
+    hide(true)
+    replace(next)
+    hide(false)
+  }
+  const after=store.snapshot()
+  assert.notEqual(after,before)
+  assert.deepEqual(before.saved,first)
+  assert.deepEqual(after.saved,next)
+  assert.equal(updates,1)
+  // An unchanged profile must not restart the map or podium renderer.
+  hide(true)
+  hide(false)
+  assert.equal(store.snapshot(),after)
+  // Matching body alone is insufficient. Legacy IDs on that same model
+  // remain valid even though the Creator no longer offers them together.
+  for(const look of [{...next,face:0},{...next,face:0,hair:0}]){
+    hide(true)
+    replace(look)
+    hide(false)
+    assert.deepEqual(store.snapshot().saved,look)
+  }
+  assert.equal(updates,3)
+  stop()
+  replace(first)
+  hide(false)
+  assert.equal(updates,3)
+})
+
+test('a resumed replay follows the saved identity without restarting an unchanged lane',t=>{
+  const {page,hide,replace}=outfitDevice(t,teamLook(0,false))
+  let updates=0
+  const inline=outfitStore('owner','inline')
+  const stop=inline.subscribe(()=>updates++)
+  hide(true)
+  const saved={...teamLook(1,false),face:6,hair:9}
+  replace(saved)
+  hide(false)
+  const current=inline.snapshot()
+  assert.deepEqual(current.saved,saved)
+  page.dispatchEvent(new Event('pageshow'))
+  page.dispatchEvent(new Event('runnit:outfit'))
+  assert.equal(inline.snapshot(),current)
+  assert.equal(updates,1)
+  stop()
+  const legacy={...saved,face:0,hair:0}
+  replace(legacy)
+  assert.deepEqual(outfitStore('owner','theater').snapshot().saved,legacy)
+})
 
 test('missing WebGL2 skips runner captures without hiding preset portraits or replacing custom ones',t=>{
   const api='WebGL2RenderingContext'
