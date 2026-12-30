@@ -133,7 +133,7 @@ test('old inbox versions, duplicate names and removed or blocked contacts cannot
 const lobby=ts.transpileModule(readFileSync(new URL('../src/screens/ChatLobby.tsx',import.meta.url),'utf8'),{
   compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX},
 }).outputText
-for(const fromChatOrb of [true,false])test('only an explicit row tap opens chat, Back from '+(fromChatOrb?'orb':'link'),()=>{
+for(const source of ['fromChatOrb','fromHome','fromRivals',null])test('only an explicit row tap opens chat, Back from '+(source??'link'),()=>{
   const opened=[],navigation=[],buttons=[],exports={}
   let unreadOnly=false
   const jsx=(type,props)=>{if(typeof type==='function')return type(props);if(type==='button')buttons.push(props)}
@@ -141,7 +141,7 @@ for(const fromChatOrb of [true,false])test('only an explicit row tap opens chat,
     '../hooks/useChatReceipts':{useCrewInbox:()=>undefined},
     react:{useState:()=>[unreadOnly,next=>{unreadOnly=next}]},
     'react/jsx-runtime':{jsx,jsxs:jsx},'../lib/chatEntry':{chatLobbyRows},
-    'react-router-dom':{useNavigate:()=>(...args)=>navigation.push(args),useLocation:()=>({state:fromChatOrb?{fromChatOrb}:null})},
+    'react-router-dom':{useNavigate:()=>(...args)=>navigation.push(args),useLocation:()=>({state:source?{[source]:true}:null})},
   }
   runInNewContext(lobby,{exports,require:name=>deps[name]??{}})
   const render=()=>{
@@ -161,6 +161,6 @@ for(const fromChatOrb of [true,false])test('only an explicit row tap opens chat,
   assert.equal(opened.length,1)
   assert.equal(opened[0],contacts[2])
   buttons.find(b=>b['aria-label']==='Zurück').onClick()
-  assert.deepEqual(structuredClone(navigation),fromChatOrb?[[-1]]:[['/rivals?tab=contacts',{replace:true}]])
+  assert.deepEqual(structuredClone(navigation),source?[[-1]]:[['/rivals?tab=contacts',{replace:true}]])
   assert.equal(opened.length,1)
 })

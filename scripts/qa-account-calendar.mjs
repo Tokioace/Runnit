@@ -30,6 +30,9 @@ const owner=account('AeroPilot'),second=account('NorthWing')
 const contact=name=>({id:uuid(),version:uuid(),name,state:'accepted'})
 const confirmed=contact('WaveRunner'),incoming=contact('Skyline'),outgoing=contact('NeonRush')
 const other=contact('Solaris')
+const ineligible=['incoming','outgoing','blocked','available'].map((state,i)=>({
+  ...contact('Unconfirmed'+i),state,version:state==='available'?null:uuid()
+}))
 const hour=3600000
 const base=Math.floor(Date.now()/hour)*hour
 const time=h=>base+h*hour
@@ -45,6 +48,7 @@ const alternate=entry(other,second.user.id,60,[time(72)])
 const resolved={...received,plan:{...received.plan,revision:uuid(),slot:time(28)}}
 const changed=uuid()
 const privateData=[confirmed.name,incoming.name,outgoing.name,other.name,changed,
+  ...ineligible.flatMap(peer=>[peer.name,peer.id,peer.version].filter(Boolean)),
   ...[booked,received,sent,alternate,resolved].flatMap(({peer_id,version,plan})=>[
     peer_id,version,plan.id,plan.revision,...plan.slots.flatMap(ms=>[String(ms),iso(ms).slice(0,16)])
   ])]
@@ -64,8 +68,13 @@ async function intercept(route){
     if(file.startsWith(root+sep))return route.fulfill({path:file})
   }
   assert.equal(url.origin,backend)
-  assert.equal(url.search,'')
   assert.ok(request.headers().authorization==='Bearer '+viewer.access_token)
+  if(request.method()==='GET' && ['/rest/v1/duel_results','/rest/v1/ghost_run_sessions','/rest/v1/archived_personal_duel_times'].includes(path)){
+    assert.equal(url.searchParams.get('user_id'),'eq.'+viewer.user.id)
+    assert.equal(url.searchParams.get('limit'),'150')
+    return route.fulfill({json:[]})
+  }
+  assert.equal(url.search,'')
   if(request.method()==='GET'&&path==='/auth/v1/user'){
     reads.push('auth')
     return route.fulfill({json:viewer.user})
@@ -77,7 +86,8 @@ async function intercept(route){
     assert.deepEqual(args,{p_user_id,p_action:'list',p_peer_id:null,p_version:null})
     reads.push('contacts')
     const current=mode==='stale'?{...incoming,version:changed}:incoming
-    return route.fulfill({json:{ok:true,contacts:viewer===owner?[outgoing,current,confirmed]:[other]}})
+    const peers=mode==='invalid'?[{...confirmed,version:null}]:mode==='alone'?[]:[outgoing,current,confirmed]
+    return route.fulfill({json:{ok:true,contacts:viewer===owner?[...peers,...ineligible]:[other]}})
   }
   if(path===calendarRPC){
     assert.deepEqual(args,{p_user_id})
@@ -127,6 +137,7 @@ try{
   page.on('pageerror',err=>errors.push(err.name))
   const calendar=page.locator('main.account-calendar')
   const cards=calendar.locator('button.calendar-event')
+  const runners=calendar.locator('button.calendar-runner')
   const card=peer=>cards.filter({hasText:peer.name})
   const refresh=calendar.getByRole('button',{name:/^(Aktualisieren|Erneut laden)$/})
   const detail=page.locator('main.account-plans')
@@ -153,6 +164,10 @@ try{
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),scene+' overflow at '+width)
+      if(scene==='calendar-picker')assert.ok(await runners.evaluateAll(nodes=>nodes.length===3&&nodes.every(el=>{
+        const r=el.getBoundingClientRect()
+        return r.height>=44 && r.left>=0 && r.right<=innerWidth+1 && el.scrollWidth<=el.clientWidth+1
+      })),'clipped runner at '+width)
       if(['calendar-denied','calendar-retry','calendar-offline'].includes(scene)){
         const notice=calendar.locator('.calendar-notice')
         assert.equal(await notice.getAttribute('role'),scene==='calendar-retry'?'status':'alert')
@@ -223,7 +238,13 @@ try{
     await page.goto(origin+'/?classic=1')
     await selectAccount(owner,origin+'/rivals?tab=contacts')
     await page.locator('.ar-contact').filter({hasText:confirmed.name}).waitFor()
+    assert.equal(await page.getByRole('button',{name:'1v1 planen',exact:true}).count(),0)
     assert.ok(!reads.includes('calendar'))
+    const toRivals=page.locator('.account-contacts .soc-head > a')
+    assert.equal(await toRivals.getAttribute('href'),'/rivals')
+    await toRivals.click()
+    await page.waitForURL(origin+'/rivals')
+    await page.getByRole('heading',{name:'Deine Duellbilanz',exact:true}).waitFor()
     const link=page.getByRole('link',{name:'Termine',exact:true})
     assert.equal(await link.getAttribute('href'),'/rivals?tab=calendar')
     await link.click()
@@ -238,6 +259,50 @@ try{
     }
     assert.deepEqual(detailReads,[])
     await capture('calendar')
+
+    // Choosing an opponent reads only the confirmed directory. Backgrounding
+    // or losing connectivity must retire every name before the next selection.
+    const pick=calendar.getByRole('link',{name:'1v1 planen',exact:true})
+    assert.equal(await pick.getAttribute('href'),'/rivals?tab=calendar&pick=1')
+    const beforePick=reads.length
+    await pick.click()
+    await page.waitForURL(calendarURL+'&pick=1')
+    await runners.first().waitFor()
+    assert.deepEqual(reads.slice(beforePick),['auth','contacts'])
+    assert.deepEqual((await runners.locator('bdi').allTextContents()).sort(),[outgoing.name,incoming.name,confirmed.name].sort())
+    assert.doesNotMatch(await calendar.textContent(),/Unconfirmed/)
+    const toCalendar=calendar.getByRole('link',{name:'Zurück',exact:true})
+    assert.equal(await toCalendar.getAttribute('href'),'/rivals?tab=calendar')
+    await capture('calendar-picker')
+    await page.evaluate(()=>{
+      Object.defineProperty(navigator,'onLine',{configurable:true,value:false})
+      window.dispatchEvent(new Event('offline'))
+    })
+    await calendar.getByRole('alert').filter({hasText:'Offline'}).waitFor()
+    assert.equal(await runners.count(),0)
+    assert.doesNotMatch(await calendar.textContent(),/WaveRunner|Skyline|NeonRush/)
+    await privateOnly()
+    mode='invalid'
+    await page.evaluate(()=>{
+      delete navigator.onLine
+      window.dispatchEvent(new Event('online'))
+    })
+    await calendar.getByRole('button',{name:'Erneut laden',exact:true}).waitFor()
+    assert.equal(await runners.count(),0)
+    mode='alone'
+    await refresh.click()
+    const contacts=calendar.getByRole('link',{name:'Zu den Kontakten',exact:true})
+    await contacts.waitFor()
+    assert.equal(await contacts.getAttribute('href'),'/rivals?tab=contacts')
+    assert.equal(await runners.count(),0)
+    assert.doesNotMatch(await calendar.textContent(),/Unconfirmed/)
+    await capture('calendar-picker-empty')
+    assert.deepEqual(reads.slice(beforePick),['auth','contacts','auth','contacts','auth','contacts'])
+    assert.deepEqual(detailReads,[])
+    mode='normal'
+    await toCalendar.click()
+    await page.waitForURL(calendarURL)
+    await inspect(incoming,received,time(24))
 
     // The old invitation is now accepted on the server. No action can use
     // the snapshot before the plan-specific lookup confirms its new revision.

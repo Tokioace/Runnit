@@ -201,7 +201,7 @@ function ConnectedApp() {
   // The route contains no participant, duel or contact identifier. Discard
   // the selection as soon as the plan or this exact login is left.
   const [rematch,selectRematch]=useState<DuelRematch>();
-  const planPath='/rivals?tab=contacts&plan=1';
+  const planPath='/rivals?tab=calendar&plan=1';
   const atPlan=location.pathname+location.search===planPath;
   useEffect(()=>{
     // Router navigation can commit after the selection. Clear on an actual

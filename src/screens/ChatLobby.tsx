@@ -30,7 +30,8 @@ function LobbyFrame({userId,error,ready,crew,children,unread}:Common & {
   const navigate=useNavigate();
   const {state}=useLocation();
   // Switching lists replaces just the lobby. No roster or peer in history.
-  const source=state?.fromChatOrb?{fromChatOrb:true}:state?.fromRivals?{fromRivals:true}:undefined;
+  const source=state?.fromChatOrb?{fromChatOrb:true}:state?.fromRivals?{fromRivals:true}:
+    state?.fromHome?{fromHome:true}:undefined;
   const exit=crew?management:directory;
   return <main className="aero-page soc-scene soc-chat chat-lobby" data-inbox-ready={ready||undefined}>
     <div className="aero-wrap">

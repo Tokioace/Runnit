@@ -3201,7 +3201,7 @@ async function exerciseDuels(browser,root,output) {
             if(accepted){
               const planner=page.locator('.account-plans')
               await planner.locator('form').waitFor()
-              assert.equal(page.url(),origin+'/rivals?tab=contacts&plan=1')
+              assert.equal(page.url(),origin+'/rivals?tab=calendar&plan=1')
               assert.equal(await planner.locator('.plan-board h2 bdi').textContent(),names[other])
               assert.deepEqual(await planner.locator('.soc-tabs button[aria-pressed="true"]').allTextContents(),[distance+' m'])
               const reference=planner.locator('.plan-duel-time')

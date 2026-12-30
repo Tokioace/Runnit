@@ -239,19 +239,42 @@ async function run(){
   const lobbyRows=lobby.locator('button.chat-lobby-row')
   const lobbyRow=lobbyRows.filter({has:page.locator('bdi').filter({hasText:peer.name})})
   const button=label=>thread.getByRole('button',{name:new RegExp('^'+label+'$','i')})
-  const openChat=person=>page.locator('.ar-contact').filter({hasText:person.name}).getByRole('button',{name:/^Chat$/i})
-  const back=()=>thread.locator('a[href="/rivals?tab=contacts"]').first().click()
+  const orb=page.locator('.chat-orb')
+  const contactsLink=lobby.getByRole('link',{name:'Kontakte verwalten'})
+  const checkContacts=async()=>{
+    await page.locator('.ar-contact[data-state=accepted]').filter({hasText:peer.name}).locator('.ar-options summary').waitFor()
+    assert.equal(await page.locator('.ar-contact').filter({hasText:pending.name}).count(),0)
+    assert.equal(await page.locator('.rival-nav,.rival-more,.ar-inbox,.chat-lobby,.account-chat').count(),0)
+    assert.equal(await page.locator('.account-contacts').getByRole('button',{name:/^(Chat|Termin öffnen|1v1 planen)$/i}).count(),0)
+  }
+  const openLobby=async()=>{
+    await orb.tap()
+    await page.waitForURL(lobbyURL)
+    await lobbyRow.waitFor()
+    await page.locator('.orb-passage').waitFor({state:'detached'})
+    assert.equal(await page.locator('.ar-contact,.chat-orb,.account-chat').count(),0)
+    assert.equal(await lobbyRows.count(),1)
+  }
+  const back=async()=>{
+    await thread.getByRole('link',{name:'Zurück zur Lobby',exact:true}).tap()
+    await page.waitForURL(lobbyURL)
+    await contactsLink.waitFor()
+    assert.equal(await thread.count(),0)
+  }
   const enter=async()=>{
     gateReady=undefined
-    await openChat(peer).click()
+    await lobbyRow.tap()
     await thread.waitFor()
     assert.equal(page.url(),origin+'/rivals?tab=contacts&chat=1')
+    assert.equal(await thread.locator('a:not([href="/rivals?tab=contacts&open=inbox"])').count(),0)
   }
   await page.goto(origin+'/?classic=1')
   await page.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[sessionKey,owner])
   await page.goto(origin+'/rivals?tab=contacts')
-  await openChat(peer).waitFor()
-  assert.equal(await openChat(pending).count(),0)
+  await checkContacts()
+  await orb.waitFor()
+  assert.equal(await orb.locator('strong').count(),0)
+  await openLobby()
   if(clipOnly){
     const marks=[]
     const kind=req=>{
@@ -333,13 +356,6 @@ async function run(){
   // With the optional inbox RPC missing there is no unread projection.
   // An ordinary accepted contact can still be chosen explicitly. The
   // reporting gate, private messages and receipts must stay idle until then.
-  const orb=page.locator('.chat-orb')
-  await orb.waitFor()
-  assert.equal(await orb.locator('strong').count(),0)
-  await orb.tap()
-  await page.waitForURL(lobbyURL)
-  await lobbyRow.waitFor()
-  await page.locator('.orb-passage').waitFor({state:'detached'})
   await page.waitForTimeout(1450)
   assert.equal(await lobbyRows.count(),1)
   assert.equal(await lobbyRows.locator('strong').count(),0)
@@ -351,9 +367,7 @@ async function run(){
   reporting=audioOnly||receiptsOnly
   const firstSeen=receiptsOnly&&page.waitForResponse(response=>new URL(response.url()).pathname===receiptRPC&&
     response.request().postDataJSON().p_read?.length>0)
-  await lobbyRow.tap()
-  await thread.waitFor()
-  assert.equal(page.url(),origin+'/rivals?tab=contacts&chat=1')
+  await enter()
   if(receiptsOnly){
     await message(latest).waitFor()
     await firstSeen
@@ -501,8 +515,9 @@ async function run(){
   await thread.locator('[aria-label="Zurück"]').tap()
   await page.waitForURL(lobbyURL)
   await lobbyRow.waitFor()
-  await lobby.locator('a[href="/rivals?tab=contacts"]').first().tap()
-  await openChat(peer).waitFor()
+  await contactsLink.tap()
+  await checkContacts()
+  await openLobby()
   assert.equal(reads.length+sends.length,0)
   reporting=true
   // Keep the viewport fixed while the offline fixture checks the visible
@@ -656,8 +671,12 @@ async function run(){
   assert.equal(await posts.count()+await input.count(),0)
   await capture('chat-reported')
   await back()
+  await lobby.getByText('Sobald ihr Kontakte seid, könnt ihr hier schreiben.',{exact:true}).waitFor()
+  assert.equal(await lobbyRows.count(),0)
+  await contactsLink.tap()
+  await page.getByRole('button',{name:'Gesperrte Kontakte',exact:true}).tap()
   await page.locator('.ar-contact').filter({hasText:peer.name}).getByRole('button',{name:/^Entsperren$/i}).waitFor()
-  assert.equal(await openChat(peer).count(),0)
+  assert.equal(await page.locator('.ar-contact[data-state=accepted]').count(),0)
   assert.equal(sends.length,4)
   assert.equal(await page.evaluate(tokens=>[localStorage,sessionStorage].some(store=>
     tokens.some(token=>JSON.stringify(store).includes(token))),[returned.client_id,returned.text,peer.version]),false)

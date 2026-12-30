@@ -286,7 +286,7 @@ try {
       await page.waitForURL(origin+'/home')
       await page.locator('.sr-welcome h1').filter({hasText:user.user_metadata.display_name}).waitFor()
       await page.locator('.sr-board-body[aria-busy=false]').waitFor()
-      assert.equal(await page.locator('.sr-bar a[aria-label="Meldungen"]').getAttribute('href'),'/rivals?tab=contacts')
+      assert.equal(await page.locator('.sr-bar a[aria-label="Meldungen"]').getAttribute('href'),'/rivals')
       const stored=await storage(sessionKey)
       if(native){
         assert.ok(vaultReads>0 && vaultWrites>0)

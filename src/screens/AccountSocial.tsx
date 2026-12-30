@@ -6,7 +6,7 @@ import '../styles/accountSocial.css';
 
 type Section='contacts'|'calendar'|'crew';
 
-// Keep the same four targets, in the same order, on every management screen.
+// Keep the four destinations on the hub and the Crew and calendar screens.
 // The inbox opens the conversation picker without selecting a recipient.
 export function RivalNav({current}:{current?:Section}){
   return <nav className="rival-nav" aria-label="Rivalen">
@@ -29,12 +29,12 @@ export default function AccountSocial({tab,children}:{tab:Section;children:React
   const crew=tab==='crew';
   return <Screen title={crew?'Crews':tab==='contacts'?'Kontakte':'Termine'} scene={crew?'crew':'rivals'}
     className={'account-social account-'+(crew?'crews':tab)} back="/rivals"
-    caption={<RivalNav current={tab}/>}>
+    caption={tab!=='contacts' && <RivalNav current={tab}/>}>
     <div className="account-social-body">{children}</div>
-    <nav className="rival-more aero-glass" aria-label="Weitere Ziele">
+    {tab!=='contacts' && <nav className="rival-more aero-glass" aria-label="Weitere Ziele">
       <Link to="/rivals"><Swords size={17} aria-hidden/>Duellbilanz</Link>
       <Link to="/dna"><Dna size={17} aria-hidden/>Meine DNA</Link>
       <Link to="/leaderboard"><Crown size={17} aria-hidden/>Ranglisten</Link>
-    </nav>
+    </nav>}
   </Screen>;
 }

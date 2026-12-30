@@ -3137,7 +3137,7 @@ try {
   await page.locator('.sr-welcome h1').filter({hasText:'AeroPilot'}).waitFor()
   await page.locator('.sr-welcome progress').waitFor()
   await page.locator('.sr-board-body[aria-busy=false]').waitFor()
-  assert.equal(await page.locator('.sr-bar a[aria-label="Meldungen"]').getAttribute('href'),'/rivals?tab=contacts')
+  assert.equal(await page.locator('.sr-bar a[aria-label="Meldungen"]').getAttribute('href'),'/rivals')
   assert.equal(await page.locator('.sr-welcome progress').getAttribute('value'),'0')
   assert.ok(await page.locator('.aero-dock a[aria-current=page] svg path:first-child').evaluate(el=>{
     const style=getComputedStyle(el)

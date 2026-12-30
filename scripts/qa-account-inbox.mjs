@@ -156,6 +156,7 @@ async function exercise(width,height){
   }))
   const older=!bubble && !privateReturn && width===320
   let stage='home',reporting=false,acknowledged=false,seenAge
+  let homeTotals
   // Only the aggregate changes on Home. Neither sender nor text is part
   // of the 1500 summary, even after switching to a different unread thread.
   let legacyThreads=[{peer_id:previousPeer.id,version:previousPeer.version,unread:1,plan:false},
@@ -275,6 +276,8 @@ async function exercise(width,height){
             assert.deepEqual(args,{p_user_id:identity,p_action:action,p_peer_id:null,p_version:null,p_through:null})
             if(action==='list')assert.ok(calls.includes(stage+':contacts'))
             calls.push(stage+':'+action)
+            if(homeTotals && stage==='updated')return send({ok:true,...homeTotals,threads:[],
+              latest_us:homeTotals.unread?1798560000000000:null})
             if(legacy)return send({ok:true,requests:1,plans:1,
               unread:legacyThreads.reduce((n,t)=>n+t.unread,0),threads:action==='list'?legacyThreads:[]})
             // In the replacement case the previous message was read on
@@ -342,10 +345,14 @@ async function exercise(width,height){
     window.inboxVisibleFor=()=>{observe();return since===undefined?-1:performance.now()-since}
   },privateFields)
 
-  const bell=n=>page.getByRole('link',{name:n+' neue Meldungen',exact:true})
+  const bell=n=>page.getByRole('link',{name:n===0?'Meldungen':n===1?'1 neue Meldung':n+' neue Meldungen',exact:true})
+  const directory=page.locator('.account-contacts')
+  const directoryBack=directory.locator('.soc-head > a[aria-label="Zurück"]')
+  const tabs=directory.locator('.ar-directory-tabs')
+  const requests=tabs.getByRole('button',{name:/^Anfragen/})
+  const contactsTab=tabs.getByRole('button',{name:/^Kontakte(?:\s*\d+)?$/})
   const accepted=page.locator('.ar-contact[data-state=accepted]').filter({hasText:peer.name})
   const pending=page.locator('.ar-contact[data-state=incoming]').filter({hasText:incoming.name})
-  const badge=accepted.locator('.ar-inbox')
   const thread=page.locator('.account-chat')
   const capture=async (target,scene=stage)=>{
     await page.evaluate(async()=>{
@@ -363,15 +370,16 @@ async function exercise(width,height){
     assert.deepEqual(errors,[])
     await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:film?'allow':'disabled'})
   }
-  const checkHome=async count=>{
+  const checkHome=async (count,target='/rivals')=>{
     await page.goto(origin+home)
     await page.locator('.sr-welcome h1').filter({hasText:'AeroPilot'}).waitFor()
     await page.locator('.sr-board-body[aria-busy=false]').waitFor()
     await bell(count).waitFor()
-    assert.equal(await bell(count).getAttribute('href'),contacts)
-    assert.equal(await bell(count).textContent(),String(count))
+    assert.equal(await bell(count).getAttribute('href'),target)
+    assert.equal(await page.locator('.sr-rivals').getAttribute('href'),count?target:'/rivals?tab=calendar')
+    if(count)assert.equal(await bell(count).textContent(),String(count))
     assert.ok(calls.includes(stage+':'+summary))
-    await capture()
+    if(!homeTotals)await capture()
   }
   const centre=async locator=>locator.evaluate(el=>{
     const b=el.getBoundingClientRect()
@@ -409,16 +417,30 @@ async function exercise(width,height){
       close:()=>cdp.detach()
     }
   }
-  const checkList=async unread=>{
-    await badge.getByText('Termin',{exact:true}).waitFor()
-    assert.equal(page.url(),origin+contacts)
-    assert.ok(calls.includes(stage+':list'))
-    assert.equal(await badge.getByText('2 neu',{exact:true}).count(),unread?1:0)
-    if(!unread)assert.equal(await badge.locator('strong').count(),0)
-    await pending.getByRole('button',{name:/^Annehmen$/i}).waitFor()
-    assert.equal(await pending.locator('.ar-inbox').count(),0)
-    assert.equal(await pending.getByRole('button',{name:/^Chat$/i}).count(),0)
-    await capture(badge)
+  const checkDirectory=async (showRequests=false)=>{
+    await page.waitForURL(origin+contacts+(showRequests?'&filter=requests':''))
+    if(showRequests){
+      await pending.getByRole('button',{name:'Annehmen',exact:true}).waitFor()
+      assert.equal(await pending.getByRole('button',{name:'Ablehnen',exact:true}).count(),1)
+      assert.equal(await accepted.count(),0)
+    }else{
+      await accepted.locator('.ar-options summary').waitFor()
+      assert.equal(await pending.count(),0)
+      assert.equal(page.url(),origin+contacts)
+    }
+    assert.ok(calls.includes(stage+':contacts'))
+    assert.equal(await directory.locator('h1').textContent(),'Kontakte')
+    assert.equal(await directoryBack.getAttribute('href'),'/rivals')
+    assert.equal(await tabs.getByRole('button').count(),3)
+    assert.equal(await tabs.getByRole('button',{name:'Kontakte hinzufügen',exact:true}).count(),1)
+    assert.equal(await (showRequests?requests:contactsTab).getAttribute('aria-pressed'),'true')
+    assert.equal(await directory.getByRole('button',{name:'Aktualisieren',exact:true}).count(),0)
+    assert.equal(await requests.count(),1)
+    assert.equal(await contactsTab.count(),1)
+    assert.equal(await page.locator('.rival-nav,.rival-more,.ar-inbox,.chat-lobby,.account-chat,[aria-label="Postfach filtern"],[aria-label="Weitere Ziele"]').count(),0)
+    assert.equal(await directory.getByRole('button',{name:/^(Chat|Termin öffnen|1v1 planen|Ungelesen|Termine)$/i}).count(),0)
+    assert.equal(await directory.locator('a:not([href="/rivals"])').count(),0)
+    assert.deepEqual(errors,[])
   }
   const room=page.locator('.chat-lobby[data-inbox-ready]')
   const rows=room.locator('button.chat-lobby-row')
@@ -472,7 +494,7 @@ async function exercise(width,height){
       const orb=page.locator('.chat-orb')
       const chatURL=origin+contacts+'&chat=1'
       const verifyDirectory=async(scene,explicitReads)=>{
-        await badge.getByText('2 neu',{exact:true}).waitFor()
+        await checkDirectory()
         await page.waitForTimeout(1450)
         assert.deepEqual(errors,[])
         assert.equal(await thread.count(),0)
@@ -502,8 +524,16 @@ async function exercise(width,height){
       await verifyDirectory('private-return-forward',1)
       // A hard reload also loses the in-memory target. A URL may not
       // restore it, advance the read counter or leave notifications disabled.
+      await orb.tap()
+      await page.waitForURL(inboxURL)
+      await byName(peer).getByText('2 neu',{exact:true}).waitFor()
+      await page.locator('.orb-passage').waitFor({state:'detached'})
+      assert.equal(calls.filter(item=>item==='chat:messages').length,1)
+      assert.ok(!acknowledged && !reporting)
       stage='chat'
-      await accepted.getByRole('button',{name:'Chat',exact:true}).tap()
+      // A missing receipt endpoint is cached for this login. The second
+      // deliberate opening only needs to wait for the message itself.
+      await byName(peer).tap()
       await thread.locator('.chat-body').filter({hasText:messages[0].text}).waitFor()
       assert.equal(page.url(),chatURL)
       assert.ok(await page.evaluate(()=>window.inboxHistoryClean()))
@@ -511,7 +541,7 @@ async function exercise(width,height){
       reporting=false
       await page.reload()
       await verifyDirectory('private-return-reload',2)
-      console.log('Private return',width,'OK: forward and reload restored contacts and badge without reopening or reading')
+      console.log('Private return',width,'OK: forward and reload restored contacts and bubble without reopening or reading')
       return
     }
     if(rivals){
@@ -559,11 +589,11 @@ async function exercise(width,height){
         await checkBar()
         stage='contacts'
         await nav.getByRole('link',{name:'Kontakte'}).tap()
-        await accepted.waitFor()
+        await checkDirectory()
+        await orb.locator('strong').filter({hasText:/^2$/}).waitFor()
         await capture(null,'Kontakte-mit-Blase')
-        await checkBar()
         stage='home'
-        await page.locator('.account-contacts .soc-head > a').tap()
+        await directoryBack.tap()
         await page.locator('.ar-opponent').waitFor()
         await orb.locator('strong').waitFor()
       }
@@ -601,18 +631,35 @@ async function exercise(width,height){
       await pause()
       stage='contacts'
       await nav.getByRole('link',{name:'Kontakte'}).tap()
-      await accepted.waitFor()
+      await checkDirectory()
       await capture(null,'Kontakte')
-      await checkBar()
-      assert.equal(await page.locator('.chat-lobby,.account-chat').count(),0)
-      assert.equal(await nav.locator('[aria-current=page]').textContent(),'Kontakte')
+      assert.equal(await orb.count(),0)
       await pause()
+      // The global activity counter can poll independently of the directory.
+      const contentReads=()=>calls.filter(call=>/:(contacts|list|messages|seen)$/.test(call))
+      const beforeFilter=contentReads()
+      await requests.tap()
+      await checkDirectory(true)
+      await capture(null,'Kontaktanfragen')
+      await pause()
+      await contactsTab.tap()
+      await checkDirectory()
+      assert.deepEqual(contentReads(),beforeFilter,'Contact groups must not reload the directory or open the inbox')
+      await pause()
+      stage='home'
+      await directoryBack.tap()
+      await page.locator('.ar-opponent').waitFor()
+      await nav.locator('.rival-inbox-count strong').filter({hasText:/^2$/}).waitFor()
+      await checkBar()
+      await pause()
+      stage='contacts'
       await nav.getByRole('link',{name:'Chat-Lobby'}).tap()
       await room.locator('.chat-lobby-row').first().waitFor()
       await pause()
+      stage='home'
       await room.getByRole('button',{name:'Zurück'}).tap()
-      await accepted.waitFor()
-      assert.equal(page.url(),origin+contacts)
+      await page.locator('.ar-opponent').waitFor()
+      assert.equal(page.url(),origin+'/rivals')
       await nav.locator('.rival-inbox-count strong').filter({hasText:/^2$/}).waitFor()
       await pause()
       await finish?.()
@@ -670,21 +717,21 @@ async function exercise(width,height){
       return
     }
     if(lobby){
-      // Contacts is already mounted. Its last list can predate the badge
-      // (390), or a read on another device can retire the badge (320).
+      // Contacts only consumes the bubble's summary. Opening the lobby
+      // must resolve the latest senders (390) or a read elsewhere (320).
       stage='contacts'
       await page.goto(origin+contacts)
-      await badge.getByText('Termin',{exact:true}).waitFor()
+      await checkDirectory()
       const orb=page.locator('.chat-orb')
       await orb.locator('strong').waitFor()
-      assert.equal(await badge.getByText('2 neu',{exact:true}).count(),Number(width===320))
+      assert.equal(await orb.locator('strong').textContent(),'2')
       const reads=()=>calls.filter(call=>call==='contacts:list').length
-      assert.equal(reads(),1)
+      assert.equal(reads(),0,'The contact directory fetched private inbox data')
       arrived=true
       await orb.tap()
       const many=width===390
       await checkLobby('lobby',many?2:0,many?3:0)
-      assert.ok(reads()>1,'A tap in Contacts reused a stale unread list')
+      assert.ok(reads()>0,'A tap in Contacts reused the summary instead of loading the lobby')
       const filter=room.getByRole('group',{name:'Chats filtern'})
       await filter.getByRole('button',{name:/^Ungelesen/}).tap()
       assert.equal(await rows.count(),many?2:0)
@@ -692,16 +739,17 @@ async function exercise(width,height){
       await filter.getByRole('button',{name:'Alle',exact:true}).tap()
       assert.equal(await rows.count(),2)
       await untouched()
+      const before=reads()
       await room.locator('[aria-label="Zurück"]').tap()
       await page.waitForURL(origin+contacts)
-      await badge.getByText('Termin',{exact:true}).waitFor()
+      await checkDirectory()
       await orb.waitFor()
       if(many)await orb.locator('strong').filter({hasText:'5'}).waitFor()
       else assert.equal(await orb.locator('strong').count(),0)
       await untouched()
       // Reopen on a confirmed zero or two-sender badge. Only a deliberate
       // selection of Skyline may open a chat, regardless of Orbit's count.
-      const before=reads()
+      assert.equal(reads(),before,'Returning to Contacts fetched a private inbox list')
       await orb.tap()
       await checkLobby('lobby-reopened',many?2:0,many?3:0)
       assert.ok(reads()>before)
@@ -993,44 +1041,52 @@ async function exercise(width,height){
     assert.equal(summaries(),initial+1)
     assert.deepEqual(errors,[])
     console.log('Inbox',width,'offline count cleared, one summary after session check and simulated Capacitor resume')
+    // Mixed notices lead to Rivals. The contacts directory is not an inbox.
+    await page.evaluate(id=>localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'tip:/rivals']),'seen'),identity)
+    await bell(4).tap()
+    await page.waitForURL(origin+'/rivals')
+    const destinations=page.locator('.rival-nav')
+    await destinations.waitFor()
+    assert.equal(await destinations.getByRole('link').count(),4)
     stage='contacts'
-    await bell(4).click()
-    await checkList(true)
-    assert.ok(!calls.includes('chat:messages') && !acknowledged)
+    await destinations.getByRole('link',{name:'Kontakte'}).tap()
+    await checkDirectory()
+    await orb.locator('strong').filter({hasText:/^2$/}).waitFor()
+    await capture()
+    await untouched()
     // Changing the local view must not fetch a thread, mark messages read,
     // send a reply to an invitation or persist a contact identifier.
-    const filter=page.getByRole('group',{name:'Postfach filtern'})
-    const choose=label=>filter.getByRole('button',{name:label,exact:true}).click()
-    await filter.scrollIntoViewIfNeeded()
-    assert.ok(await filter.locator('button').evaluateAll(nodes=>nodes.length===4 && nodes.every(el=>{
+    await tabs.scrollIntoViewIfNeeded()
+    assert.ok(await tabs.locator('button').evaluateAll(nodes=>nodes.length===3 && nodes.every(el=>{
       const r=el.getBoundingClientRect()
       return r.width>=44 && r.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
         el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
-    })), 'Inbox filters not reachable at '+width)
-    await page.screenshot({path:resolve(output,'inbox-filters-'+width+'.png'),animations:'disabled'})
+    })), 'Contact tabs not reachable at '+width)
     const before=calls.slice()
-    await choose('Anfragen')
-    await pending.waitFor()
-    assert.equal(await accepted.count(),0)
+    await requests.tap()
+    await checkDirectory(true)
+    await capture(pending,'contact-requests')
     await pending.getByRole('button',{name:'Annehmen',exact:true}).click()
-    assert.ok(await filter.getByRole('button',{name:'Alle'}).isDisabled())
+    assert.ok(await contactsTab.isDisabled())
     await pending.getByRole('button',{name:'Abbrechen',exact:true}).click()
-    await choose('Termine')
-    await accepted.getByRole('button',{name:'Termin öffnen',exact:true}).waitFor()
-    assert.equal(await pending.count(),0)
-    await choose('Alle')
-    await pending.waitFor()
-    await choose('Ungelesen')
-    assert.equal(await pending.count(),0)
-    assert.equal(await filter.locator('[aria-pressed=true]').textContent(),'Ungelesen')
-    assert.equal(page.url(),origin+contacts)
+    await contactsTab.tap()
+    await checkDirectory()
+    await accepted.locator('.ar-options summary').tap()
+    await accepted.getByRole('button',{name:'Sperren',exact:true}).waitFor()
+    await accepted.getByRole('button',{name:'Entfernen',exact:true}).tap()
+    assert.ok(await requests.isDisabled())
+    await accepted.getByRole('button',{name:'Abbrechen',exact:true}).tap()
+    await checkDirectory()
     assert.deepEqual(calls,before)
-    assert.ok(!acknowledged)
+    assert.ok(!calls.includes('contacts:list'))
+    await untouched()
+    await orb.tap()
+    await checkLobby('inbox-lobby',2)
     stage='chat'
     const seen=page.waitForResponse(response=>response.url()===service+inbox &&
       response.request().postDataJSON()?.p_action==='seen')
     const [receipt]=await Promise.all([seen, (async()=>{
-      await accepted.getByRole('button',{name:/^Chat$/i}).click()
+      await byName(peer).tap()
       if(older){
         const previous=thread.getByRole('button',{name:/Frühere Nachrichten/i})
         await previous.waitFor()
@@ -1051,14 +1107,46 @@ async function exercise(width,height){
     await capture()
     assert.ok(acknowledged)
     stage='back'
-    await thread.locator('a[href="'+contacts+'"]').first().click()
-    await checkList(false)
-    assert.equal(await filter.getByRole('button',{name:'Ungelesen'}).count(),0)
+    await thread.locator('[aria-label="Zurück"]').tap()
+    await page.waitForURL(inboxURL)
+    await byName(peer).waitFor()
+    assert.equal(await byName(peer).locator('strong').count(),0)
+    await room.getByRole('button',{name:/^Ungelesen/}).tap()
+    await room.getByText('Keine ungelesenen Nachrichten.',{exact:true}).waitFor()
+    await capture(undefined,'inbox-after-reading')
+    await room.locator('a[href="'+contacts+'"]').tap()
+    await checkDirectory()
+    await orb.waitFor()
+    assert.equal(await orb.locator('strong').count(),0)
+    await capture()
     assert.equal(await page.evaluate(tokens=>[localStorage,sessionStorage].some(store=>
       tokens.some(token=>JSON.stringify(store).includes(token))),
       [peer.id,peer.version,peer.name,incoming.id,incoming.version,...messages.flatMap(m=>[m.text,m.client_id])]),false)
     stage='updated'
     await checkHome(2)
+    for(const [requests,plans,unread,target] of [[0,0,0,'/rivals'],[0,1,0,'/rivals?tab=calendar'],
+      [0,0,2,contacts+'&open=inbox'],[1,0,0,contacts+'&filter=requests']]){
+      homeTotals={requests,plans,unread}
+      const before=calls.length
+      await checkHome(requests+plans+unread,target)
+      assert.ok(calls.slice(before).includes('updated:'+summary))
+      if(unread){
+        // Returning from chat on Home should never take a detour via contacts.
+        stage='contacts'
+        await (width===390?bell(unread):page.locator('.sr-rivals')).tap()
+        await byName(peer).waitFor()
+        assert.equal(await directory.count(),0)
+        stage='updated'
+        await room.getByRole('button',{name:'Zurück'}).tap()
+        await page.waitForURL(origin+home)
+        await bell(unread).waitFor()
+        assert.equal(await directory.count(),0)
+      }
+    }
+    stage='contacts'
+    await bell(1).tap()
+    await checkDirectory(true)
+    await capture(undefined,'requests-from-home')
     assert.equal(calls.filter(item=>item==='chat:seen').length,1)
     assert.deepEqual(errors,[])
     console.log('Inbox',width,'ok; one private acknowledgement after',Math.round(seenAge),'ms')

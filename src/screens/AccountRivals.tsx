@@ -47,14 +47,14 @@ export default function AccountRivals({userId, sessionSignal, rematch}:Props) {
     return <AccountCrews key={userId+(lobby?'-lobby':'')} userId={userId} session={sessionSignal} lobby={lobby}/>;
   }
   if (sessionSignal && query.get('tab')==='calendar') {
-    return <AccountCalendar key={userId} userId={userId} session={sessionSignal}/>;
-  }
-  if (sessionSignal && query.get('tab')==='contacts') {
     if(query.get('plan')==='1' && rematch?.session===sessionSignal && rematch.userId===userId &&
        isSprintDistance(rematch.distance) && rematch.peer.id!==userId && rematch.peer.state==='accepted' && rematch.peer.version) {
       return <AccountPlans key={rematch.peer.version} userId={userId} session={sessionSignal}
         peer={rematch.peer} initialDistance={rematch.distance} ownDuelTime={rematch.ownDuelTime}/>;
     }
+    return <AccountCalendar key={userId} userId={userId} session={sessionSignal}/>;
+  }
+  if (sessionSignal && query.get('tab')==='contacts') {
     return <AccountContacts key={userId} userId={userId} session={sessionSignal}/>;
   }
   return <RivalHistory key={userId} userId={userId} sessionSignal={sessionSignal}/>;

@@ -1,12 +1,14 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CalendarCheck, CalendarClock, CalendarX2, WifiOff, ChevronRight, Clock, Inbox, LockKeyhole, RefreshCw, Send, UsersRound } from 'lucide-react';
-import { rivalContacts, RivalContactsUnavailable, type RivalContact } from '../db/rivalContacts';
+import { isCurrentRivalContact, rivalContacts, RivalContactsUnavailable, type RivalContact } from '../db/rivalContacts';
 import { rivalCalendar, RivalCalendarUnavailable, type RivalCalendarEntry } from '../db/rivalCalendar';
 import { subscribeContactRefresh } from '../lib/contactRefresh';
 import { legacySprint60 } from '../lib/legacySprint60';
 import type { SprintDistance } from '../lib/sprintDistance';
 import { supabase } from '../lib/supabaseClient';
+import { Screen } from '../street/social/RankingUI';
+import RaceCrest from '../street/ui/RaceCrest';
 import AccountSocial from './AccountSocial';
 import AccountPlans from './AccountPlans';
 import '../styles/accountCalendar.css';
@@ -41,7 +43,7 @@ export function CalendarActions({failed,loading,offline=false,refresh}:{failed:b
   const label=offline?'Offline':failed?'Erneut laden':'Aktualisieren';
   // Keep the tap targets in the same columns across success and failure.
   return <div className="soc-tools">
-    <Link to="/rivals?tab=contacts" className={failed?'aero-button':'aero-cta'}>
+    <Link to="/rivals?tab=calendar&pick=1" className={failed?'aero-button':'aero-cta'}>
       <UsersRound size={18} aria-hidden/>1v1 planen</Link>
     <button type="button" className={failed&&!offline?'aero-cta':'aero-button'}
       disabled={loading||offline} onClick={()=>refresh()} aria-label={label}>
@@ -49,8 +51,9 @@ export function CalendarActions({failed,loading,offline=false,refresh}:{failed:b
   </div>;
 }
 
-function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void}) {
+function Directory({userId,session,pick,open}:Props & {pick:boolean;open:(peer:RivalContact)=>void}) {
   const [entries,show]=useState<readonly RivalCalendarEntry[]>();
+  const [peers,list]=useState<readonly RivalContact[]>([]);
   const [error,warn]=useState('');
   const [loading,setLoading]=useState(true);
   const [offline,setOffline]=useState(false);
@@ -62,24 +65,31 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
     const request=pending.current=new AbortController();
     const scope={userId,session,signal:request.signal};
     const current=()=>pending.current===request && !request.signal.aborted &&
-      !session.aborted && document.visibilityState==='visible';
+      !session.aborted && lifecycle.current?.available();
     show(undefined);
+    list([]);
     // Keep the retry button under the user's finger until the read settles.
     setOffline(false);
     setLoading(true);
     try {
       const contacts=await rivalContacts(supabase,scope);
       if(!current())return;
+      if(pick){
+        // Keep the verified objects for the session check at tap time.
+        list(contacts.filter(peer=>peer.id!==userId && peer.state==='accepted' && peer.version));
+        warn('');
+        return;
+      }
       const result=await rivalCalendar(supabase,scope,contacts);
       if(current()){tick(Date.now());show(result);warn('');}
     } catch(reason) {
       if(current())warn(reason instanceof RivalCalendarUnavailable || reason instanceof RivalContactsUnavailable
-        ?reason.message:'Termine konnten nicht bestätigt werden.');
+        ?reason.message:pick?'Kontakte konnten nicht bestätigt werden.':'Termine konnten nicht bestätigt werden.');
     } finally {
       if(current())setLoading(false);
       if(pending.current===request)pending.current=undefined;
     }
-  },[userId,session]);
+  },[userId,session,pick]);
   useLayoutEffect(()=>{
     // The calendar exposes the same private contacts as the list, plus
     // agreed start times. Retire both until pageshow and connectivity return.
@@ -87,9 +97,10 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
       pending.current?.abort();
       pending.current=undefined;
       show(undefined);
+      list([]);
       setOffline(offline);
       setLoading(!offline);
-      warn(offline?'Sobald du wieder online bist, laden wir deine Termine automatisch.':'');
+      warn(offline?'Sobald du wieder online bist, laden wir deine '+(pick?'Kontakte':'Termine')+' automatisch.':'');
     };
     const retire=()=>hide(false);
     const observer=subscribeContactRefresh(()=>void refresh(),hide,window,document);
@@ -103,7 +114,7 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
       lifecycle.current=undefined;
       session.removeEventListener('abort',retire);
     };
-  },[refresh,session]);
+  },[refresh,session,pick]);
 
   // Schedule one local redraw at the next option or check-in boundary.
   // The calendar itself never admits a runner or extends an arrival.
@@ -119,6 +130,41 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
     return ()=>window.clearTimeout(id);
   },[entries,now]);
   if(session.aborted)return null;
+  const NoticeIcon=loading?CalendarClock:offline?WifiOff:CalendarX2;
+  const notice=(loading||error) && <section className="calendar-notice aero-glass" role={loading?'status':'alert'}>
+    <NoticeIcon size={28} aria-hidden/>
+    <div>
+      <h2>{loading?(pick?'Kontakte laden …':'Termine laden …'):offline?'Offline':pick?'Auswahl pausiert':'Kalender pausiert'}</h2>
+      <p>{loading?(pick?'Wir prüfen deine bestätigten Kontakte.':'Wir prüfen deine Anfragen und Zusagen.'):error}</p>
+    </div>
+  </section>;
+  if(pick)return <Screen title="1v1 planen" scene="rivals" back="/rivals?tab=calendar"
+    className="account-social account-calendar calendar-picker"
+    caption={<><LockKeyhole size={16} aria-hidden/>Privater Termin</>}>
+    <div className="account-social-body">
+      {notice || (!peers.length?<section className="aero-glass">
+        <h2><UsersRound size={21} aria-hidden/>Noch keine bestätigten Kontakte</h2>
+        <p>Sobald ihr eure Kontaktanfrage bestätigt habt, könnt ihr ein 1v1 planen.</p>
+        <Link className="aero-cta" to="/rivals?tab=contacts">Zu den Kontakten</Link>
+      </section>:<section className="aero-glass">
+        <h2><UsersRound size={21} aria-hidden/>Runner auswählen</h2>
+        {peers.map(peer=><button type="button" className="calendar-runner" key={peer.id} onClick={()=>{
+          if(pending.current || session.aborted || !lifecycle.current?.available())return;
+          if(!isCurrentRivalContact(supabase,{userId,session,signal:session},peer)){
+            lifecycle.current.refresh();
+            return;
+          }
+          open(peer);
+        }}>
+          <RaceCrest name={peer.name}/><bdi>{peer.name}</bdi><ChevronRight size={20} aria-hidden/>
+        </button>)}
+      </section>)}
+      {error && !loading && !offline && <button type="button" className="aero-cta"
+        onClick={()=>lifecycle.current?.refresh()}>
+        <RefreshCw size={17} aria-hidden/>Erneut laden
+      </button>}
+    </div>
+  </Screen>;
   // A foreground refresh can follow a device time-zone change. Share one
   // set of current local formatters across the entire visible calendar.
   const date=new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit'});
@@ -134,16 +180,9 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
       {active:false,label:invitationLabel(plan.distance,group===1,options)};
     return [{entry,time,group,active,label}];
   }).sort((a,b)=>a.time-b.time);
-  const NoticeIcon=loading?CalendarClock:offline?WifiOff:CalendarX2;
   return <AccountSocial tab="calendar">
     <CalendarActions failed={!!error} loading={loading} offline={offline} refresh={()=>lifecycle.current?.refresh()}/>
-    {loading||error?<section className="calendar-notice aero-glass" role={loading?'status':'alert'}>
-      <NoticeIcon size={28} aria-hidden/>
-      <div>
-        <h2>{loading?'Termine laden …':offline?'Offline':'Kalender pausiert'}</h2>
-        <p>{loading?'Wir prüfen deine Anfragen und Zusagen.':error}</p>
-      </div>
-    </section>:
+    {notice?notice:
       !schedule.length?<section className="aero-glass">
         <h2><CalendarCheck size={21} aria-hidden/>Noch keine Termine</h2>
         <p>Wähle einen Kontakt und schlage bis zu vier Zeiten für euer 1v1 vor.</p>
@@ -179,16 +218,17 @@ function Directory({userId,session,open}:Props & {open:(peer:RivalContact)=>void
 
 export default function AccountCalendar({userId,session}:Props){
   const [query,navigate]=useSearchParams();
-  const [selection,select]=useState<{peer:RivalContact;owner:AbortSignal}>();
-  const detail=query.get('plan')==='1';
+  const [selection,select]=useState<{peer:RivalContact;owner:AbortSignal;fromCalendar:boolean}>();
+  const pick=query.get('pick')==='1';
+  const detail=!pick && query.get('plan')==='1';
   useLayoutEffect(()=>{if(!detail)select(undefined)},[detail]);
   if(session.aborted)return null;
   // The selected identity never enters a URL or history state. The detail
   // screen re-reads the exact relationship and plan before any action.
   if(detail && selection?.owner===session)return <AccountPlans peer={selection.peer} session={session}
-    userId={userId} key={selection.peer.version} fromCalendar/>;
-  return <Directory userId={userId} session={session} open={peer=>{
-    select({peer,owner:session});
-    navigate({tab:'calendar',plan:'1'});
+    userId={userId} key={selection.peer.version} fromCalendar={selection.fromCalendar}/>;
+  return <Directory key={pick?'pick':'calendar'} userId={userId} session={session} pick={pick} open={peer=>{
+    select({peer,owner:session,fromCalendar:!pick});
+    navigate({tab:'calendar',plan:'1'},{replace:pick});
   }}/>;
 }

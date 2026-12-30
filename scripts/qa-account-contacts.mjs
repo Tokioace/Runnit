@@ -1,6 +1,6 @@
 // node scripts/qa-account-contacts.mjs dist /tmp/account-contacts
 // Production entry, synthetic sessions, intercepted HTTP only. No live services.
-import { inboxRPC, isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -48,7 +48,7 @@ try {
   await context.routeWebSocket('**/*', socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
-    if (isInboxRPC(path)) return unavailableInbox(route, viewer, unavailable ? 'summary' : 'list', errors)
+    if (isInboxRPC(path)) return unavailableInbox(route, viewer, 'summary', errors)
     if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
@@ -113,6 +113,15 @@ try {
   const person=peer=>rows.filter({hasText:peer.name})
   const button=(label,scope=page)=>scope.getByRole('button',{name:new RegExp('^'+label+'$','i')})
   const action=(peer,label)=>button(label,person(peer))
+  const group=async state=>{
+    const tabs=screen.locator('.ar-directory-tabs')
+    const name=({accepted:/^Kontakte(?: \d+)?$/,incoming:/^Anfragen/,outgoing:/^Anfragen/,
+      available:'Kontakte hinzufügen',blocked:'Gesperrte Kontakte'})[state]
+    const tab=tabs.getByRole('button',{name})
+    await tab.waitFor()
+    if(await tab.getAttribute('aria-pressed')!=='true')await tab.click()
+    await tabs.locator('button[aria-pressed=true]').and(tab).waitFor()
+  }
   const confirm=button('Bestätigen')
   const open=async session=>{
     await page.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[sessionKey,session])
@@ -125,6 +134,7 @@ try {
       tokens.some(token=>JSON.stringify(store).includes(token))),keys),false)
   }
   async function change(peer,label,verb,state,nextLabel,{loseResponse=false}={}){
+    await group(peer.state)
     const start=calls.length
     if(label==='Entfernen' || label==='Sperren'){
       assert.equal(await action(peer,label).count(),0)
@@ -137,7 +147,12 @@ try {
     pending={peer,action:verb,state,loseResponse}
     await confirm.click()
     if(loseResponse)await button('Neu laden').waitFor()
-    else await action(peer,nextLabel).waitFor()
+    else {
+      await confirm.waitFor({state:'detached'})
+      await group(state)
+      if(nextLabel)await action(peer,nextLabel).waitFor()
+      else await person(peer).locator('summary').waitFor()
+    }
     assert.deepEqual(calls.slice(start),[verb])
     assert.deepEqual(errors,[])
   }
@@ -156,10 +171,18 @@ try {
 
   unavailable=false
   await button('Neu laden').click()
-  await action(neon,'Anfragen').waitFor()
-  assert.equal(await rows.count(),roster.length)
-  assert.equal(await action(neon,'Annehmen').count(),0)
+  await person(wave).waitFor()
+  assert.equal(await rows.count(),1)
+  assert.doesNotMatch(await screen.textContent(),/Termin|planen|Chat|Postfach|Ungelesen|Aktualisieren/)
+  assert.equal(await screen.locator('.rival-nav,.rival-more,.ar-inbox').count(),0)
   await capture('contacts')
+  await group('available')
+  await action(neon,'Anfragen').waitFor()
+  assert.equal(await rows.count(),1)
+  assert.equal(await action(neon,'Annehmen').count(),0)
+  await group('incoming')
+  assert.equal(await rows.count(),2)
+  await capture('contacts-requests')
   await action(sky,'Annehmen').click()
   await confirm.waitFor()
   await capture('contacts-confirm')
@@ -168,7 +191,9 @@ try {
   await action(sky,'Annehmen').waitFor()
   assert.ok(calls.every(item=>item==='list'))
 
-  await change(sky,'Annehmen','accept','accepted','Chat')
+  await change(sky,'Annehmen','accept','accepted')
+  assert.equal(await rows.count(),2)
+  await capture('contacts-accepted')
   await change(sky,'Entfernen','remove','available','Anfragen')
   await change(dash,'Ablehnen','decline','available','Anfragen')
   await change(neon,'Anfragen','request','outgoing','Zurückziehen')
@@ -184,14 +209,16 @@ try {
   await capture('contacts-uncertain')
   const last=calls.length
   await button('Neu laden').click()
+  await group('outgoing')
   await action(neon,'Zurückziehen').waitFor()
   assert.deepEqual(calls.slice(last),['list'])
   await capture('contacts-recovered')
 
-  // The other runner accepts. A manual refresh and a resume must both read fresh data.
+  // The other runner accepts. A focus refresh and a resume must both read fresh data.
   Object.assign(neon,{state:'accepted',version:version()})
-  await button('Aktualisieren').click()
-  await action(neon,'Chat').waitFor()
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
+  await screen.getByText('Keine offenen Kontaktanfragen.').waitFor()
+  await group('accepted')
   await person(neon).locator('summary').click()
   await action(neon,'Entfernen').click()
   await confirm.waitFor()
@@ -202,24 +229,18 @@ try {
   })
   await rows.first().waitFor({state:'detached'})
   assert.equal(await confirm.count(),0)
-  // A refreshed list starts a separate authenticated inbox read. Await its
-  // response before replacing the mock's single active account on navigation.
-  const resumedInbox=page.waitForResponse(response=>
-    response.url()==='https://runnit-preview.invalid'+inboxRPC &&
-    response.request().postDataJSON().p_action==='list' &&
-    response.request().headers().authorization==='Bearer '+owner.access_token &&
-    response.request().postDataJSON().p_user_id===owner.user.id && response.status()===404)
   await page.evaluate(()=>{
     delete document.visibilityState
     document.dispatchEvent(new Event('visibilitychange'))
     window.dispatchEvent(new Event('focus'))
   })
+  await group('available')
   await action(neon,'Anfragen').waitFor()
   assert.deepEqual(calls.slice(last),['list','list','list'])
   await noStoredContacts()
 
-  await resumedInbox
   await open(second)
+  await group('available')
   await person(otherRoster[0]).waitFor()
   assert.equal(await rows.count(),1)
   await noStoredContacts()

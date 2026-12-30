@@ -41,7 +41,7 @@ export default function DashboardScreen({ displayName, userId, sessionSignal, se
   const [params] = useSearchParams();
   const inbox=useRivalInbox(userId ?? undefined,sessionSignal,'summary',true);
   const chat=userId && sessionSignal && <ChatOrb userId={userId} session={sessionSignal} inbox={inbox}/>;
-  const alerts=inbox ? inbox.requests+inbox.plans+inbox.unread : undefined;
+  const alerts=inbox && {requests:inbox.requests,plans:inbox.plans,unread:inbox.unread};
   const snapshot = useMemo(() => ready ? {
     nowMs:now.getTime(),profile:accountSprintProfile(races,ghostSessions,now.getTime(),sessionSignal),
     training:homeTraining(races,ghostSessions,now.getTime()),

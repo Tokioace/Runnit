@@ -39,7 +39,7 @@ const tomorrow=Math.floor(Date.now()/day)*day+day
 const slots=[tomorrow+18*3600000,tomorrow+day+19*3600000]
 const local=ms=>new Date(ms).toISOString().slice(0,16) // Browser timezone is UTC.
 let viewer=owner, plan=null, expected, held, pendingProbe
-const actions=[],privateTokens=[wave.name,wave.id,wave.version,...slots.map(String),...slots.map(local)]
+const actions=[],privateTokens=[...[wave,pending,other].flatMap(peer=>[peer.name,peer.id,peer.version]),...slots.map(String),...slots.map(local)]
 const arrivals=[]
 let calendarPlan
 const duelId=version()
@@ -258,8 +258,7 @@ try {
     console.log(scene,'ok')
   }
   const panel=page.locator('.account-plans')
-  const open=peer=>page.locator('.ar-contact').filter({hasText:peer.name})
-    .getByRole('button',{name:/^1v1 planen$/i})
+  const open=peer=>page.locator('.calendar-picker button.calendar-runner').filter({hasText:peer.name})
   const button=label=>panel.getByRole('button',{name:new RegExp('^'+label+'$','i')})
   const inputs=panel.locator('input[type=datetime-local]')
   const accept=panel.locator('.plan-slot button').filter({hasText:/Zusagen/i})
@@ -279,10 +278,10 @@ try {
   const chooseAccount=async session=>{
     await page.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[sessionKey,session])
     viewer=session
-    await page.goto(origin+'/rivals?tab=contacts')
+    await page.goto(origin+'/rivals?tab=calendar&pick=1')
   }
   const noStoredPlan=async()=>{
-    assert.equal(await page.evaluate(tokens=>[localStorage,sessionStorage].some(store=>
+    assert.equal(await page.evaluate(tokens=>[localStorage,sessionStorage,history.state].some(store=>
       tokens.some(token=>JSON.stringify(store).includes(token))),privateTokens),false)
     assert.ok(privateTokens.every(token=>!page.url().includes(token)))
   }
@@ -304,8 +303,11 @@ try {
   await open(wave).waitFor()
   assert.equal(await open(pending).count(),0)
   assert.deepEqual(actions,[])
+  await noStoredPlan()
   await open(wave).click()
+  await page.waitForURL(origin+'/rivals?tab=calendar&plan=1')
   await inputs.first().waitFor()
+  assert.equal(await panel.getByRole('link',{name:'Zurück',exact:true}).getAttribute('href'),'/rivals?tab=calendar')
   assert.equal(await inputs.count(),1)
   assert.equal(await panel.locator('.plan-picker span').textContent(),'Datum und Uhrzeit wählen')
   assert.equal(await panel.locator('.plan-preview').count(),0)
@@ -657,6 +659,8 @@ try {
   await noStoredPlan()
   console.log('Calendar returned to a freshly read 60 m check-in, no automatic arrival')
   await chooseAccount(second)
+  await open(other).waitFor()
+  assert.equal(await open(wave).count(),0)
   await open(other).click()
   await inputs.first().waitFor()
   await checkCalendar(false)

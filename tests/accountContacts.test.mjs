@@ -40,12 +40,14 @@ const states={
   available:['Anfragen','Sperren'], outgoing:['Zurückziehen','Sperren'],
   incoming:['Annehmen','Ablehnen','Sperren'],accepted:['Entfernen','Sperren'],blocked:['Entsperren'],
 }
-const list=(contacts,options={})=>renderToStaticMarkup(h(ContactList,{contacts,busy:false,...options}))
+const filterByState={incoming:'requests',outgoing:'requests',available:'add',accepted:'contacts',blocked:'blocked'}
+const list=(contacts,options={})=>renderToStaticMarkup(h(ContactList,{contacts,busy:false,
+  filter:filterByState[contacts[0]?.state]??'add',changeFilter:()=>assert.fail(),...options}))
 
 test('each rendered row offers only transitions applicable to its own state',()=>{
   for(const [state,allowed] of Object.entries(states)){
     const html=list([{...available,state,version:'private-revision'}])
-    assert.equal((html.match(/<button /g)??[]).length,allowed.length)
+    assert.equal((html.split('<article')[1].match(/<button /g)??[]).length,allowed.length)
     for(const action of allowed)assert.ok(html.includes(action),state+' needs '+action)
     assert.doesNotMatch(html,/private-|Bestätigen|Chat|Einladen/)
     assert.match(html,/<bdi>Twilight<\/bdi>/)
@@ -53,10 +55,10 @@ test('each rendered row offers only transitions applicable to its own state',()=
   assert.match(list([]),/abgeschlossenen Duellen/)
 })
 
-test('destructive contact actions start collapsed while messaging and planning stay accessible',()=>{
+test('contact management starts collapsed and has no chat or appointment shortcuts',()=>{
   const html=list([{...available,state:'accepted'}],{openChat(){},openPlan(){}});
   const [direct,more]=html.split('<details');
-  assert.match(direct,/>Chat<.*>1v1 planen</);
+  assert.doesNotMatch(html,/Chat|Termin|planen|Postfach|Ungelesen/);
   assert.doesNotMatch(direct,/Sperren|Entfernen/);
   assert.match(more,/Weitere Aktionen für Twilight.*Entfernen.*Sperren/);
   assert.doesNotMatch(more.split('>')[0],/open/);
@@ -72,7 +74,7 @@ test('the confirmation belongs to a specific response object, even for duplicate
   assert.doesNotMatch(html,/private-/)
   assert.doesNotMatch(list([available,{...same}],{confirmation}),/Bestätigen/)
   const pending=list([same],{confirmation,busy:true})
-  assert.equal(pending.match(/disabled=/g)?.length,2)
+  assert.equal(pending.split('<article')[1].match(/disabled=/g)?.length,2)
 })
 
 test('expired sessions cannot render contact controls or private data',()=>{
@@ -80,17 +82,17 @@ test('expired sessions cannot render contact controls or private data',()=>{
     h(Screen,{userId:'private-owner',session})))
   assert.equal(render(AbortSignal.abort()),'')
   const html=render(new AbortController().signal)
-  assert.match(html,/Duellbilanz/)
-  assert.match(html,/Chat-Lobby/)
+  assert.match(html,/Kontakte/)
+  assert.doesNotMatch(html,/rival-nav|rival-more|Termine|Chat-Lobby|Duellbilanz|Crews/)
   assert.doesNotMatch(html,/chat-lobby-row|Aktualisieren/)
   assert.doesNotMatch(html,/private-|Bestätigen|Anfragen/)
 })
 
-test('only confirmed contacts can open chat, removal warns both parties lose the conversation',()=>{
+test('no contact opens a chat, removal still warns both parties lose the conversation',()=>{
   const peer={...available,state:'accepted',version:'private-revision'}
   for(const state of Object.keys(states)){
     const html=list([{...peer,state}],{openChat:()=>{}})
-    assert.equal(html.includes('>Chat</button>'),state==='accepted')
+    assert.doesNotMatch(html,/>Chat<|Chat-Lobby/)
   }
   for(const action of ['remove','block']){
     const html=list([peer],{confirmation:{peer,action}})
@@ -148,14 +150,12 @@ test('crew lobby offers only active groups that include this runner, with no mem
   assert.doesNotMatch(html,/private-|Invitee|Private Crew|Solo Team|Still Waiting|Former Team|Annehmen|Ablehnen|chat=1|textarea/)
 })
 
-test('a chat opened from the lobby keeps a distinct Back destination without exposing the peer',()=>{
+test('private chat goes back to the lobby without exposing a peer',()=>{
   const peer={...available,state:'accepted',version:'private-revision'}
-  for(const fromLobby of [false,true]){
-    const html=renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=contacts&chat=1'},
-      h(AccountChat,{peer,userId:'private-owner',session:new AbortController().signal,fromLobby})))
-    assert.ok(html.includes('href="/rivals?tab=contacts'+(fromLobby?'&amp;open=inbox':'')+'"'))
-    assert.doesNotMatch(html,/private-/)
-  }
+  const html=renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=contacts&chat=1'},
+    h(AccountChat,{peer,userId:'private-owner',session:new AbortController().signal})))
+  assert.match(html,/href="\/rivals\?tab=contacts&amp;open=inbox"/)
+  assert.doesNotMatch(html,/private-|Zurück zu Kontakten/)
 })
 
 test('private messages render oldest first as plain text without sender ids or nonces',()=>{
@@ -198,10 +198,10 @@ test('report confirmation shows one escaped message, retention, block and erasur
   for(const reason of ['spam','abuse','threat','other'])assert.ok(html.includes('value="'+reason+'"'))
 })
 
-test('only accepted contacts can open a private appointment without disclosing keys',()=>{
+test('no contact tab can start appointments or disclose keys',()=>{
  for (const state of Object.keys(states)) {
   const html=list([{...available,state,version:'private-revision'}],{openPlan:()=>{}})
-  assert.equal(html.includes('1v1 planen'),state==='accepted')
+  assert.doesNotMatch(html,/1v1 planen|Termin|Kalender/)
   assert.doesNotMatch(html,/private-id|private-revision/)
  }
 })
@@ -283,43 +283,28 @@ test('a confirmed slot keeps its strict check-in window and cleanup stops deferr
   assert.deepEqual(ticks,[start+1])
 })
 
-test('an inbox counter belongs to exactly one accepted contact revision and never reveals IDs',()=>{
-  const contact={...available,state:'accepted',version:'private-revision'}
-  const thread={peer_id:contact.id,version:contact.version,unread:2,plan:true}
-  const render=(peer,row)=>list([peer],{inbox:{requests:1,plans:1,unread:row.unread,threads:[row]}})
-  const html=render(contact,thread)
-  assert.match(html,/class="ar-inbox"/)
-  assert.match(html,/>2 neu</)
-  assert.match(html,/>Termin</)
-  assert.doesNotMatch(html,/private-/)
-  assert.match(render(contact,{...thread,unread:147}),/>99\+ neu</)
-  for(const peer of [{...contact,version:'other'},{...contact,id:'other'},
-      {...contact,state:'blocked'},{...contact,state:'incoming'},available]){
-    assert.doesNotMatch(render(peer,thread),/ar-inbox|2 neu|Termin/)
+test('contact groups do not mix requests, suggestions or blocked runners into the directory',()=>{
+  const contacts=Object.keys(states).map((state,i)=>({...available,id:'private-'+i,name:'Probe'+i,state}))
+  for(const filter of ['contacts','requests','blocked','add']){
+    const html=list(contacts,{filter})
+    for(const peer of contacts)
+      assert.equal(html.includes('<bdi>'+peer.name+'</bdi>'),filterByState[peer.state]===filter)
+    assert.doesNotMatch(html,/private-|Postfach|Termin|planen|Chat|Ungelesen/)
+    assert.match(html,/Anfragen <strong>1<\/strong>/)
   }
+  assert.match(list([],{filter:'contacts'}),/Noch keine Kontakte/)
 })
 
-test('inbox filters and appointment shortcut use only revision-matched contacts, never summary totals or names',()=>{
+test('incoming mail and plans cannot alter the directory or a pending confirmation',()=>{
   const peer={...available,state:'accepted',version:'private-a'}
   const other={...peer,id:'private-second',version:'private-b'}
   const request={...other,state:'incoming'}
-  const alert={peer_id:peer.id,version:peer.version,unread:2,plan:true}
-  const render=(contacts,threads,extras={})=>list(contacts,{openPlan:()=>assert.fail(),
-    inbox:{requests:1,plans:1,unread:2,threads},...extras})
-  const full=render([peer,other],[alert])
-  assert.match(full,/aria-label="Postfach filtern"/)
-  assert.match(full,/aria-pressed="true">Alle</)
-  assert.match(full,/Ungelesen/)
-  assert.match(full,/Termine/)
-  assert.doesNotMatch(full,/private-|>Anfragen</)
-  assert.equal(full.match(/Termin öffnen/g)?.length,1)
-  assert.equal(full.match(/1v1 planen/g)?.length,1)
-  for(const stale of [{...alert,version:other.version},{...alert,peer_id:other.id}]){
-    assert.doesNotMatch(render([peer,other],[stale]),/Postfach filtern|Ungelesen|Termine|Termin öffnen/)
-  }
-  const pending=render([peer,request],[alert],{confirmation:{peer:request,action:'accept'}})
-  assert.match(pending,/disabled="" aria-pressed="false">Anfragen</)
-  assert.match(pending,/disabled="" aria-pressed="false">Ungelesen</)
+  const thread={peer_id:other.id,version:other.version,unread:2,plan:true}
+  const mail={inbox:{requests:1,plans:1,unread:2,threads:[thread]}}
+  assert.equal(list([peer,other],mail),list([peer,other]))
+  const pending=list([peer,request],{...mail,filter:'requests',confirmation:{peer:request,action:'accept'}})
+  assert.doesNotMatch(pending,/ar-inbox|neu|Postfach|Ungelesen|Termin/)
+  assert.equal(pending.split('<article')[0].match(/disabled=/g)?.length,3)
   assert.equal(pending.match(/Bestätigen/g)?.length,1)
 })
 
