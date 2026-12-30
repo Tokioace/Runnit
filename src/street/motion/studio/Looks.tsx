@@ -40,6 +40,13 @@ export default function Looks({cover,userId,look,thumbnail,apply,shuffle}:Props)
   const [pending,remove]=useState<number>();
   const [status,notify]=useState('');
   function refresh(){set(slots.map(id=>readSlot(userId,id)));}
+  // A truncated image may pass the URL check. Retire only that read,
+  // keeping the exact outfit and storage snapshot for the slot controls.
+  function missingImage(index:number,item:Entry){
+    set(previous=>previous[index]===item
+      ?previous.map(slot=>slot===item?{look:item.look,raw:item.raw}:slot)
+      :previous);
+  }
   function tryTeam(model:0|1,hidden=false,style=0){
     dialog.current?.close();
     cover(false);
@@ -102,7 +109,8 @@ export default function Looks({cover,userId,look,thumbnail,apply,shuffle}:Props)
               }}>
               <b>0{id} {current&&<Check size={17} strokeWidth={3}/>}</b>
               <span className="kit-stage" aria-hidden>
-                {item?item.art?<img src={item.art} alt=""/>:<Runner userId={userId} look={item.look} frame="body"/>:item===null?<Plus size={32}/>:null}
+                {item?item.art?<img key={fields.map(key=>item.look[key]).join('.')} src={item.art} alt=""
+                  onError={()=>missingImage(index,item)}/>:<Runner userId={userId} look={item.look} frame="body"/>:item===null?<Plus size={32}/>:null}
               </span>
               <strong>{item?choices.top[item.look.top]:item===null?'Ablegen':'Neu laden'}</strong>
               {item&&<span className="kit-stripes" style={{backgroundColor:choices.fabric[item.look.fabric],

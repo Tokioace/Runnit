@@ -25,30 +25,61 @@ function locker(t){
   const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:device})
   t.after(()=>original?Object.defineProperty(globalThis,'localStorage',original):delete globalThis.localStorage)
-  let index,applied
+  let index,applied,preview
+  const runner=Symbol('slot runner')
   function jsx(type,props){
     if(type==='button')buttons.set(props['aria-label']??props.children,props.onClick)
+    if((type==='img'&&props.src.startsWith('data:'))||type===runner)preview=props
   }
   const modules={
-    '../settings':settings,'react/jsx-runtime':{jsx,jsxs:jsx},react:{
+    '../settings':settings,'../Runner':{default:runner},'react/jsx-runtime':{jsx,jsxs:jsx},react:{
       useLayoutEffect(){},useRef:()=>({current:null}),
       useState(initial){
         const i=index++
         if(i===state.length)state.push(initial)
-        return [state[i],value=>{state[i]=value}]
+        return [state[i],value=>{state[i]=typeof value==='function'?value(state[i]):value}]
       }
     }
   }
   runInNewContext(code,{exports,require:name=>modules[name]??{}})
-  function click(name){
+  function render(){
     index=0
+    preview=undefined
     buttons.clear()
     exports.default({userId:'owner',look:current,cover(){},thumbnail(){},apply:look=>{applied=look}})
+    return preview
+  }
+  function click(name){
+    render()
     assert.ok(buttons.has(name),name)
     buttons.get(name)()
   }
-  return {click,device,storage,applied:()=>applied}
+  return {click,device,storage,applied:()=>applied,render}
 }
+
+test('a truncated locker thumbnail falls back to the slot’s exact face and hair without changing a replacement',t=>{
+  const {storage,click,render,applied}=locker(t)
+  // Three bytes pass the data URL check but cannot decode as WebP.
+  const raw=JSON.stringify({look:other,art:'data:image/webp;base64,AAAA',...settings.runnerArtVersion})
+  storage.set(key,raw)
+  click('Meine Looks')
+  const old=render()
+  assert.equal(old.src,'data:image/webp;base64,AAAA')
+  old.onError?.()
+  const fallback=render()
+  assert.deepEqual(fallback.look,other)
+  assert.equal(fallback.frame,'body')
+  assert.equal(storage.get(key),raw)
+  click('Look 1 anprobieren')
+  assert.deepEqual(applied(),other)
+  const next={look:{...current,face:2,hair:1},art:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',...settings.runnerArtVersion}
+  storage.set(key,JSON.stringify(next))
+  click('Meine Looks')
+  old.onError()
+  assert.equal(render().src,next.art)
+  click('Look 1 anprobieren')
+  assert.deepEqual(applied(),next.look)
+})
 
 for(const action of ['save','remove','apply'])test('a stale locker rejects a changed slot on '+action,t=>{
   const {storage,click,applied}=locker(t)
