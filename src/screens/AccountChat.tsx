@@ -1,4 +1,4 @@
-import {useChatTimes} from '../hooks/useChatTimes';
+import {useChatGestures} from '../hooks/useChatGestures';
 import {useChatReceipts} from '../hooks/useChatReceipts';
 import {receiptState,type Receipt} from '../db/chatReceipts';
 import AccountReport from './AccountReport';
@@ -23,6 +23,7 @@ type Outbound = Readonly<{clientId:string; text:string}>;
 type Page = {messages:RivalMessage[]; more:boolean};
 type View = 'loading'|'ready'|'offline'|'uncertain'|'lost'|'missing'|'hidden'|'report'|'sendingReport'|'reported'|'reportUnknown';
 const stamp = new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit'});
+const calendarDay = new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
 
 type Target=Pick<RivalMessage,'sender_id'|'client_id'>;
 type Submission={target:Target; reason:RivalReportReason};
@@ -53,12 +54,13 @@ export function ChatLog(props:Conversation) {
     const list=root.current?.closest('.soc-log');
     if(queued && list)list.scrollTop=list.scrollHeight;
   },[queued]);
-  useChatTimes(root,!!messages.length || !!queued);
+  useChatGestures(root,!!messages.length || !!queued);
   if(!messages.length && !queued)return <div className="soc-hello">
     <MessageSquare size={34} aria-hidden/><b>Noch keine Nachrichten.</b>
   </div>;
   const posts:(RivalMessage|Outbound)[]=messages.slice().reverse();
   if(queued)posts.push(queued);
+  let previousDay:string|undefined;
   return <div ref={root} className="chat-posts">
     <svg width="0" height="0" aria-hidden className="soc-symbols">
       <defs><symbol id={portrait} viewBox="0 0 40 40"><Runner userId={userId} head/></symbol></defs>
@@ -68,20 +70,32 @@ export function ChatLog(props:Conversation) {
       const mine=waiting || message.sender_id===userId;
       const author=peer ?? (!waiting && crew.members.find(m=>m.id===message.sender_id && m.state!=='invited') || undefined);
       if(!mine && author?.id!==message.sender_id)return null;
+      // The visible date and time share the device's time zone. A pending
+      // send has no server timestamp yet and cannot start a second day.
+      const sent=waiting?undefined:new Date(message.sent_at);
+      const day=sent && calendarDay.format(sent);
+      const startsDay=day && day!==previousDay;
+      previousDay=day;
       const key=waiting?message.clientId:mine?message.client_id:message.id;
+      const openReport=!mine && report?()=>report(message):undefined;
+      const name=author?.name ?? 'Runner';
+      const crest=!mine && <RaceCrest className="soc-badge" name={name}/>;
       return <article className={mine?'soc-post own':'soc-post'} key={key}>
+        {startsDay && <div className="chat-day" role="separator" aria-label={day}><span>{day}</span></div>}
         <div className="chat-line">
-          {!mine && <RaceCrest className="soc-badge" name={author?.name ?? 'Runner'}/>}
+          {openReport?<button type="button" className="chat-sender chat-avatar"
+            aria-label="Nachricht melden" onClick={openReport}>{crest}</button>:crest}
           <div className="chat-copy">
-            {crew && <div className="ar-author"><bdi>{mine?'Du':author?.name}</bdi></div>}
-            <div className="soc-text soc-message" dir="auto">{message.text}</div>
+            {crew && <div className="ar-author">{openReport?
+              <button type="button" className="chat-sender" aria-label={'Nachricht von '+name+' melden'} onClick={openReport}>
+                <bdi>{name}</bdi>
+              </button>:<bdi>{mine?'Du':name}</bdi>}</div>}
+            <div className="soc-text soc-message" dir="auto">{message.text}{mine &&
+              <DeliveryMark group={!!crew} waiting={waiting} counts={waiting?undefined:statuses?.get(message.id)}/>}</div>
           </div>
-          {mine && <DeliveryMark group={!!crew} waiting={waiting} counts={waiting?undefined:statuses?.get(message.id)}/>}
           {mine && <svg className="soc-badge" aria-hidden viewBox="0 0 40 40"><use href={'#'+portrait}/></svg>}
-          {!mine && report && <button type="button" className="soc-report"
-            aria-label="Nachricht melden" onClick={()=>report(message)}><Flag size={17} aria-hidden/></button>}
         </div>
-        {!waiting && <time dateTime={message.sent_at}>{stamp.format(new Date(message.sent_at))}</time>}
+        {!waiting && <time dateTime={message.sent_at}>{stamp.format(sent)}</time>}
       </article>;
     })}
   </div>;

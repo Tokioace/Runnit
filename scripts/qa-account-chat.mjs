@@ -1,4 +1,4 @@
-import {checkChatTimes} from './qa-chat-times.mjs'
+import {checkChatTimes,holdToReport} from './qa-chat-times.mjs'
 // node scripts/qa-account-chat.mjs dist /tmp/account-chat [--audio|--receipts]
 // Production entry, synthetic sessions, intercepted HTTP only. No live services.
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
@@ -41,7 +41,7 @@ const latest='Treffen wir uns vor dem Nordtor?'
 const replies=['Klar, ich bin dabei!','Dann um 18 Uhr?','Ja, das passt. 🏃']
 function append(text,sender_id=peer.id,client_id=uuid(100+history.length)){
   const id=history.length+1
-  const sent_at=new Date(Date.UTC(2026,11,13,16,id)).toISOString()
+  const sent_at=new Date(receiptsOnly?Date.UTC(2026,10,id<=13?8:10,16,id):Date.UTC(2026,11,13,16,id)).toISOString()
   const item={id,sender_id,client_id,text,sent_at}
   history.push(item)
   return item
@@ -284,7 +284,7 @@ async function run(){
       await outgoing.locator('.chat-receipt[data-state="'+state+'"]').waitFor()
       assert.equal(await outgoing.count(),1)
       assert.equal(await status.count(),1)
-      assert.ok(await status.evaluate(el=>!el.closest('.soc-message') && !el.closest('button,a') && el.tabIndex<0))
+      assert.ok(await status.evaluate(el=>!!el.closest('.soc-message') && !el.closest('button,a') && el.tabIndex<0))
       assert.equal(await thread.locator('dialog').count(),0)
       assert.deepEqual(errors,[])
     }
@@ -356,6 +356,7 @@ async function run(){
     assert.equal(check.glitches,0,'Read receipt vanished or regressed during automatic polling')
     await expectState('read')
     assert.equal(await posts.locator('.ar-author').count(),0)
+    assert.deepEqual(await posts.locator('.chat-day').allTextContents(),['So., 8. Nov. 2026','Di., 10. Nov. 2026'])
     for(const [width,height] of [[390,844],[320,568]]){
       await page.setViewportSize({width,height})
       await checkChatTimes(page,output,'private')
@@ -415,8 +416,13 @@ async function run(){
   await openChat(peer).waitFor()
   assert.equal(reads.length+sends.length,0)
   reporting=true
+  // Keep the viewport fixed while the offline fixture checks the visible
+  // incoming row. Resizing mid-request changes which row is under the pointer.
+  const cursor=page.waitForResponse(res=>new URL(res.url()).pathname===inboxRPC &&
+    res.request().postDataJSON().p_action==='seen')
   await enter()
   await message(latest).waitFor()
+  assert.equal((await cursor).status(),404)
   assert.equal(await posts.count(),30)
   assert.deepEqual(await posts.locator('.soc-message').allTextContents(),history.slice(-30).map(item=>item.text))
   assert.deepEqual(await posts.evaluateAll(rows=>rows.map(row=>
@@ -536,7 +542,7 @@ async function run(){
   const report=posts.filter({hasText:returned.text}).locator('button[aria-label="Nachricht melden"]')
   const reason=thread.locator('select[aria-label="Meldegrund"]')
   const sendReport=button('Melden und sperren')
-  await report.click()
+  await holdToReport(page,posts.filter({hasText:returned.text}))
   await reason.waitFor()
   assert.deepEqual(await reason.locator('option').evaluateAll(options=>options.map(o=>o.value).filter(Boolean).sort()),
     ['abuse','other','spam','threat'])
@@ -545,7 +551,7 @@ async function run(){
   await button('Abbrechen').click()
   await report.waitFor()
   assert.equal(reports.length,0)
-  await report.click()
+  await report.tap()
   assert.equal(await reason.inputValue(),'')
   await reason.selectOption('spam')
   await capture('chat-report',sendReport)

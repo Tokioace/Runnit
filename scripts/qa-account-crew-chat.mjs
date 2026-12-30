@@ -1,4 +1,4 @@
-import {checkChatTimes} from './qa-chat-times.mjs'
+import {checkChatTimes,holdToReport} from './qa-chat-times.mjs'
 // node scripts/qa-account-crew-chat.mjs dist /tmp/account-crew-chat [--lobby]
 // Regular account entry. Synthetic identities and a closed HTTP/WebSocket fixture.
 import assert from 'node:assert/strict'
@@ -71,7 +71,7 @@ const conversations=new Map([
   [neon,history.slice(-2).map((post,i)=>({...post,text:i?'Bahn 3 ist frei!':'18 Uhr, 60 m?'}))],
   [aero,['Morgen zum Fluss?','Ja, um acht am Steg.'].map((text,index)=>({
     id:41+index,sender_id:index===0?me.id:peer.id,client_id:uuid(210+index),text,
-    sent_at:new Date(Date.UTC(2026,11,13,16,index)).toISOString()
+    sent_at:new Date(Date.UTC(2026,10,index?10:8,16,index)).toISOString()
   }))]
 ])
 let chosen,receiving,reading,polling
@@ -390,9 +390,10 @@ async function exerciseLobby(page){
     await capture('crew-lobby-after-neon',width)
     await read(aero)
     await capture('crew-lobby-aero-striders',width)
+    assert.deepEqual(await thread.locator('.chat-day').allTextContents(),['So., 8. Nov. 2026','Di., 10. Nov. 2026'])
     const mark=thread.locator('.chat-receipt[data-state=delivered]')
     assert.equal(await mark.count(),1)
-    assert.equal(await mark.evaluate(el=>!el.closest('.soc-message') && !el.closest('button,a') && el.tabIndex<0),true)
+    assert.equal(await mark.evaluate(el=>!!el.closest('.soc-message') && !el.closest('button,a') && el.tabIndex<0),true)
     assert.equal(await thread.locator('dialog').count(),0)
     polling=aero
     await checkChatTimes(page,output,'crew')
@@ -578,8 +579,11 @@ async function run(browser){
     assert.equal(await entry.count(),revoked?0:1)
     await hidden()
   }
-  async function review(){
-    await report().click()
+  async function review(method='avatar'){
+    const post=posts.filter({hasText:latest.text})
+    if(method==='hold')await holdToReport(page,post)
+    else if(method==='name')await post.locator('.ar-author button').tap()
+    else await report().tap()
     await reason.waitFor()
     assert.equal(await reason.inputValue(),'')
     assert.deepEqual(await reason.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value).filter(Boolean).sort()),
@@ -674,7 +678,7 @@ async function run(browser){
     await sendOnce(1,true)
     await current()
     await capture('crew-chat-sent',input)
-    await review()
+    await review('hold')
     await button('Abbrechen').click()
     await report().waitFor()
     assert.equal(reports.length,0)
@@ -732,7 +736,7 @@ async function run(browser){
 
     // Access is withdrawn at the server while the thread is visible.
     await input.fill(draft)
-    await review()
+    await review('name')
     revoked=true
     await recheck('online',latest.id)
     await alert.waitFor()

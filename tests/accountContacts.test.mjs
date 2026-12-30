@@ -169,6 +169,8 @@ test('only the confirmed peer message offers a report, even with duplicate sende
   assert.doesNotMatch(render([first]),/Nachricht melden/)
   const html=render([mine,first],()=>{})
   assert.equal(html.match(/aria-label="Nachricht melden"/g)?.length,1)
+  assert.match(html,/class="chat-sender chat-avatar" aria-label="Nachricht melden"/)
+  assert.doesNotMatch(html,/lucide-flag|soc-report/)
   assert.doesNotMatch(html,/private-/)
 })
 
@@ -310,17 +312,33 @@ test('inbox filters and appointment shortcut use only revision-matched contacts,
   assert.equal(pending.match(/Bestätigen/g)?.length,1)
 })
 
-test('private and Crew status is a plain icon beside the message, with no control or detail view',()=>{
+test('private and Crew status is a plain icon inside the message, with no control or detail view',()=>{
   const peer={...available,state:'accepted',version:'private-revision'}
   const crew={members:[peer]}
   const sent={sender_id:'private-owner',sent_at:'2026-03-15T06:00:00.000Z',text:'Hi',client_id:'private-sent',id:1}
   for(const thread of [{peer},{crew}]){
     const html=renderToStaticMarkup(h(ChatLog,{...thread,userId:'private-owner',messages:[sent],
       pending:{clientId:'private-queued',text:'Bis morgen'}}))
-    assert.match(html,/class="soc-text soc-message"[^>]*>Hi<\/div><\/div><span class="chat-receipt" data-state="sent" role="img" aria-label="Gesendet"/)
-    assert.match(html,/Bis morgen<\/div><\/div><span class="chat-receipt" data-state="pending" role="img" aria-label="Wird gesendet"/)
+    assert.match(html,/class="soc-text soc-message"[^>]*>Hi<span class="chat-receipt" data-state="sent" role="img" aria-label="Gesendet"/)
+    assert.match(html,/Bis morgen<span class="chat-receipt" data-state="pending" role="img" aria-label="Wird gesendet"/)
     assert.equal(html.includes('class="ar-author"'),!!thread.crew)
     assert.equal(html.match(/<time /g)?.length,1)
     assert.doesNotMatch(html,/<dialog|<button|tabindex|aria-haspopup|private-/i)
+  }
+})
+
+test('private and Crew dates group confirmed messages by the local calendar including midnight and year changes',()=>{
+  const peer={...available,state:'accepted',version:'private-revision'}
+  const dates=[new Date(2026,10,10,9,10),new Date(2026,10,10,23,59),new Date(2026,10,11,0,1),
+    new Date(2026,11,31,23,58),new Date(2027,0,1,0,2)]
+  const messages=dates.map((at,i)=>({sender_id:i%2?'private-owner':peer.id,sent_at:at.toISOString(),text:'Text '+i,
+    id:i+1,client_id:'private-'+i})).reverse()
+  for(const thread of [{peer},{crew:{members:[peer]}}]){
+    const html=renderToStaticMarkup(h(ChatLog,{...thread,userId:'private-owner',messages,
+      pending:{clientId:'private-pending',text:'Hi'}}))
+    assert.deepEqual(Array.from(html.matchAll(/class="chat-day" role="separator" aria-label="([^"]+)"/g),m=>m[1]),
+      ['Di., 10. Nov. 2026','Mi., 11. Nov. 2026','Do., 31. Dez. 2026','Fr., 1. Jan. 2027'])
+    assert.ok(html.indexOf('Text 1')<html.indexOf('Mi.,') && html.indexOf('Mi.,')<html.indexOf('Text 2'))
+    assert.doesNotMatch(html,/lucide-flag|soc-report/)
   }
 })

@@ -23,7 +23,8 @@ export async function checkChatTimes(page,output,kind){
         const bubble=row.querySelector('.soc-message').getBoundingClientRect()
         const status=row.querySelector('.chat-receipt')?.getBoundingClientRect()
         if(bubble.left<rect.left-1 || bubble.right>rect.right+1)errors.push('clipped message')
-        if(status && (status.left<bubble.right || status.bottom<=bubble.top || status.top>=bubble.bottom))
+        if(status && (status.right>bubble.right || status.left<bubble.left ||
+          status.bottom>bubble.bottom || status.top<bubble.top))
           errors.push('misplaced status')
         const time=row.querySelector('time')
         if(!time || !/^\d{2}:\d{2}$/.test(time.textContent))errors.push('time')
@@ -103,5 +104,46 @@ export async function checkChatTimes(page,output,kind){
     await check(false)
     if(kind==='private' && before>60)assert.ok(await area.evaluate(el=>el.scrollTop)<before)
     console.log(kind,width,'touch reveal, release, cancellation and vertical gesture OK')
+  }finally{await touch.detach()}
+}
+
+// A normal tap, a cancelled hold and a slow timestamp swipe over the exact
+// same incoming text must leave the conversation and composer intact.
+export async function holdToReport(page,post){
+  const area=page.locator('.account-chat .soc-log')
+  const text=post.locator('.soc-message')
+  const expected=await text.textContent()
+  const touch=await page.context().newCDPSession(page)
+  const press=async(type,x,y)=>touch.send('Input.dispatchTouchEvent',{
+    type,touchPoints:x===undefined?[]:[{x,y,id:1}]
+  })
+  try{
+    assert.equal(await area.locator('.soc-report,.lucide-flag').count(),0)
+    await text.scrollIntoViewIfNeeded()
+    await text.tap()
+    await page.waitForTimeout(600)
+    assert.equal(await area.count(),1)
+    const box=await text.boundingBox()
+    const x=box.x+box.width*.7,y=box.y+box.height/2
+    await press('touchStart',x,y)
+    await press('touchCancel')
+    await page.waitForTimeout(600)
+    assert.equal(await area.count(),1)
+    await press('touchStart',x,y)
+    await press('touchMove',x-24,y+1)
+    await press('touchMove',x-50,y+2)
+    await page.waitForTimeout(650)
+    assert.equal(await area.count(),1)
+    assert.equal(await area.getAttribute('data-peeking'),'')
+    await press('touchEnd')
+    await page.waitForTimeout(300)
+    await press('touchStart',x,y)
+    await page.waitForTimeout(320)
+    assert.equal(await area.count(),1)
+    await page.locator('.account-chat .ar-report').waitFor({timeout:2000})
+    await press('touchEnd')
+    assert.equal(await page.locator('.account-chat blockquote').textContent(),expected)
+    assert.equal(await page.getByRole('button',{name:'Melden und sperren'}).isDisabled(),true)
+    console.log('Tap, cancelled hold and slow swipe harmless. Held message quoted in unsubmitted report.')
   }finally{await touch.detach()}
 }
