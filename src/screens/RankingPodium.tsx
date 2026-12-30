@@ -45,7 +45,7 @@ function Champion({look}:{look:Look}) {
     void capture().catch(()=>{ /* The verified still or monogram stays visible. */ });
     return ()=>controller.abort();
   },[look]);
-  return pose?.look===look ? <img className="podium-champion" src={pose.src} alt="Runner mit erhobenem Arm"/> : null;
+  return pose?.look===look ? <img className="podium-champion" data-model={profileBody(look)} src={pose.src} alt="Runner mit erhobenem Arm"/> : null;
 }
 
 function OwnFigure({score}:{score:Score}) {

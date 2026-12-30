@@ -4,7 +4,7 @@ import { rankingSelection, selectedRival } from '../lib/rankingSelection';
 import { rankingPrivacy } from '../lib/rankingPrivacy';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { ArrowDownToLine, CalendarDays, ChevronRight, Flag, Ghost, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy, UserRound } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpToLine, CalendarDays, ChevronRight, Flag, Ghost, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy, UserRound } from 'lucide-react';
 import { createAccountRankingsLoader, rankedOpponent, type PublicStandings } from '../db/homeStandings';
 import { duelMapEntry, requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance';
 import { useSprintCheck } from '../hooks/useSprintCheck';
@@ -149,7 +149,7 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
   const clock = boardClock(scores);
   const legacy = legacySprint60(60);
   const ties = tiedTimes(legacy ? scores.map(s=>s.ms) : []);
-  // The RPC is capped at 100. A runner just outside the response could
+  // The legacy RPC stops at 100. A runner just outside the response could
   // share the final time, so neither a unique place nor a tie is certain.
   const cutoff = legacy && board.total===undefined && scores.length===100 && !ties.has(scores[99].ms) ? scores[99] : undefined;
   // Never pick a medallist from a group with an ambiguous position.
@@ -207,11 +207,16 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
           <RankChange delta={changes?.get(s.id)}/>
           <strong>{time(s)}</strong>
         </div>
+        {s===mine && mine.rank>3 && <button type="button" className="ranking-to-top" aria-label="Zum Listenanfang" onClick={()=>{
+          const panel=ownRow.current?.closest<HTMLElement>('.soc-results');
+          panel?.focus({preventScroll:true});
+          panel?.scrollTo(0,0);
+        }}><ArrowUpToLine size={19} aria-hidden/></button>}
         {mine && s!==mine && <button type="button" className="soc-versus" aria-label={'Mit '+s.name+' vergleichen'}
           aria-pressed={s===rival} onClick={()=>compare(s.id)}><Swords size={19} aria-hidden/></button>}
       </div>)}
     </section>
-    {/* Missing from a top-100 response says nothing about consent. */}
+    {/* Missing from a public response says nothing about consent. */}
     {signedIn && !mine && <Link to={rankingPrivacy(distance)} className="aero-glass soc-board-lock">
       <LockKeyhole size={21} aria-hidden/>
       <span>Deine Sichtbarkeit<small>Freigaben prüfen</small></span><ChevronRight size={20} aria-hidden/>

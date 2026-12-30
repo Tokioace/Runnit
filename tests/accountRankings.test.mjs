@@ -205,3 +205,17 @@ test('only consecutive confirmed placements from the same distance and sign-in c
   assert.deepEqual(compare(moved,60,'other'),[])
   assert.deepEqual([...rankingMovement({scores:moved},60)],[])
 })
+
+test('movement respects the ranking contract and the ambiguous positions on 951',()=>{
+  const session=new AbortController().signal
+  const compare=(scores,legacy,total)=>[...rankingMovement({scores,total},100,'viewer',session,legacy)]
+  const rows=Array.from({length:100},(_,i)=>({id:'s'+i,rank:i+1,name:'Run',ms:7000+i*10}))
+  const changed=rows.map((row,i)=>({...row,id:rows[i^1].id}))
+  rows[1].ms=rows[0].ms
+  assert.deepEqual(compare(rows,true),[])
+  const changes=new Map(compare(changed,true))
+  for(const id of ['s0','s1','s98','s99'])assert.equal(changes.has(id),false)
+  assert.equal(changes.get('s2'),-1)
+  assert.deepEqual(compare(rows,false),[])
+  assert.deepEqual(compare(changed,false,100),[])
+})

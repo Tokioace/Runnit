@@ -94,6 +94,8 @@
   pointer-events:none;
 }
 .podium-figure .podium-champion {transform:translateY(3%) scale(1.03);transform-origin:bottom}
+/* The two Creator camera heights differ. Align the soles with the same lip. */
+.podium-figure .podium-champion[data-model="0"] {transform:translateY(9%) scale(1.1)}
 .podium-figure .podium-crest {
   width:min(65%,calc(var(--runner)*.69));
   height:auto;
@@ -128,7 +130,10 @@
 }
 [data-place="1"] .podium-figure:has(.podium-champion) .podium-award {
   height:25%;
-  top:5%;left:27%;
+  /* Grip follows the projected wrist, independent of column width. */
+  top:5%;
+  left:calc(50% - .163 * var(--runner));
+  transform-origin:50% 89%;
 }
 .podium-figure:not(:has(.podium-champion,.podium-runner:not([data-unavailable]))) .podium-award {
   height:38%;
@@ -240,4 +245,22 @@
   .ranking-board > .soc-row .soc-line:has(.rank-change) .soc-badge {display:none}
   .ranking-board > .soc-row .soc-line[data-rank] .soc-rank {min-width:2em;width:auto;font-size:.92rem}
   .ranking-board > .soc-row .soc-line .soc-grow b {font-size:.89rem}
+}
+.ranking-board .soc-row.soc-earned:has(.ranking-to-top) {padding-right:4px}
+.ranking-board .soc-earned button.ranking-to-top {
+  display:grid;place-items:center;
+  flex:none;
+  width:44px;
+  height:44px;
+  margin:0;
+  color:var(--aero-navy);
+  border-radius:12px 4px;
+}
+.ranking-board .ranking-to-top:active {background:#fff8}
+@media (max-height:605px) {
+  .account-rankings .soc-results:has(.ranking-podium) > .soc-note {
+    padding:2px 6px;
+    font-size:.82rem;
+    line-height:1.13;
+  }
 }

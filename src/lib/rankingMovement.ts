@@ -1,8 +1,9 @@
 import type { PublicStandings } from '../db/homeStandings.ts';
 import type { SprintDistance } from './sprintDistance.ts';
 
-type Snapshot = {viewer:string; ranks:Map<number, Map<string,number>>};
-const sessions = new WeakMap<AbortSignal,Snapshot>();
+type Snapshot = {legacy:boolean; full:boolean; ranks:Map<string,number>};
+type History = {viewer:string; boards:Map<SprintDistance,Snapshot>};
+const sessions = new WeakMap<AbortSignal,History>();
 
 // Retain only public IDs and places for one sign-in. A runner absent from
 // either response, a new distance, or a changed ranking contract has no delta.
@@ -10,25 +11,26 @@ export function rankingMovement(board:PublicStandings, distance:SprintDistance,
   viewer?:string, session?:AbortSignal, legacy=false) {
   const changes = new Map<string,number>();
   if (!session || session.aborted || !viewer) return changes;
-  let previous = sessions.get(session);
-  if (!previous) {
+  let history = sessions.get(session);
+  if (!history) {
     session.addEventListener('abort',()=>sessions.delete(session),{once:true});
   }
-  if (previous?.viewer!==viewer) {
-    previous={viewer,ranks:new Map()};
-    sessions.set(session,previous);
+  if (history?.viewer!==viewer) {
+    history={viewer,boards:new Map()};
+    sessions.set(session,history);
   }
-  if (legacy) {
-    previous.ranks.delete(distance);
-    return changes;
-  }
-  const last = previous.ranks.get(distance);
-  const current = new Map<string,number>();
-  for (const {id,rank} of board.scores) {
-    const before = last?.get(id);
+  const last = history.boards.get(distance);
+  const full = board.total!==undefined;
+  const previous = last?.legacy===legacy && last.full===full ? last.ranks : undefined;
+  const ranks = new Map<string,number>();
+  const {scores}=board;
+  scores.forEach(({ms,id,rank},i)=>{
+    // On 951 neither a tie nor the final row of a capped board is definitive.
+    if (legacy && (scores[i-1]?.ms===ms || scores[i+1]?.ms===ms || (!full && rank===100))) return;
+    const before = previous?.get(id);
     if (before!==undefined && before!==rank) changes.set(id,before-rank);
-    current.set(id,rank);
-  }
-  previous.ranks.set(distance,current);
+    ranks.set(id,rank);
+  });
+  history.boards.set(distance,{legacy,full,ranks});
   return changes;
 }
