@@ -31,15 +31,19 @@ export function MenuChatOrb({userId,session}:Props) {
       setNav(pathname==='/rivals'?document.querySelector('.rival-nav'):null);
       setEventPanel(pathname==='/map'?document.querySelector('.runnit-gl-race-popup.event-landing'):null);
       const tools=pathname==='/map'?[...document.querySelectorAll(
-        '.runnit-arcade-map-header,.runnit-map-locate-slot button,.runnit-gl-tilt-button,.map-compass,.st-gps-refresh,.runnit-map-alerts')]:
+        '.runnit-arcade-map-header,.runnit-map-locate-slot button,.runnit-gl-tilt-button,.map-compass,.map-weather-switch,.st-gps-refresh,.runnit-map-alerts')]:
+        pathname==='/stats'?[...document.querySelectorAll(
+          '.account-history :is(.st-filters,.st-history-head :is(a,button,time),[role=alert] button,.account-courses a,'+
+          '.st-ledger .aero-cta,.st-debut a,.account-stats,.st-result :is(button,input,a))')]:
         pathname==='/routes'?[...document.querySelectorAll(
+          '.account-routes[data-route-view=detail] :is(.rt-titlebar,button,a,input,.rt-pin,.rt-position,.map-athlete),'+
           '.rt-editor :is(.rt-titlebar,.rt-switch,.rt-map-tools,.rt-locate,.rt-attribution,.rt-retry,.rt-manual,'+
           '.rt-map .rt-pin,.rt-map .rt-position,.rt-map .map-athlete,'+
           '.rt-view>.aero-button,.rt-tools,.rt-choices,.rt-name,.rt-storage,.rt-commit,.rt-summary>.aero-cta)')]:[];
       setMapTools(current=>current.length===tools.length && current.every((el,i)=>el===tools[i])?current:tools);
     };
     update();
-    if(!['/map','/rivals','/ghost-run','/routes'].includes(pathname))return;
+    if(!['/map','/rivals','/ghost-run','/routes','/stats'].includes(pathname))return;
     const observer=new MutationObserver(changes=>{
       if(changes.some(c=>c.type==='attributes' ||
           [...c.addedNodes,...c.removedNodes].some(node=>node instanceof Element))) update();
@@ -113,7 +117,8 @@ export function ChatOrb({userId,session,inbox,eventPanel,mapTools,nav}:Props & {
     const sets=header?.querySelector('.kit-collection');
     if(!root || !orb || !(crew || socialTitle || ranking || header || eventPanel || mapTools?.length)){setCorner(undefined);return;}
     const map=document.querySelector('.sr-head .sr-area');
-    const course=pathname==='/routes'?document.querySelector('.rt-editor .rt-map'):null;
+    const detail=pathname==='/routes' && !!document.querySelector('.account-routes[data-route-view=detail]');
+    const course=pathname==='/routes'?document.querySelector(detail?'.account-routes .rt-map':'.rt-editor .rt-map'):null;
     const rail=ranking?.querySelector('.ranking-rail, .record-tabs, .ranking-consent input');
     const measure=()=>setCorner({
       area:root.getBoundingClientRect(),diameter:orb.getBoundingClientRect().width,
@@ -144,18 +149,19 @@ export function ChatOrb({userId,session,inbox,eventPanel,mapTools,nav}:Props & {
       timer=window.setTimeout(measure,120);
     };
     const markers=course?new MutationObserver(settle):null;
+    // History and route actions can scroll under a stationary button.
+    // Update on that scroll event, including keyboard focus and scrollIntoView.
+    const onScroll=pathname==='/stats' || detail ? measure : course ? settle : null;
+    if(onScroll)document.addEventListener('scroll',onScroll,{capture:true,passive:true});
     if(course){
-      document.addEventListener('scroll',settle,{capture:true,passive:true});
       for(const pin of course.querySelectorAll('.rt-pin,.rt-position'))
         markers?.observe(pin,{attributes:true,attributeFilter:['style','transform']});
     }
     return ()=>{
       observer.disconnect();
       markers?.disconnect();
-      if(course){
-        document.removeEventListener('scroll',settle,true);
-        window.clearTimeout(timer);
-      }
+      if(onScroll)document.removeEventListener('scroll',onScroll,true);
+      window.clearTimeout(timer);
     };
   },[pathname,search,hidden,expired,eventPanel,mapTools]);
   useLayoutEffect(()=>{

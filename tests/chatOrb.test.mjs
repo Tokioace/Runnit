@@ -326,9 +326,47 @@ test('device preference contains only normalized coordinates and is isolated by 
 
 // Drive the production pointer handlers without the device or a backend.
 const source=readFileSync(new URL('../src/screens/ChatOrb.tsx',import.meta.url),'utf8')
-const load=new Function('exports','require','document','window',ts.transpileModule(source,{compilerOptions:{
+const load=new Function('exports','require','document','window','MutationObserver',ts.transpileModule(source,{compilerOptions:{
   target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,
 }}).outputText)
+test('history, route detail and weather controls keep the resting orb outside their hit targets',()=>{
+  for(const [pathname,expected] of [
+    ['/stats',['.account-history','.st-filters','.st-history-head','.account-courses']],
+    ['/routes',['[data-route-view=detail]','.rt-titlebar','button','input','a']],
+    ['/map',['.map-weather-switch']],
+  ]){
+    let update,selected=[],selector=''
+    const exports={},controls=[]
+    const document={body:{},querySelector:()=>null,querySelectorAll:value=>{selector=value;return controls}}
+    const deps={
+      react:{useLayoutEffect:run=>run(),useState:value=>[typeof value==='function'?value():value,next=>{
+        if(Array.isArray(value))selected=next(selected)
+      }]},'react/jsx-runtime':jsx,'react-router-dom':{useLocation:()=>({pathname})},
+      '../hooks/useRivalInbox':{useRivalInbox:()=>undefined},
+    }
+    load(exports,name=>deps[name],document,{},class{constructor(fn){update=fn}observe(){}})
+    exports.MenuChatOrb({session:new AbortController().signal,userId:'owner'})
+    for(const part of expected)assert.ok(selector.includes(part),pathname+' missing '+part)
+    // The failed sprint request inserts a retry and moves the filters after mount.
+    for(const [width,height,diameter] of [[320,568,48],[390,844,52]]){
+      const area={left:12,top:12,width:width-24-diameter,height:height-89-diameter}
+      const y=area.top+area.height*positions.chatSpawn.y
+      controls.splice(0,controls.length,
+        {left:width-68,right:width-10,top:12,bottom:62},
+        {left:12,right:width-12,top:y-2,bottom:y+52},
+        {left:12,right:width-12,top:y+131,bottom:y+190})
+      update([{type:'attributes'}])
+      assert.deepEqual(selected,controls)
+      const corner={area,diameter,mapTools:selected}
+      for(const preferred of [positions.chatSpawn,{x:1,y:0}]){
+        const safe=positions.clearChatCorner(preferred,corner)
+        const top=area.top+safe.y*area.height
+        assert.ok(controls.every(box=>top-6>=box.bottom || top+diameter+4<=box.top))
+        assert.equal(positions.clearChatCorner(preferred),preferred)
+      }
+    }
+  }
+})
 function mount(t,inbox,crewCounts){
   storage(t)
   const session=new AbortController(),routes=[],sounds=[],exports={}

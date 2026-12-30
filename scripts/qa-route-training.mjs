@@ -10,6 +10,7 @@ import { lengthOf } from '../src/street/geometry.ts'
 import { MAX_LIVE_FIX_AGE_MS } from '../src/lib/sprintGps.ts'
 import { inspectRouteStorageRetry } from './qa-route-storage-retry.mjs'
 import { inspectSharedCourses } from './qa-shared-courses.mjs'
+import { inboxRPC, isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 
 const { chromium } = createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
 const [dist, output] = process.argv.slice(2)
@@ -34,8 +35,10 @@ const admitted = [...preflight,'probe','claim',...versionCheck]
 const sent = action => req => req.url()===slotUrl && req.method()==='POST' && req.postDataJSON().p_action===action
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER})
 try {
-  await inspectRouteStorageRetry(browser,root,output,{session,origin,backend})
-  await inspectSharedCourses(browser,root,resolve(output,'shared'),resolve(output,'..'))
+  if(!process.argv.includes('--training-only')){
+    await inspectRouteStorageRetry(browser,root,output,{session,origin,backend})
+    await inspectSharedCourses(browser,root,resolve(output,'shared'),resolve(output,'..'))
+  }
   for (const scenario of ['finish','shared-finish','removed','removed-after-claim','mismatched','duel','recovery','missing-slot','unknown-slot','claim-denied','renew-denied','expired-slot','lost','permission','late-denial','cancel','background','unavailable-history','history']) {
     const shared=scenario==='shared-finish'
     const unavailable=scenario==='unavailable-history'
@@ -54,6 +57,22 @@ try {
     // private GET. Keep those separate from admission after explicit start.
     let pendingRead, unavailableReply, resumeHold
     const verifiedReads=[]
+    // Outside training, the course and both inboxes can verify the same
+    // login concurrently. Spend each authenticated GET exactly once on the
+    // same menu, in whichever order the three independent reads arrive.
+    const menuIdentities=[]
+    let crewMissing=false
+    function menuView(){
+      const url=new URL(page.url())
+      return url.origin===origin && ['/routes','/stats','/profile','/dna'].includes(url.pathname) &&
+        !url.searchParams.has('run') ? url.href : null
+    }
+    function verifiedMenuRead(){
+      const index=menuIdentities.indexOf(menuView())
+      if(index<0)return false
+      menuIdentities.splice(index,1)
+      return true
+    }
     function expectPrivate(kind) {
       assert.equal(pendingRead,undefined,'Unfinished private course read')
       pendingRead={kind,verified:false}
@@ -61,14 +80,14 @@ try {
     function privateReply(route,kind) {
       // Each admission read has its own identity check. Count these in
       // the exact start sequence, separately from navigation requests.
-      if(!pendingRead && kind==='detail' && checks.at(-1)==='identity'){
+      if(!menuView() && !pendingRead && kind==='detail' && checks.at(-1)==='identity'){
         checks.push('version')
         if(scenario==='removed' || (scenario==='removed-after-claim' && attempt))return route.fulfill({json:[]})
         if(scenario==='mismatched' && attempt)
           return route.fulfill({json:[{...course,points:points.toReversed()}]})
         return route.fulfill({json:[course]})
       }
-      if(pendingRead?.kind!==kind || !pendingRead.verified) {
+      if(pendingRead?.kind!==kind || !(menuView()?verifiedMenuRead():pendingRead.verified)) {
         errors.push('Private course read without its own login verification')
         return route.abort()
       }
@@ -96,6 +115,19 @@ try {
     await page.routeWebSocket('**/*',socket=>socket.close())
     await page.route('**/*', async route=>{
       const req=route.request(), url=new URL(req.url()), path=url.pathname, query=url.searchParams
+      // The chat bubble can request counts in the surrounding menus, never
+      // inside an active training view. No previews, thread or receipts.
+      if(url.origin===backend && isInboxRPC(path) && menuView()){
+        if(!verifiedMenuRead()){
+          errors.push('Inbox read without its own login verification')
+          return route.abort()
+        }
+        if(path==='/rest/v1/rpc/rival_crew_inbox'){
+          if(crewMissing)errors.push('Missing crew endpoint queried again in the same session')
+          crewMissing=true
+        }
+        return unavailableInbox(route,session,'summary',errors)
+      }
       if (req.method()==='POST' && url.href===slotUrl && req.headers().authorization==='Bearer '+session.access_token) {
         const body=req.postDataJSON()
         const action=body.p_action
@@ -168,8 +200,10 @@ try {
             if(resumeHold)await resumeHold.promise
             return privateReply(route,'detail')
           }
-          if (path==='/auth/v1/user') {
-            if(pendingRead && !pendingRead.verified) pendingRead.verified=true
+          if (url.href===backend+'/auth/v1/user') {
+            const menu=menuView()
+            if(menu)menuIdentities.push(menu)
+            else if(pendingRead && !pendingRead.verified) pendingRead.verified=true
             else checks.push('identity')
             return route.fulfill({json:session.user})
           }
@@ -283,7 +317,12 @@ try {
     const phase=name=>page.locator('.rt-run[data-phase='+name+']').waitFor()
     const calls=()=>page.evaluate(()=>window.gpsCalls)
     const button=name=>page.getByRole('button',{name,exact:true})
-    const start=button('GPS aktivieren & starten')
+    const start=button('Start A finden')
+    const guide=panel.locator('.rt-start-guide')
+    const openLobby=panel.getByRole('button',{name:'Startlobby öffnen',exact:true})
+    const lobby=panel.locator('.rt-start-lobby')
+    const launch=lobby.getByRole('button',{name:'Lauf starten',exact:true})
+    const runner=guide.locator('.rt-start-runner')
     const remember=panel.getByRole('checkbox',{name:'Training für diese Sitzung merken',exact:true})
     const ghost=panel.getByRole('checkbox',{name:'Gegen meinen Ghost laufen',exact:true})
     const challenge=panel.locator('button.rt-challenge')
@@ -297,6 +336,38 @@ try {
     const fix=async (step,interval=1000)=>{
       await page.clock.fastForward(interval)
       await page.evaluate(n=>window.fix(n),step)
+    }
+    async function stillWaiting(){
+      await phase('waiting')
+      assert.equal(await panel.getByRole('timer').count(),0,'The race clock started before a fresh post-tap fix')
+    }
+    async function beginAtA(){
+      await runner.waitFor({state:'attached'})
+      await stillWaiting()
+      assert.equal(await lobby.count(),0,'Arrival at A opened the lobby automatically')
+      const before=await calls()
+      await openLobby.click()
+      await lobby.waitFor()
+      await stillWaiting()
+      if(scenario==='finish'){
+        // A second good observation in the lobby cannot start the timer.
+        await fix(0,100)
+        await stillWaiting()
+        await capture('start-lobby')
+        await page.clock.fastForward(100)
+      }
+      await launch.click()
+      await stillWaiting()
+      // On the first run this sample is newer than the last observation
+      // but predates the tap. Otherwise it repeats the last timestamp.
+      await page.evaluate(lag=>window.fix(0,lag),scenario==='finish'?50:0)
+      await stillWaiting()
+      await fix(0,100)
+      await phase('running')
+      await panel.getByRole('timer').filter({hasText:'0:00,00'}).waitFor()
+      assert.equal(await guide.count()+await lobby.count(),0)
+      assert.equal((await calls()).watch,before.watch,'Starting created a second GPS watch')
+      assert.deepEqual((await calls()).clear,before.clear,'Starting retired the active GPS watch')
     }
     async function capture(name,detail=false) {
       await page.evaluate(async()=>{await document.fonts.ready})
@@ -437,15 +508,22 @@ try {
     async function detail(){
       const before=reads
       expectPrivate('detail')
-      await back.click()
+      await Promise.all([
+        // The crew client caches a missing endpoint for the full login.
+        ...(crewMissing?[inboxRPC]:[inboxRPC,'/rest/v1/rpc/rival_crew_inbox']).map(path=>
+          page.waitForResponse(r=>r.url()===backend+path && r.request().method()==='POST' && r.status()===404)),
+        back.click()
+      ])
       await page.waitForURL(origin+'/routes?id='+id)
       await page.getByRole('heading',{name:course.name,exact:true}).waitFor()
       await train.waitFor()
       assert.ok(reads>before,'Detail must revalidate the private course')
+      assert.deepEqual(menuIdentities,[],'Unmatched login verification after leaving training')
       assert.equal(await timeline.count(),0,'No automatic replay')
     }
     async function training(){
       const before=reads
+      assert.deepEqual(menuIdentities,[],'Unmatched menu login verification before training')
       expectPrivate('detail')
       await train.click()
       await page.waitForURL(origin+'/routes?run='+id)
@@ -884,7 +962,9 @@ try {
       await phase('waiting')
       assert.deepEqual(checks,admitted)
       const released=page.waitForResponse(r=>sent('release')(r.request()))
-      for(let i=0;i<=12;i++)await fix(i)
+      await fix(0)
+      await beginAtA()
+      for(let i=1;i<=12;i++)await fix(i)
       await phase('finished')
       await released
       assert.match(await panel.innerText(),/0:12,00/)
@@ -967,16 +1047,31 @@ try {
       }
       assert.equal((await calls()).maximumAge,0)
       await page.evaluate(()=>window.fix(0,10000))
-      await phase('waiting')
+      await stillWaiting()
+      assert.ok(await openLobby.isDisabled(),'An old position at A must not unlock the lobby')
+      assert.equal(await runner.count(),0)
       await fix(3)
-      await panel.getByText(/bis Start A/).waitFor()
-      const guide=panel.locator('.rt-start-guide')
-      await guide.getByText('A liegt im Westen',{exact:true}).waitFor()
-      assert.equal(await guide.locator('.rt-brief-title strong').innerText(),'28 m')
-      assert.equal(await guide.locator('.rt-start-dial').count(),1)
+      await guide.locator('.rt-start-distance').filter({hasText:'28 m'}).waitFor()
+      await stillWaiting()
+      assert.ok(await openLobby.isDisabled(),'A runner 28 m from A could enter the lobby')
+      assert.equal(await lobby.count(),0)
+      assert.equal(await guide.locator('.rt-start-dial').count(),0)
       assert.equal(await guide.locator('.rt-briefing').count(),0)
+      // The runner is a zero-size geographic anchor. In this eastbound
+      // fixture, the start must appear west of it on the local map.
+      await runner.waitFor({state:'attached'})
+      assert.ok(await guide.evaluate(el=>{
+        const a=el.querySelector('.rt-start-pin').getBoundingClientRect()
+        const p=el.querySelector('.rt-start-runner').getBoundingClientRect()
+        const b=el.getBoundingClientRect()
+        return a.width>0 && a.height>0 && a.left>=b.left && a.left+a.width/2<p.x &&
+          p.x<=b.right && p.y>=b.top && p.y<=b.bottom
+      }),'A must be visible west of the runner without loading external map data')
       if (['finish','permission','late-denial','lost'].includes(scenario)) {
-        if(scenario==='finish')await capture('waiting')
+        if(scenario==='finish')for(const [width,height] of [[320,568],[844,390],[390,844]]){
+          await page.setViewportSize({width,height})
+          await capture('waiting')
+        }
         await page.clock.fastForward(2100)
         assert.equal((await calls()).single,1)
       }
@@ -985,7 +1080,8 @@ try {
         // pending. A stationary runner at A needs the next scheduled read.
         await page.evaluate(()=>window.failWatch(0,2))
         await panel.getByText(/GPS kurzzeitig nicht verfügbar/).waitFor()
-        assert.equal(await guide.locator('.rt-start-dial').count(),0)
+        assert.equal(await runner.count(),0)
+        assert.ok(await openLobby.isDisabled())
         await page.clock.fastForward(2100)
         assert.equal((await calls()).single,2,'Old provider blocked a fresh GPS read')
         await page.evaluate(()=>{
@@ -995,6 +1091,7 @@ try {
         })
         await page.clock.fastForward(2100)
         await phase('waiting')
+        assert.ok(await openLobby.isDisabled(),'An obsolete callback unlocked the lobby after GPS loss')
         assert.equal((await calls()).single,2,'Obsolete callback unlocked a second live request')
         await page.evaluate(()=>window.startSingle(1))
         console.log('Stationary GPS recovery used a fresh request after provider loss, ignoring future and superseded fixes')
@@ -1002,8 +1099,7 @@ try {
         if(scenario==='late-denial')await page.evaluate(()=>window.failWatch(0,2))
         await fix(0)
       }
-      await phase('running')
-      assert.equal(await guide.count(),0)
+      await beginAtA()
       if (completes) {
         if(!history)await page.evaluate(()=>window.failSingle(0,3))
         await phase('running')
@@ -1061,7 +1157,7 @@ try {
           await page.clock.fastForward(2100)
           assert.equal((await calls()).single,2)
           await fix(0)
-          await phase('running')
+          await beginAtA()
           // Both retired callbacks may arrive after watch ID 0 was reused.
           await page.evaluate(()=>{window.failSingle(0,1);window.failWatch(0,1)})
           await fix(1)
@@ -1228,6 +1324,7 @@ try {
       if(unavailable){
         assert.deepEqual(verifiedReads,['detail','detail','detail','detail','detail','directory'])
         assert.equal(pendingRead,undefined)
+        assert.deepEqual(menuIdentities,[],'Unmatched menu login verification in history')
         assert.deepEqual(errors,[])
         await page.close()
         console.log('History kept on failed read and cleared on request after removal')
@@ -1356,7 +1453,7 @@ try {
       assert.equal(attempts.length,2)
       assert.equal((await calls()).watch,2)
       await fix(0)
-      await phase('running')
+      await beginAtA()
       for(let i=1;i<=12;i++){
         if(i===10){
           await fix(9.8,900)
@@ -1469,6 +1566,7 @@ try {
     if(completes)await explorer(false)
     if(history)await historyIndex(false)
     assert.equal(pendingRead,undefined)
+    assert.deepEqual(menuIdentities,[],'Unmatched menu login verification')
     assert.deepEqual(verifiedReads,history
       ? ['detail','detail','detail','detail','detail','detail','detail','directory','detail','detail','detail']
       : scenario==='finish'?['detail','detail','detail','detail']:['detail','detail'])

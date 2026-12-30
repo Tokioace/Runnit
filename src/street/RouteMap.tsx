@@ -1,3 +1,6 @@
+import MapClimate from '../components/map/MapClimate'
+import {isTerrainError} from '../lib/mapTerrain'
+import RouteLights from './RouteLights'
 import MapRunner from '../components/map/MapRunner'
 import { locationPermission } from '../lib/locationPermission';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -21,6 +24,9 @@ setWorkerUrl(workerUrl)
 type Props = {
   userId?:string
   points: Point[]
+  // Training owns its admitted watch and projected markers. Never create
+  // another location request or frame the entire course while finding A.
+  approachOverlay?: (view:GLMap|undefined)=>React.ReactNode
   // Routed geometry can contain many vertices. Only stops are editable.
   stops?: Point[]
   alternatives?: Point[][]
@@ -204,7 +210,8 @@ export default function RouteMap(props: Props) {
   const {points, stops = points, alternatives, change, showLocation = true, runout, sessionSignal} = props
   // The shorter planning surface needs room to grab both ends of a route.
   // Preserve the sprint preview's calibrated framing of the braking zone.
-  const coursePitch = runout ? PITCH_DEGREES + 6 : 58
+  const guiding=!!props.approachOverlay
+  const coursePitch = guiding ? PITCH_DEGREES : runout ? PITCH_DEGREES + 6 : 58
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<GLMap>()
   const latest = useRef(props)
@@ -288,7 +295,7 @@ export default function RouteMap(props: Props) {
     try {
       m = new GLMap({
         container:node, style:STYLE_URL, center:initial.points[0] ?? initial.stops?.[0] ?? position?.point ?? berlin,
-        zoom:16.5, pitch:tilted ? coursePitch : 0, bearing:tilted ? BEARING_DEGREES : 0,
+        zoom:16.5, pitch:tilted ? coursePitch : 0, bearing:tilted && !guiding ? BEARING_DEGREES : 0,
         ...camera, doubleClickZoom:false, dragRotate:false, pitchWithRotate:false, touchPitch:false,
         attributionControl:false, maxZoom:20, canvasContextAttributes:{antialias:!!runout || window.devicePixelRatio<2},
       })
@@ -302,7 +309,7 @@ export default function RouteMap(props: Props) {
     if(!runout)m.setVerticalFieldOfView(46)
     m.touchZoomRotate.disableRotation()
     m.addControl(new ScaleControl({maxWidth:70}), 'bottom-left')
-    if (!camera) {
+    if (!camera && !guiding) {
       fitted.current = Boolean(initial.points.length)
       frame(m, initial)
     }
@@ -343,6 +350,7 @@ export default function RouteMap(props: Props) {
     }
     armTimeout()
     m.on('error', event => {
+      if(isTerrainError(event))return
       // A missing optional glyph or icon should never erase a usable street map.
       if (!m.getStyle()) return fallback()
       if (map.current !== m || offline || lost) return
@@ -446,7 +454,7 @@ export default function RouteMap(props: Props) {
       m.remove()
     }
     // Rebuild only on explicit retry. Edits and GPS fixes keep the user's camera.
-  }, [revision, sketch, sessionSignal])
+  }, [revision, sketch, sessionSignal,guiding])
 
   useEffect(() => {
     const m = map.current
@@ -487,7 +495,7 @@ export default function RouteMap(props: Props) {
   const {pins, loop} = useMemo(() => routePins(points, stops, editable), [points, stops, editable])
   useEffect(() => {
     const m = map.current
-    if (!m) return
+    if (!m || guiding) return
     const node = m.getContainer()
     const last = stops.length-1
     const markers = new Map<number,Marker>()
@@ -562,7 +570,7 @@ export default function RouteMap(props: Props) {
       m.off('moveend',syncPins)
       markers.forEach(marker => marker.remove())
     }
-  }, [pins, loop, stops, editable, revision, runout, sketch, sessionSignal])
+  }, [pins, loop, stops, editable, revision, runout, sketch, sessionSignal,guiding])
 
   useEffect(() => {
     if (!position || !showLocation) return
@@ -618,10 +626,15 @@ export default function RouteMap(props: Props) {
   return <section className="rt-view" data-position={position && showLocation ? true : undefined}>
     <div className="rt-map aero-glass" data-map={status} data-tilted={tilted||undefined}>
       <div ref={host} className="rt-surface" aria-label={runout ? 'Sprint von A nach B, Auslauf gestrichelt' : 'Streckenkarte'}/>
+      {supported && !contextLost && props.userId && map.current && (status==='mapped'||status==='partial') &&
+        <MapClimate key={props.userId} userId={props.userId} map={map.current} course session={sessionSignal}/>}
       {status === 'offline' && !stops.length && !positioned.current && editable &&
         <p className="rt-plot-hint">Wähle deinen Standort oder gib die Koordinaten für Start A ein.</p>}
-      {!supported && <LocalPlot alternatives={alternatives} points={points} pins={pins} position={showLocation ? position : undefined} runout={runout}/>}
       {supported && !contextLost && !runout && points.length>1 && !!styleRevision && map.current &&
+        <RouteLights map={map.current} points={points} approach={guiding}/>}
+      {props.approachOverlay?.(supported && !contextLost && styleRevision ? map.current : undefined)}
+      {!supported && !guiding && <LocalPlot alternatives={alternatives} points={points} pins={pins} position={showLocation ? position : undefined} runout={runout}/>}
+      {supported && !guiding && !contextLost && !runout && points.length>1 && !!styleRevision && map.current &&
         <MapDirections map={map.current} points={points} stops={stops} position={position}/>}
       {/* Only the explicitly requested fix owns a runner. No stride, heading
           or sensor access is inferred from route stops or the camera centre. */}
@@ -630,7 +643,7 @@ export default function RouteMap(props: Props) {
         <MapRunner key={props.userId} userId={props.userId} map={runnerAnchor.map} anchor={runnerAnchor.node}
           accuracyMeters={position.accuracy}
           location={{lng:position.point[0],lat:position.point[1]}} warning={position.accuracy>MAX_ACCURACY_M}/>}
-      {supported && <div className="rt-map-tools">
+      {supported && !guiding && <div className="rt-map-tools">
         <button type="button" aria-label={tilted ? 'In 2D anzeigen' : 'In 3D anzeigen'} aria-pressed={tilted}
           onClick={() => map.current?.easeTo({pitch:tilted ? 0 : coursePitch, bearing:tilted ? 0 : BEARING_DEGREES, duration:300})}>
           {tilted ? '3D' : '2D'}

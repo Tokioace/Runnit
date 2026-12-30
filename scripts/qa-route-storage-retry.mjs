@@ -5,6 +5,7 @@ import {writeFile} from 'node:fs/promises'
 import {resolve,sep} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import {lengthOf} from '../src/street/geometry.ts'
+import {isInboxRPC,unavailableInbox} from './qa-inbox-unavailable.mjs'
 
 export async function inspectRouteStorageRetry(browser,root,output,{session,origin,backend}){
   const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
@@ -41,7 +42,7 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
   const published='40000000-0000-4000-8000-000000000022'
   const sharing=[]
   let withdrawn=false
-  let logins=0
+  let logins=0,inboxSession
   const email='aeropilot@example.invalid', password='Test-Only-42'
   await page.addInitScript(()=>{
     Object.defineProperty(navigator,'geolocation',{value:{
@@ -60,9 +61,15 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     }
     if(url.origin===backend&&path==='/auth/v1/token'&&q.get('grant_type')==='password'&&req.method()==='POST'){
       const body=req.postDataJSON()
-      if(++logins===1&&body.email===email&&body.password===password)
+      if(++logins===1&&body.email===email&&body.password===password){
+        inboxSession=session
         return route.fulfill({json:{...session,expires_in:3600,token_type:'bearer'}})
+      }
     }
+    // The test chooses the login. A late request from the old account
+    // must not select its own mock by presenting its previous token.
+    if(url.origin===backend && isInboxRPC(path) && !new URL(page.url()).searchParams.has('run'))
+      return unavailableInbox(route,inboxSession,'summary',errors)
     if(get&&url.origin==='https://routing.openstreetmap.de'&&!req.headers().authorization&&
         path==='/routed-foot/route/v1/driving/0.000000,10.000000;0.000000,10.001000;0.000000,10.002000;0.002000,10.002000'){
       searches++
@@ -394,6 +401,7 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     }finally{clearTimeout(timer)}
     assert.equal(probes,4)
     await page.evaluate(([key,other])=>localStorage.setItem(key,JSON.stringify(other)),[key,other])
+    inboxSession=other
     await Promise.all([page.waitForRequest(req=>req.url().startsWith(backend+'/rest/v1/private_courses?')&&
       new URL(req.url()).searchParams.get('user_id')==='eq.'+otherId),page.reload()])
     await page.getByText('Lokale Skizze',{exact:true}).waitFor()
@@ -416,6 +424,7 @@ export async function inspectRouteStorageRetry(browser,root,output,{session,orig
     // Return to the original account in a fresh document. Only the server
     // can supply the confirmed route after the editor has been retired.
     await page.evaluate(([key,session])=>localStorage.setItem(key,JSON.stringify(session)),[key,session])
+    inboxSession=session
     await page.goto(origin+'/routes?id='+saved.id)
     await page.getByRole('heading',{name,exact:true}).waitFor()
     assert.deepEqual([writes,reads,searches],[1,5,2])
