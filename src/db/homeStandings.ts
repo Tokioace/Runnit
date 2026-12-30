@@ -1,3 +1,4 @@
+import type { Look } from '../street/motion/settings.ts';
 import { legacySprint60 } from '../lib/legacySprint60.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { assertLeaderboardRows } from '../lib/leaderboardSnapshot.ts';
@@ -8,8 +9,8 @@ import { isSprintDistance, type SprintDistance } from '../lib/sprintDistance.ts'
 // The same public ranking as the records screen. Never submit the viewer's
 // identity. Only the authenticated presentation may highlight a matching row.
 type PublicClient = Pick<SupabaseClient,'rpc'>;
-type Score = {id:string;name:string;ms:number;rank:number};
-export type PublicStandings = {scores:Score[];mine?:Score;sharedTimeMs?:number};
+type Score = {id:string;name:string;ms:number;rank:number;look?:Look};
+export type PublicStandings = {scores:Score[];mine?:Score;sharedTimeMs?:number;total?:number};
 
 export function createHomeStandingsLoader(supabase: PublicClient) {
   return createStandingsLoader(supabase,3);
