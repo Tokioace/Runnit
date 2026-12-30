@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {choices,coachLooks,parseLook,teamLook} from '../src/street/motion/settings.ts'
+import {choices,coachLooks,getLook,initialLook,parseLook,profileLook,teamLook} from '../src/street/motion/settings.ts'
 import {creatorOptions,creatorModel,editCreator,mixCreator} from '../src/street/motion/creatorChoices.ts'
 
 test('model rails partition the existing face and hairstyle IDs without changing any other rail',()=>{
@@ -51,6 +51,34 @@ test('old mixed looks survive preview, clothing edits and round trips without an
     assert.deepEqual(editCreator({look},{...look,hair}).look,{...prior,hair})
     assert.deepEqual(look,prior)
   }
+})
+
+test('restoring partial profiles uses the selected model only for missing face and hair',t=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  let raw
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>raw}})
+  t.after(()=>{
+    if(original)Object.defineProperty(globalThis,'localStorage',original)
+    else delete globalThis.localStorage
+  })
+  for(const [saved,face,hair] of [
+    [{model:1,skin:3},1,5],
+    [{model:1,hair:9},1,9],
+    [{model:1,face:6},6,5],
+    [{model:0,skin:3},0,0],
+    [{model:1,face:0,hair:0},0,0],
+    [{hair:2},0,2],
+  ]){
+    raw=JSON.stringify(saved)
+    const expected={...initialLook,...saved,face,hair}
+    const look=profileLook('owner')
+    assert.deepEqual(look,expected)
+    assert.deepEqual(getLook('owner'),expected)
+    const switched=editCreator({look},creatorModel({look},1-look.model))
+    assert.deepEqual(creatorModel(switched,look.model),expected)
+  }
+  raw=JSON.stringify({model:1,face:99})
+  assert.equal(profileLook('owner'),undefined)
 })
 
 test('random identities stay on the selected model and can reach every available face and hairstyle',()=>{

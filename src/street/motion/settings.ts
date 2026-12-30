@@ -100,6 +100,12 @@ export function parseLook(data: unknown): Look {
     const n = (data as Look)[key];
     if (Number.isInteger(n) && n >= 0 && n < choices[key].length) clean[key] = n;
   }
+  // Partial profiles can specify the second model without both identity
+  // fields. Preserve explicit legacy combinations, including zero IDs.
+  if (clean.model === 1) {
+    if (!('face' in data)) clean.face = secondLook.face;
+    if (!('hair' in data)) clean.hair = secondLook.hair;
+  }
   return clean;
 }
 
