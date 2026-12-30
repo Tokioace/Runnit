@@ -166,7 +166,10 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
   const [fitting,tryOn]=useState<{index:number; look:Look; newRunner?:boolean}|null>(null);
   const [view,viewFrom]=useState<View>('body');
   const [comparing,compare]=useState(false);
-  const present=fitting&&!comparing?fitting.look:look;
+  // Clothing edits follow the runner being tried on. The original draft
+  // remains the reference for comparison, cancellation and a single undo.
+  const candidate=fitting?.look??look;
+  const present=comparing?look:candidate;
   const fashion=useRef<HTMLButtonElement>(null);
   const exit=useRef<HTMLButtonElement>(null);
   const styling=!!fitting;
@@ -186,7 +189,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
   },[styling]);
   function outfit(id:number){
     const index=(id+collection.length)%collection.length;
-    tryOn({index,look:{...look,...collection[index].outfit}});
+    tryOn({index,look:{...candidate,...collection[index].outfit},newRunner:fitting?.newRunner});
     compare(false);
   }
   // Save and Undo can sit under fitting actions or the open locker.
@@ -248,7 +251,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
     if(look[field] !== value) update({...look,[field]:value});
   }
   function randomize(newRunner:boolean) {
-    tryOn({index:-1,look:mixCreator(look,newRunner),newRunner});
+    tryOn({index:-1,look:mixCreator(candidate,newRunner),newRunner:newRunner||fitting?.newRunner});
     compare(false);
   }
   const status=fitting?'preview':notice?.kind;
