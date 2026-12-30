@@ -115,7 +115,8 @@ const previewPrefs=new Map<string,string>()
 export function preferenceKey(userId:string|undefined, field:string) {
   return 'runnit:street:v1:' + JSON.stringify([userId ?? null, field]);
 }
-function loadPref(userId: string | undefined, field: string) {
+// Use the throwing read when a missing key would authorize a new write.
+export function loadPref(userId: string | undefined, field: string) {
   if(userId==='street-luca')return previewPrefs.get(field)??null
   return localStorage.getItem(preferenceKey(userId,field));
 }
