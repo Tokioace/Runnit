@@ -52,6 +52,7 @@ export type ChatCorner={
   rail?:Bounds;
   ranking?:boolean;
   eventPanel?:Bounds;
+  course?:Bounds;
   mapTools?:readonly Bounds[];
   studio?:{header:Bounds;gallery:Bounds;sets:Bounds};
 };
@@ -82,6 +83,23 @@ export function clearChatCorner(point:ChatPoint,corner?:ChatCorner):ChatPoint {
     const right=area.left+area.width;
     const clear=(left:number,top:number)=>!overlaps(panel,left,top) &&
       !mapTools.some(box=>overlaps(box,left,top));
+    const course=corner.course;
+    if(course){
+      // In the editor, moving below the tool column would cover the next
+      // form row. Prefer the fixed left margin under Locate, above the scale.
+      const edge=Math.min(right,Math.max(area.left,course.left+9));
+      const first=Math.max(area.top,course.top+10);
+      const last=Math.min(area.top+area.height,course.bottom-diameter-28);
+      const slots=[first,...mapTools.map(box=>box.bottom+12)].sort((a,b)=>a-b);
+      for(const top of slots)if(top>=first && top<=last && clear(edge,top))
+        return moveChat(point,edge-x,top-y,area);
+      // After scrolling the whole map offscreen, keep inputs and save
+      // controls reachable using a gap on either side of the visible form.
+      for(const left of point.x<.5?[area.left,right]:[right,area.left])
+        for(const top of [area.top,...slots])
+          if(top>=area.top && top<=area.top+area.height && clear(left,top))
+            return moveChat(point,left-x,top-y,area);
+    }
     const onCard=panel && overlaps(panel);
     const sideCard=panel && right-8>=panel.right;
     if(onCard && sideCard && clear(right,area.top+area.height*chatSpawn.y))

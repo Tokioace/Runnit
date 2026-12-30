@@ -31,11 +31,14 @@ export function MenuChatOrb({userId,session}:Props) {
       setNav(pathname==='/rivals'?document.querySelector('.rival-nav'):null);
       setEventPanel(pathname==='/map'?document.querySelector('.runnit-gl-race-popup.event-landing'):null);
       const tools=pathname==='/map'?[...document.querySelectorAll(
-        '.runnit-arcade-map-header,.runnit-map-locate-slot button,.runnit-gl-tilt-button,.map-compass,.st-gps-refresh')]:[];
+        '.runnit-arcade-map-header,.runnit-map-locate-slot button,.runnit-gl-tilt-button,.map-compass,.st-gps-refresh')]:
+        pathname==='/routes'?[...document.querySelectorAll(
+          '.rt-editor :is(.rt-titlebar,.rt-switch,.rt-map-tools,.rt-locate,.rt-attribution,.rt-retry,.rt-manual,'+
+          '.rt-view>.aero-button,.rt-tools,.rt-choices,.rt-name,.rt-storage,.rt-commit,.rt-summary>.aero-cta)')]:[];
       setMapTools(current=>current.length===tools.length && current.every((el,i)=>el===tools[i])?current:tools);
     };
     update();
-    if(!['/map','/rivals','/ghost-run'].includes(pathname))return;
+    if(!['/map','/rivals','/ghost-run','/routes'].includes(pathname))return;
     const observer=new MutationObserver(changes=>{
       if(changes.some(c=>c.type==='attributes' ||
           [...c.addedNodes,...c.removedNodes].some(node=>node instanceof Element))) update();
@@ -98,10 +101,12 @@ export function ChatOrb({userId,session,inbox,eventPanel,mapTools,nav}:Props & {
     const sets=header?.querySelector('.kit-collection');
     if(!root || !orb || !(crew || socialTitle || ranking || header || eventPanel || mapTools?.length)){setCorner(undefined);return;}
     const map=document.querySelector('.sr-head .sr-area');
+    const course=pathname==='/routes'?document.querySelector('.rt-editor .rt-map'):null;
     const rail=ranking?.querySelector('.ranking-rail, .record-tabs, .ranking-consent input');
     const measure=()=>setCorner({
       area:root.getBoundingClientRect(),diameter:orb.getBoundingClientRect().width,
       eventPanel:eventPanel?.getBoundingClientRect(),
+      course:course?.getBoundingClientRect(),
       mapTools:mapTools?.filter(el=>el.getClientRects().length && getComputedStyle(el).visibility!=='hidden')
         .map(el=>el.getBoundingClientRect()),
       crew:crew?.getBoundingClientRect(),map:map?.getBoundingClientRect(),
@@ -113,8 +118,22 @@ export function ChatOrb({userId,session,inbox,eventPanel,mapTools,nav}:Props & {
     });
     measure();
     const observer=new ResizeObserver(measure);
-    for(const element of [root,crew,socialTitle,map,ranking,rail,header,gallery,sets,eventPanel,...(mapTools??[])])if(element)observer.observe(element);
-    return ()=>observer.disconnect();
+    for(const element of [root,crew,socialTitle,map,course,ranking,rail,header,gallery,sets,eventPanel,...(mapTools??[])])if(element)observer.observe(element);
+    // Let inertial scrolling finish. MapLibre pans move markers, never the
+    // fixed tool boxes, so they do not need a frame-by-frame measurement.
+    let timer:number|undefined;
+    const settle=()=>{
+      window.clearTimeout(timer);
+      timer=window.setTimeout(measure,120);
+    };
+    if(course)document.addEventListener('scroll',settle,{capture:true,passive:true});
+    return ()=>{
+      observer.disconnect();
+      if(course){
+        document.removeEventListener('scroll',settle,true);
+        window.clearTimeout(timer);
+      }
+    };
   },[pathname,search,hidden,expired,eventPanel,mapTools]);
   useLayoutEffect(()=>{
     const retire=()=>{cancelGesture();expire(true);};

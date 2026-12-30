@@ -110,6 +110,38 @@ test('a bubble displaced by Locate, tilt or compass clears every other map contr
   assert.equal(positions.clearChatCorner(positions.chatSpawn,corner),positions.chatSpawn)
 })
 
+test('A/B editor clears coordinate entry and map tools without rewriting a resting bubble',()=>{
+  // 390×844, two stops, current GPS fix. The manual editor shrinks the
+  // map and moves the coordinate summary directly under the default orb.
+  const area={left:12,top:12,width:314,height:703},diameter=52
+  const course={left:12,right:378,top:151,bottom:377}
+  const mapTools=[
+    {left:21,right:109,top:161,bottom:206}, // locate
+    {left:323,right:369,top:161,bottom:339}, // tilt, zoom, fit
+    {left:12,right:378,top:380,bottom:398}, // credit
+    {left:12,right:192,top:403,bottom:451}, // use GPS
+    {left:198,right:378,top:403,bottom:451}, // coordinates
+    {left:227,right:367,top:464,bottom:508}, // undo, reverse, close
+  ]
+  for(const scroll of [0,155]){
+    const shift=box=>({...box,top:box.top-scroll,bottom:box.bottom-scroll})
+    const corner={area,diameter,course:shift(course),mapTools:mapTools.map(shift)}
+    for(const preferred of [positions.chatSpawn,{x:1,y:.3},{x:.05,y:.23},{x:.1,y:.57}]){
+      const saved=Object.freeze({...preferred})
+      const safe=positions.clearChatCorner(saved,corner)
+      const x=area.left+safe.x*area.width,y=area.top+safe.y*area.height
+      if(safe!==saved){
+        assert.ok(y>=Math.max(area.top,corner.course.top) && y+diameter<corner.course.bottom)
+        assert.ok(x<course.left+30)
+      }
+      for(const box of corner.mapTools)
+        assert.ok(x-4>=box.right || x+diameter+5<=box.left || y-6>=box.bottom || y+diameter+4<=box.top)
+      assert.equal(positions.clearChatCorner(safe,corner),safe)
+      assert.equal(positions.clearChatCorner(saved,{area,diameter}),saved)
+    }
+  }
+})
+
 test('Home keeps Crew and the map clear without replacing the saved position',()=>{
   const area={left:12,top:12,width:314,height:702}
   const corner={area,diameter:52,crew:{left:334,top:16,right:381,bottom:60},

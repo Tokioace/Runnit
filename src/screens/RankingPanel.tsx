@@ -33,6 +33,17 @@ export function RankingPanel({panel,ranked,children,id,...props}:Props){
       const bottom=self?.offsetHeight??0;
       const visible=Math.max(0,view.clientHeight-top-bottom);
       const range=Math.max(0,view.scrollHeight-view.clientHeight);
+      // The jump button focuses the row and centres it between the two
+      // pinned bars. Keep that anchor on rotation, unless the user has
+      // already scrolled away from it or selected another control.
+      const previous=metrics.current.visible;
+      const active=document.activeElement;
+      if(previous && visible && previous!==visible && active?.matches('.soc-row.soc-earned') &&
+          view.contains(active) && !crown?.contains(active)){
+        const row=active.getBoundingClientRect();
+        const offset=(row.top+row.bottom)/2-(crown??view).getBoundingClientRect()[crown?'bottom':'top'];
+        if(Math.abs(offset-previous/2)<3)view.scrollTop+=offset-visible/2;
+      }
       view.style.scrollPaddingTop=top+'px';
       view.style.scrollPaddingBottom=bottom+'px';
       track.style.top=(top+5)+'px';
