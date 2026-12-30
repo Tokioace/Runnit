@@ -19,6 +19,11 @@ STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-rivalen --rivals
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-rivalen-film --rivals --film
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-contacts.mjs dist /tmp/runnit-kontakte
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-rueckkehr --private-return
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-calendar.mjs dist /tmp/runnit-kalender
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-plans.mjs dist /tmp/runnit-termine
+STREET_QA_BROWSER=/usr/bin/chromium STREET_QA_DUEL_60=1 node scripts/qa-account-duel.mjs dist /tmp/runnit-revanche
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-chat.mjs dist /tmp/runnit-privat
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-chat.mjs dist /tmp/runnit-text --clip
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-chat --bubble
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-lobby --lobby
@@ -49,7 +54,8 @@ STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-wiederverbinden --soap --reconnect
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-unterbrechung --recovery
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-inbox
-STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-contacts.mjs dist /tmp/runnit-kontakte
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-durchgang --journey --still
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-kompass --event --still --rotate --locate --collide
 ```
 
 Beim Eintreffen einer Nachricht im Profil bleiben Level, XP, Bestzeit und der Creator an ihrem Platz. `--soap` wartet auf den regulären Postfachabruf. `--soap --reconnect` simuliert zusätzlich eine Rückkehr ins Netz mit verzögerter Profilantwort. Beide prüfen das Layout in jedem Animationsbild bis zum Antippen.
@@ -107,6 +113,11 @@ Beim Eintreffen einer Nachricht im Profil bleiben Level, XP, Bestzeit und der Cr
 49. In „Kontakte“ die drei Punkte am Namen aufklappen. Bis zur Bestätigung dürfen Sperren und Entfernen keine Daten ändern. Nach Kontowechsel keine Auswahl beibehalten. Mit `--clip` prüfen, dass ein sichtbarer Zeitstempel bei verdecktem Text weder Einzelquittung noch den alten Lesestand auslöst.
 50. Ohne privates Postfach den Crew-Zähler und zwei unabhängige Lesestände prüfen. Bei `--legacy-1500` die bisherigen Summen und die Liste ohne neue Serverfunktionen prüfen.
 51. Bei `--large-board` mit und ohne WebGL 10.000 simulierte Platzierungen, elf Abrufe und das fixierte Podest prüfen. Von Platz 9.983 zu 9.982 springen und bis zum letzten Platz scrollen.
+52. „Rivalen → Kontakte“ zeigt nur bestätigte Personen. Eingehende und ausgehende Kontaktanfragen stehen unter „Anfragen“. Über das Plus frühere Duellgegner hinzufügen und über den Schild gesperrte Personen verwalten. Weder Termine, Nachrichten, Postfachfilter noch zusätzliche Menüleisten gehören in diese Ansicht. Der globale Blasenzähler darf aktualisieren. Beim Wechsel der Kontaktgruppen darf keine Unterhaltung oder Postfachliste geladen werden.
+53. Bei reinen Chat-Meldungen auf Home die Glocke und die Rivalen-Kachel einzeln testen. Aus der Lobby zurück zu Home gehen. Bei Kontaktanfragen muss direkt deren Liste erscheinen, bei Terminen der Kalender und bei gemischten Meldungen die Rivalenübersicht. Mit `--private-return` den Privat-Chat sofort wieder verlassen, anschließend vorwärts navigieren und separat neu laden. Ohne gültige Auswahl müssen Kontaktliste und Blase mit unverändertem Zähler sichtbar sein.
+54. In „Rivalen → Termine → 1v1 planen“ nur bestätigte Kontakte zur Auswahl zeigen. Bei verlorener Verbindung alle Namen ausblenden. Bei der Auswahl eines Runners bleiben Kennung und Name aus Adresse und Verlauf heraus. Zurück führt zum Kalender. Bei der Revanche aus dem Ergebnis die gerade gelaufene Distanz prüfen. In der Standardposition der Blase müssen Überschrift und das vollständige Eingabefeld für Datum und Uhrzeit einschließlich des rechten Symbols frei bleiben. Hierfür das leere Formular bei 320, 375, 390 und 440 Pixeln Breite öffnen. Den 60-m-Durchlauf mit zwei simulierten Konten einzeln ausführen.
+55. Mit `--journey --still` im selben lokalen Konto den Creator-Look mit rotem Mohawk speichern. Die private Silberpose bleibt bei reiner Porträtaktualisierung erhalten. In der Lobby das gespeicherte Porträt und auf der Karte Modell, Merkmale, Kleidung und Farben im laufenden WebGL-Programm abgleichen. Keine Veröffentlichung des Looks. Für die Rückkehr ohne WebGL zusätzlich `--look` ausführen.
+56. Mit `--event --still --rotate --locate --collide` die gespeicherte Position der Blase absichtlich über ein Kartenwerkzeug legen. Kompass, 2D/3D und Standorttaste müssen bei beiden Ausrichtungen bedienbar bleiben. Die Ausweichposition darf die gespeicherte Position nicht überschreiben.
 
 Für Standardansicht, Ortswahl und Scrollgriff jeweils das zuletzt erstellte Paket verwenden. Die folgenden Befehle in einem separaten Arbeitsverzeichnis mit unverändertem Lockfile ausführen.
 
