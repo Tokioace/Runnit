@@ -31,7 +31,8 @@ function createStandingsLoader(supabase: PublicClient, limit:3|100, extended=fal
     }
     if (extended && !legacySprint60(60)) {
       if (session?.aborted) throw Error('Sitzung beendet.');
-      const board=await sprintPages(supabase,userId,distance,signal);
+      const board=await sprintPages(supabase,userId,distance,signal,undefined,session);
+      if (signal.aborted) throw Error('Request aborted');
       if (session?.aborted) throw Error('Sitzung beendet.');
       return board;
     }

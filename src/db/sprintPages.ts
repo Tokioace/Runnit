@@ -27,17 +27,31 @@ export function encodePodiumLook(look:Look):number[] {
   return values;
 }
 
-type Region={p_scope:RankingScope;p_country:string|null;p_city:string|null};
-const globalRegion:Region={p_scope:'global',p_city:null,p_country:null};
+export type SprintRegion={p_scope:RankingScope;p_country:string|null;p_city:string|null};
+const globalRegion:SprintRegion={p_scope:'global',p_city:null,p_country:null};
 const invalid=()=>new Error('Die Rangliste ist unvollständig oder hat sich geändert. Bitte neu laden.');
 const size=100;
 
 // Each request has its own PostgreSQL snapshot. Only expose the combined board
 // when all revisions match, including consent, order and the three public looks.
-export async function sprintPages(client:Pick<SupabaseClient,'rpc'>,viewer:string|undefined,distance:SprintDistance,
-  signal:AbortSignal,region:Region=globalRegion):Promise<PublicStandings> {
+export function sprintPages(client:Pick<SupabaseClient,'rpc'>,viewer:string|undefined,distance:SprintDistance,
+  signal:AbortSignal,region:SprintRegion=globalRegion,session?:AbortSignal):Promise<PublicStandings> {
+  return readSprint(client,viewer,distance,signal,region,session,'all');
+}
+
+// Verify the same first page, but never let a partial board escape as a
+// ranking. A look refresh cannot replace names, times or the viewer's place.
+export async function sprintPodiumLooks(client:Pick<SupabaseClient,'rpc'>,distance:SprintDistance,
+  signal:AbortSignal,region:SprintRegion=globalRegion,session?:AbortSignal) {
+  const {scores}=await readSprint(client,undefined,distance,signal,region,session,'podium');
+  return scores.slice(0,3).map(({id,rank,look})=>({id,rank,look}));
+}
+
+async function readSprint(client:Pick<SupabaseClient,'rpc'>,viewer:string|undefined,distance:SprintDistance,
+  signal:AbortSignal,region:SprintRegion,session:AbortSignal|undefined,mode:'all'|'podium'):Promise<PublicStandings> {
   if(!isSprintDistance(distance))throw invalid();
-  return withRequestDeadline(async request=>{
+  if(signal.aborted || session?.aborted)throw Error('Request aborted');
+  const read=async (request:AbortSignal):Promise<PublicStandings>=>{
     const scores:PublicStandings['scores']=[];
     const ids=new Set<string>();
     let revision:string|undefined, total=0;
@@ -67,7 +81,22 @@ export async function sprintPages(client:Pick<SupabaseClient,'rpc'>,viewer:strin
         ids.add(id);
         scores.push({id,rank,name,ms,...(look?{look}:{})});
       }
-    } while(scores.length<total);
+    } while(mode==='all' && scores.length<total);
     return {scores,total,mine:viewer?scores.find(row=>row.id===viewer):undefined};
-  },15000,signal);
+  };
+
+  // A new login can retire the session before the screen unmounts. Cancel
+  // both the current RPC and the shared deadline, even if transport ignores it.
+  const lifetime=new AbortController();
+  const cancel=()=>lifetime.abort();
+  signal.addEventListener('abort',cancel);
+  session?.addEventListener('abort',cancel);
+  try {
+    const board=await withRequestDeadline(read,15000,lifetime.signal);
+    if(lifetime.signal.aborted)throw Error('Request aborted');
+    return board;
+  } finally {
+    signal.removeEventListener('abort',cancel);
+    session?.removeEventListener('abort',cancel);
+  }
 }

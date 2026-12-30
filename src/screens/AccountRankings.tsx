@@ -2,10 +2,12 @@ import { rankingMovement } from '../lib/rankingMovement';
 import { RankingPodium, RankChange } from './RankingPodium.tsx';
 import { rankingSelection, selectedRival } from '../lib/rankingSelection';
 import { rankingPrivacy } from '../lib/rankingPrivacy';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowDownToLine, ArrowUpToLine, CalendarDays, ChevronRight, Flag, Ghost, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy, UserRound } from 'lucide-react';
 import { createAccountRankingsLoader, rankedOpponent, type PublicStandings } from '../db/homeStandings';
+import { podiumEnabled, type SprintRegion } from '../db/sprintPages';
+import { confirmedLeaders, watchPodiumLooks } from '../lib/podiumLookRefresh';
 import { duelMapEntry, requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance';
 import { useSprintCheck } from '../hooks/useSprintCheck';
 import { legacySprint60 } from '../lib/legacySprint60';
@@ -86,19 +88,33 @@ function SprintCheck({session,activate}:{session?:AbortSignal;activate:(value:bo
     </div>;
 }
 
+// A response that was pending during suspension cannot re-enable portraits.
+// Only the parent's next full read clears the hold, even on a native pause
+// where the document may keep reporting 'visible'.
+export function usePodiumSuspension() {
+  const [suspended,suspend]=useState(false);
+  useEffect(()=>{
+    const offline=()=>suspend(true);
+    window.addEventListener('offline',offline);
+    return ()=>window.removeEventListener('offline',offline);
+  },[]);
+  return [suspended,suspend] as const;
+}
+
 function Results({viewer,sessionSignal,distance,selected,remember}:{
   viewer?:string;sessionSignal?:AbortSignal;distance:SprintDistance;selected?:string|null;remember:(id:string)=>string|undefined;
 }) {
   const [board,setBoard] = useState<PublicStandings|null>();
   const [changes,setChanges] = useState<ReadonlyMap<string,number>>();
   const [attempt,retry] = useState(0);
+  const [suspended,suspend]=usePodiumSuspension();
   const {state} = useLocation();
   const focusTicket = useRef<string|undefined>(undefined);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(()=>{
     const controller = new AbortController();
-    const refresh = ()=>{ controller.abort(); setBoard(undefined); retry(n=>n+1); };
-    const close = subscribeVisibleRefresh(refresh,window,document);
+    const refresh = ()=>{ controller.abort(); setBoard(undefined); suspend(false); retry(n=>n+1); };
+    const close = subscribeVisibleRefresh(refresh,window,document,{pageRestore:true,onSuspend:()=>suspend(true)});
     const loadRankings = createAccountRankingsLoader(supabase);
     loadRankings(viewer,distance,controller.signal,sessionSignal).then(result=>{
       if (controller.signal.aborted || (viewer && sessionSignal?.aborted)) return;
@@ -127,6 +143,7 @@ function Results({viewer,sessionSignal,distance,selected,remember}:{
           // Keep keyboard focus inside this region when the button disappears.
           panel.current?.focus({preventScroll:true});
           setBoard(undefined);
+          suspend(false);
           retry(n=>n+1);
         }}>
           <RefreshCw size={18} aria-hidden/>Erneut laden
@@ -134,14 +151,16 @@ function Results({viewer,sessionSignal,distance,selected,remember}:{
       </div>}
     </section> :
       <RankedResults signedIn={!!viewer} board={board} changes={changes} distance={distance} chosen={selected}
+        sessionSignal={viewer?sessionSignal:undefined} suspended={suspended}
         compare={id=>{focusTicket.current=remember(id);}}/>}
   </div>;
 }
 
 // Both sides must be listed together in this exact response. Home supplies an
 // optional ID, never a time, rank or fallback when an opt-in has disappeared.
-export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mine,changes,region}:{
+export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mine,changes,region,regionArgs,sessionSignal,suspended}:{
   changes?:ReadonlyMap<string,number>;region?:string;
+  regionArgs?:SprintRegion;sessionSignal?:AbortSignal;suspended?:boolean;
   signedIn?:boolean;board:PublicStandings;distance:SprintDistance;chosen?:string|null;compare:(id:string)=>void;
 }) {
   const {mine,scores} = board;
@@ -154,7 +173,7 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
   const cutoff = legacy && board.total===undefined && scores.length===100 && !ties.has(scores[99].ms) ? scores[99] : undefined;
   // Never pick a medallist from a group with an ambiguous position.
   const boundary=scores.slice(0,3).findIndex(s=>ties.has(s.ms));
-  const leaders=scores.slice(0,boundary<0?3:boundary);
+  const leaders=useMemo(()=>scores.slice(0,boundary<0?3:boundary),[scores,boundary]);
   const ahead=mine && mine.rank>3 && mine!==cutoff && !ties.has(mine.ms)
     ? scores.find(s=>s.rank===mine.rank-1 && !ties.has(s.ms)) : undefined;
   const rival=chosen===null ? undefined : rankedOpponent(board,chosen??ahead?.id);
@@ -193,7 +212,8 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
         <div className="soc-open-cup"><strong>Dein 1v1</strong><p>Noch keine öffentliche Zeit über {distance} m.</p></div>
         <Link to={map} className="aero-cta"><Flag size={19} aria-hidden/>{distance} m · {signedIn?'Duell finden':'Zum 1v1 anmelden'}</Link>
       </div>}
-      {leaders.length>0 && <RankingPodium leaders={leaders} mine={mine} rival={rival} changes={changes} time={time} compare={compare}/>}
+      {leaders.length>0 && <LivePodium leaders={leaders} mine={mine} rival={rival} changes={changes} time={time} compare={compare}
+        distance={distance} region={regionArgs} session={sessionSignal} suspended={suspended}/>}
       {scores.slice(leaders.length).map(s=><div key={s.id} ref={s===mine?ownRow:undefined} tabIndex={s===mine?-1:undefined}
         className={'soc-row'+(s===mine?' soc-earned':'')}>
         <div className="soc-line" data-rank={s===cutoff?'cutoff':ties.has(s.ms)?'tie':s.rank}>
@@ -224,4 +244,25 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
     <p className="soc-note">{changes?.size ? 'Pfeile seit dem letzten Abruf. ' : ''}
       {board.total===undefined?'Top 100':board.total+' Runner'} · Beste freigegebene 1v1-Zeit je Distanz. Solo und Ghost bleiben privat. Beta · Noch nicht manipulationssicher.</p>
   </>;
+}
+
+const foreground=()=>typeof document==='undefined' || (document.visibilityState==='visible' && navigator.onLine!==false);
+
+function LivePodium({leaders,distance,region,session,suspended,...props}:ComponentProps<typeof RankingPodium>&{
+  distance:SprintDistance;region?:SprintRegion;session?:AbortSignal;suspended?:boolean;
+}) {
+  const [update,setUpdate]=useState<{source:typeof leaders;rows:typeof leaders}>();
+  const {p_scope='global',p_city=null,p_country=null}=region??{};
+  const hidden=suspended || session?.aborted || !foreground();
+  useEffect(()=>{
+    if (!podiumEnabled || hidden || !leaders.some(row=>row.look)) return;
+    return watchPodiumLooks(supabase,leaders,distance,{p_scope,p_country,p_city},session,
+      rows=>setUpdate({source:leaders,rows}),foreground);
+  },[leaders,distance,p_scope,p_country,p_city,session,hidden]);
+
+  const rows=hidden ? confirmedLeaders(leaders) : update?.source===leaders ? update.rows : leaders;
+  // The comparison and time formatting still refer to the original board.
+  const current=(row?:typeof leaders[number])=>row && (rows[leaders.indexOf(row)]??row);
+  return <RankingPodium {...props} leaders={rows} mine={current(props.mine)} rival={current(props.rival)}
+    time={row=>props.time(leaders[rows.indexOf(row)])}/>;
 }

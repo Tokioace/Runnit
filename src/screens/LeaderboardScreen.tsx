@@ -1,5 +1,5 @@
 import {legacySprint60} from '../lib/legacySprint60';
-import { RankedResults } from './AccountRankings';
+import { RankedResults, usePodiumSuspension } from './AccountRankings';
 import { podiumEnabled, sprintPages } from '../db/sprintPages';
 import type { PublicStandings } from '../db/homeStandings';
 import { rankingMovement } from '../lib/rankingMovement';
@@ -104,9 +104,10 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const metric=legacyTotals?'times':chosenMetric;
  const [board,setBoard]=useState<{key:string;rows:BoardRow[];error:string|null;
    standings?:PublicStandings; changes?:ReadonlyMap<string,number>}|null>(null);
- const [selected,setSelected]=useState<{key:string;id:string}>();
+ const [selected,setSelected]=useState<{key:string;session?:AbortSignal;id:string}>();
  const [consentResult,setConsentResult]=useState<{key:string;value:boolean|null}|null>(null);
  const [revision,setRevision]=useState(0);
+ const [suspended,suspend]=usePodiumSuspension();
  const [regionState,setRegionState]=useState(emptyRegionSelection);
  const [scope,setScope]=useState<RankingScope>('city');
  const [regionOpen,setRegionOpen]=useState(false);
@@ -134,7 +135,10 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const effectiveRegion=regionState.browsing??regionState.detected;
  const scopeLabel=!regional||scope==='global'?'GLOBAL':scope==='country'?(effectiveRegion?.countryName??'LAND'):effectiveRegion?.cityName??'STADT';
  const regionArgs=query?{p_scope:query.scope,p_country:query.scope==='global'?null:query.countryCode,p_city:query.scope==='city'?query.cityId:null}:null;
- const boardKey=JSON.stringify([userId??null,tab,metric,distance,revision,legacyTotals,regional?query:null]);
+ // A refresh replaces the results, but the rival is still a choice for
+ // this exact competition. Never carry a time, rank or portrait across reads.
+ const comparisonKey=JSON.stringify([userId??null,tab,metric,distance,legacyTotals,regional?query:null]);
+ const boardKey=JSON.stringify([comparisonKey,revision]);
  useEffect(()=>{
   regionActive.current=true;
   return()=>{regionActive.current=false;regionPending.current?.abort();};
@@ -239,8 +243,18 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const rivals=useMemo(()=>summarizeRivals(history.races),[history.races]);
  const finished=useMemo(()=>history.races.filter(r=>r.completed&&!r.archivedPersonal&&r.outcome!=='pending').slice(0,5),[history.races]);
  const currentName=displayName?.trim()||'DU';
- const refresh=useCallback(()=>setRevision(n=>n+1),[]);
+ const refresh=useCallback(()=>{suspend(false);setRevision(n=>n+1);},[suspend]);
  const resetScroll=()=>{if(contentRef.current)contentRef.current.scrollTop=0;};
+
+ const chosen=selected?.key===comparisonKey && selected.session===sessionSignal ? selected.id : undefined;
+ useEffect(()=>{
+  if(!selected)return;
+  if(chosen===undefined){setSelected(undefined);return;}
+  // The new comparison may replace the unavailable message in this commit.
+  const comparison=contentRef.current?.querySelector<HTMLElement>('.soc-match');
+  comparison?.focus({preventScroll:true});
+  comparison?.scrollIntoView({block:'start'});
+ },[selected,chosen]);
 
  useEffect(()=>{
   if(tab==='rivals'||skipBoard){setBoard(null);return;}
@@ -253,7 +267,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
     if(pending){await pending;if(!active||sessionSignal?.aborted)return;}
     if(podiumEnabled && !legacyTotals && tab==='records' && metric==='times'){
      const standings=await sprintPages(supabase,portraitOwner??undefined,distance,controller.signal,
-       regional && regionArgs ? regionArgs : undefined);
+       regional && regionArgs ? regionArgs : undefined,portraitOwner ? sessionSignal : undefined);
      if(!active || (portraitOwner && sessionSignal?.aborted)) return;
      const scopeKey=regional && query?.scope!=='global'?JSON.stringify(regionArgs):'global';
      const changes=rankingMovement(standings,distance,portraitOwner??undefined,sessionSignal,false,scopeKey);
@@ -320,7 +334,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
   return()=>{active=false;controller.abort();};
  },[userId,consentKey,sessionSignal]);
  useEffect(()=>{
-  return subscribeVisibleRefresh(refresh, window, document);
+  return subscribeVisibleRefresh(refresh, window, document, {pageRestore:true,onSuspend:()=>suspend(true)});
  },[userId,refresh]);
 
  const selectTab=(next:PageTab)=>{
@@ -415,13 +429,9 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
        <Link className="aero-cta" to="/races?distance=60&mode=solo">Zum 60-m-Training</Link>
      </div> : currentBoard?.standings ? <RankedResults key={boardKey} board={currentBoard.standings}
        region={scopeLabel} distance={distance} signedIn={!!userId} changes={currentBoard.changes}
-       chosen={selected?.key===boardKey?selected.id:undefined}
-       compare={id=>{
-         setSelected({key:boardKey,id});
-         const comparison=contentRef.current?.querySelector<HTMLElement>('.soc-match');
-         comparison?.focus({preventScroll:true});
-         comparison?.scrollIntoView({block:'start'});
-       }}/> : <Board showTotals={!legacyTotals} regional={regional} title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
+       regionArgs={regional&&regionArgs?regionArgs:undefined} suspended={suspended} sessionSignal={portraitOwner?sessionSignal:undefined}
+       chosen={chosen} compare={id=>setSelected({key:comparisonKey,session:sessionSignal,id})}/>
+       : <Board showTotals={!legacyTotals} regional={regional} title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
       rows={rows} metric={metric} userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
     </>}
     {personalOnly || currentBoard?.standings ? null : tab==='rivals'

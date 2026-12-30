@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { ArrowDown, ArrowUp, Swords } from 'lucide-react';
+import { ArrowDown, ArrowUp, Camera, LockKeyhole, Swords } from 'lucide-react';
 import type { PublicStandings } from '../db/homeStandings';
 import Runner, { useSavedOutfit } from '../street/motion/Runner';
 import { isRunnerImage, profileBody, type Look } from '../street/motion/settings';
@@ -48,7 +48,7 @@ function Champion({look}:{look:Look}) {
   return pose?.look===look ? <img className="podium-champion" data-model={profileBody(look)} src={pose.src} alt="Runner mit erhobenem Arm"/> : null;
 }
 
-function OwnFigure({score}:{score:Score}) {
+function PrivateFigure({score}:{score:Score}) {
   const {saved}=useSavedOutfit(score.id);
   return <>
     <Runner userId={score.id} className="podium-runner"/>
@@ -88,26 +88,35 @@ type Props={
   time:(score:Score)=>string; compare:(id:string)=>void;
 };
 export function RankingPodium({leaders,mine,rival,time,changes,compare}:Props) {
+  // A published snapshot wins even on its owner's device. A later change
+  // in the Creator cannot alter the figure that other viewers see.
+  const ownPlace=leaders.find(score=>score===mine);
   return <div className="ranking-podium" data-count={leaders.length} role="group" aria-label="Siegerehrung">
-    {leaders.map(score=><div key={score.id} className={'soc-row podium-place'+(score===mine?' soc-earned':'')} data-place={score.rank}>
-      <div className="soc-line" data-rank={score.rank}>
-        <div className="podium-figure">
-          {score===mine ? <OwnFigure score={score}/> : score.look && <>
-            <Runner className="podium-runner" look={score.look}/>
-            {score.rank===1 && <Champion look={score.look}/>}
-          </>}
-          <RaceCrest name={score.name} className="podium-crest"/>
-          <Award rank={score.rank}/>
+    <div className="podium-places">
+      {leaders.map(score=><div key={score.id} className={'soc-row podium-place'+(score===mine?' soc-earned':'')} data-place={score.rank}>
+        <div className="soc-line" data-rank={score.rank}>
+          <div className="podium-figure">
+            {score.look ? <>
+              <Runner className="podium-runner" look={score.look}/>
+              {score.rank===1 && <Champion look={score.look}/>}
+            </> : score===mine && <PrivateFigure score={score}/>}
+            <RaceCrest name={score.name} className="podium-crest"/>
+            <Award rank={score.rank}/>
+          </div>
+          <div className="podium-plinth">
+            <BoardRank rank={score.rank} tied={false}/>
+            <bdi title={score.name}>{score.name}</bdi>
+            <strong>{time(score)}</strong>
+          </div>
+          <RankChange delta={changes?.get(score.id)}/>
         </div>
-        <div className="podium-plinth">
-          <BoardRank rank={score.rank} tied={false}/>
-          <bdi title={score.name}>{score.name}</bdi>
-          <strong>{time(score)}</strong>
-        </div>
-        <RankChange delta={changes?.get(score.id)}/>
-      </div>
-      {mine && score!==mine && <button className="soc-versus" type="button" aria-label={'Mit '+score.name+' vergleichen'}
-        aria-pressed={score===rival} onClick={()=>compare(score.id)}><Swords size={16} aria-hidden/></button>}
-    </div>)}
+        {mine && score!==mine && <button className="soc-versus" type="button" aria-label={'Mit '+score.name+' vergleichen'}
+          aria-pressed={score===rival} onClick={()=>compare(score.id)}><Swords size={16} aria-hidden/></button>}
+      </div>)}
+    </div>
+    {ownPlace && <small className="podium-visibility">
+      {ownPlace.look ? <><Camera size={15} aria-hidden/>Dein Look · Öffentliche Momentaufnahme</> :
+        <><LockKeyhole size={15} aria-hidden/>Dein Look · Nur für dich</>}
+    </small>}
   </div>;
 }

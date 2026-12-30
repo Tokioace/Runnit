@@ -26,7 +26,7 @@ const hooks=registerHooks({
       export function useSavedOutfit(){return {}}
       export default function Runner({look,userId}){
         if(look && userId)throw Error('Shared looks must not access another profile')
-        return h('i',{'data-source':look?'public':userId?'local':'unknown'})
+        return h('i',{'data-source':look?'public':userId?'local':'unknown','data-face':look?.face})
       }`)
     if(/\/street\/(api|localClient)\.ts$/.test(url))throw Error('Isolated client imported into account ranking')
     if(url.endsWith('.css'))return module('')
@@ -149,7 +149,7 @@ test('951 at the maximum response limit claims neither an unseen tie nor an outr
   assert.match(show(),/Dein Rang <strong>#100.*data-rank="100"/)
 })
 
-test('the podium awards only listed places with a public look or the signed-in outfit',()=>{
+test('the podium awards only listed places and identifies the owner’s private fallback',()=>{
   const rows=scores.map((s,i)=>({...s,look:teamLook(i%2,false)}))
   const show=(n,own)=>render(h(RankedResults,{board:{scores:rows.slice(0,n),mine:own},distance:100,compare:()=>{}}))
   assert.doesNotMatch(show(0),/Siegerehrung|Siegerpokal|medaille/)
@@ -158,14 +158,35 @@ test('the podium awards only listed places with a public look or the signed-in o
   assert.match(show(2),/Siegerpokal.*Silbermedaille/)
   assert.doesNotMatch(show(2),/Bronzemedaille|Third/)
   assert.equal(show(3).match(/data-source="public"/g)?.length,3)
+  assert.doesNotMatch(show(3),/podium-visibility/)
   delete rows[1].look
+  delete rows[2].look
   const html=show(3,rows[2])
   assert.match(html,/Siegerpokal.*First.*Silbermedaille.*Second.*Bronzemedaille.*Third/)
   assert.equal(html.match(/data-source="public"/g)?.length,1)
   assert.match(html,/data-place="2".*sr-crest podium-crest/)
   assert.match(html,/data-place="3".*data-source="local"/)
+  assert.match(html,/Dein Look · Nur für dich/)
   assert.doesNotMatch(html,/private-|data-source="unknown"/)
   assert.doesNotMatch(results(undefined),/data-source=/)
+})
+
+test('the published snapshot takes precedence on the owner’s podium until withdrawal',()=>{
+  for(const own of [0,1,2]){
+    const rows=scores.map(s=>({...s}))
+    const mine=rows[own]
+    mine.look={...teamLook(1,false),face:8}
+    const show=()=>render(h(RankedResults,{board:{scores:rows,mine},distance:100,compare:()=>{}}))
+    const publicView=show()
+    assert.match(publicView,/data-source="public" data-face="8"/)
+    assert.match(publicView,/Dein Look · Öffentliche Momentaufnahme/)
+    assert.doesNotMatch(publicView,/Nur für dich|private-/)
+    delete mine.look
+    const privateView=show()
+    assert.match(privateView,/class="podium-figure"><i data-source="local"/)
+    assert.match(privateView,/Dein Look · Nur für dich/)
+    assert.doesNotMatch(privateView,/Öffentliche Momentaufnahme|data-source="public"|private-/)
+  }
 })
 
 test('the complete board keeps the 280th place, the exact next target and all rows reachable',()=>{
@@ -180,6 +201,7 @@ test('the complete board keeps the 280th place, the exact next target and all ro
   assert.match(html,/3 Plätze gestiegen seit dem letzten Abruf/)
   assert.match(html,/1 Platz gefallen seit dem letzten Abruf/)
   assert.equal(html.match(/data-rank="/g)?.length,281)
+  assert.doesNotMatch(html,/podium-visibility/)
   assert.match(html,/data-rank="281".*281 Runner/)
   assert.doesNotMatch(html,/Top 100|private-/)
   assert.match(show(rows[280].id),/1 ms vorn/)

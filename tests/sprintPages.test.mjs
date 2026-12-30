@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {getEventListeners} from 'node:events'
 import {createAccountRankingsLoader} from '../src/db/homeStandings.ts'
 import {sprintPages,encodePodiumLook,decodePodiumLook} from '../src/db/sprintPages.ts'
 import {rankingMovement} from '../src/lib/rankingMovement.ts'
@@ -22,7 +23,7 @@ function fixture(total,edit=()=>{}) {
           races_count:2,wins_count:1,look:n===2?slots:null}
       })
       const data={total,revision:'a'.repeat(32),rows}
-      edit(data,start)
+      await edit(data,start,signal)
       return {data,error:null}
     }}
   }}
@@ -83,4 +84,49 @@ test('look projection permits exactly twelve Creator indices',()=>{
   assert.deepEqual(decodePodiumLook(slots),look)
   for(const invalid of [undefined,{},[],slots.slice(1),[...slots,0],...slots.map((n,i)=>slots.with(i,n+1)),slots.with(1,.5),slots.with(0,-1),slots.with(0,'0')])
     assert.throws(()=>decodePodiumLook(invalid))
+})
+
+test('retiring a login cancels page two immediately even if the transport ignores abort', {timeout:3000}, async()=>{
+  const task=abort(),old=abort(),next=abort()
+  const started=Promise.withResolvers(),reply=Promise.withResolvers()
+  const {load,calls}=fixture(291,(_data,start,request)=>{
+    if(start===100 && !old.signal.aborted) {
+      started.resolve(request)
+      return reply.promise
+    }
+  })
+  const reading=load('runner-280',60,task.signal,old.signal)
+  const request=await started.promise
+  old.abort()
+  assert.equal(request.aborted,true)
+  await assert.rejects(reading,/aborted/)
+  assert.equal(task.signal.aborted,false)
+  assert.equal(getEventListeners(task.signal,'abort').length,0)
+  assert.equal(getEventListeners(old.signal,'abort').length,0)
+  assert.deepEqual(calls.map(c=>c.p_offset),[0,100])
+
+  // The same account can sign back in while the old reply is outstanding.
+  const fresh=await load('runner-280',60,task.signal,next.signal)
+  assert.equal(fresh.mine.rank,280)
+  reply.resolve()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.deepEqual(calls.map(c=>c.p_offset),[0,100,0,100,200])
+  assert.equal(getEventListeners(next.signal,'abort').length,0)
+  assert.equal(getEventListeners(task.signal,'abort').length,0)
+})
+
+test('regional pages reject an expired login before dispatch and on the final response',async()=>{
+  const region={p_scope:'city',p_country:'DE',p_city:'osm:N:1'}
+  for(const stop of ['before','session','screen']) {
+    const task=abort(),session=abort()
+    const {client,calls}=fixture(101,(_data,start)=>{
+      if(start===100)(stop==='screen'?task:session).abort()
+    })
+    if(stop==='before')session.abort()
+    await assert.rejects(sprintPages(client,'runner-1',60,task.signal,region,session.signal))
+    assert.deepEqual(calls.map(c=>c.p_offset),stop==='before'?[]:[0,100])
+    assert.equal(getEventListeners(task.signal,'abort').length,0)
+    assert.equal(getEventListeners(session.signal,'abort').length,0)
+    assert.equal(session.signal.aborted,stop!=='screen')
+  }
 })
