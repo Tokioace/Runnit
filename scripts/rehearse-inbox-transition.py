@@ -1,7 +1,8 @@
 """Print a rollback-only integration test for an empty disposable PostGIS fixture.
 
 Run after test_rival_duel_start_race.sh. Use the actual 1.1 (1500) inbox and
-its matching Street check as the starting point. Never connect to a server.
+its matching Street check as the starting point. Exercise the optional chat
+and ranking candidates in the same transaction. Never connect to a server.
 The full Git object for the beta baseline must be available locally.
 """
 from pathlib import Path
@@ -44,6 +45,8 @@ def generate():
             'rival_crew_reporting', 'rival_crew_messages')), old, data]),
         'inbox': definition((SQL / 'rival_inbox.sql').read_text(encoding='utf-8'), 'rival_inbox', 'inbox'),
         'check': definition(new, 'runnit_street_capability', 'street'),
+        'extensions': '\n'.join((SQL / (name + '.sql')).read_text(encoding='utf-8')
+                               for name in ('runner_podium', 'rival_chat_receipts')),
     }
     for key, value in parts.items():
         marker = '-- INSERT FIXTURE ' + key

@@ -53,6 +53,23 @@ BEGIN
 END
 $new$;
 RESET ROLE;
+-- INSERT FIXTURE extensions
+DO $together$
+BEGIN
+ IF EXISTS(TABLE runnit_private.chat_receipts) OR EXISTS(TABLE runnit_private.podium_looks)
+ THEN RAISE EXCEPTION 'Installing the extensions retroactively shared information'; END IF;
+END
+$together$;
+SET LOCAL ROLE anon;
+DO $public$
+BEGIN
+ IF public.runnit_street_capability() IS DISTINCT FROM 'runnit/street-v8'
+ OR public.list_runnit_sprint_page(60,'global',NULL,NULL,0)->>'max_page_size' IS DISTINCT FROM '1000'
+ OR public.list_runnit_record_page('wins','global',NULL,NULL,100,1000)->'rows' IS DISTINCT FROM '[]'::jsonb
+ THEN RAISE EXCEPTION 'Chat and rankings are incompatible with the Street contract'; END IF;
+END
+$public$;
+RESET ROLE;
 DO $kept$
 BEGIN
  IF NOT EXISTS(SELECT FROM inbox_before)
@@ -81,10 +98,35 @@ BEGIN
  IF (first_view-'latest_us') IS DISTINCT FROM (second_view-'latest_us')
  OR ((second_view->>'latest_us')::bigint>(first_view->>'latest_us')::bigint) IS NOT TRUE
  THEN RAISE EXCEPTION 'An identical notification at a constant count went undetected'; END IF;
+ -- First three direct messages predate receipts. The fourth arrived after
+ -- installing both extensions. A menu visit must never acknowledge reading.
+ IF jsonb_array_length(public.rival_crew_inbox(a,'list','{}')->'delivery') IS DISTINCT FROM 1
+ THEN RAISE EXCEPTION 'Missing or retroactive delivery tokens'; END IF;
+ PERFORM inbox_fixture.login('b');
+ IF public.rival_chat_receipts(b,a,NULL,vb,'{}','{}','{1,3,4}') IS DISTINCT FROM
+   '{"ok":true,"statuses":[{"id":4,"total":1,"delivered":0,"read":0}]}'::jsonb
+ THEN RAISE EXCEPTION 'Retroactive or premature receipts'; END IF;
+ PERFORM inbox_fixture.login('a');
+ PERFORM public.rival_chat_receipts(a,b,NULL,vb,'{4}','{4}','{}');
+ PERFORM inbox_fixture.login('b');
+ IF public.rival_chat_receipts(b,a,NULL,vb,'{}','{}','{1,3,4}') IS DISTINCT FROM
+   '{"ok":true,"statuses":[{"id":4,"total":1,"delivered":1,"read":1}]}'::jsonb
+ THEN RAISE EXCEPTION 'New message was not acknowledged'; END IF;
+ PERFORM inbox_fixture.login('a');
 END
 $activity$;
 RESET ROLE;
 ROLLBACK TO beta_1500;
+DO $absent$
+BEGIN
+ IF to_regclass('runnit_private.chat_receipts') IS NOT NULL
+ OR to_regclass('runnit_private.podium_looks') IS NOT NULL
+ OR EXISTS(SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace
+   AND proname IN ('list_runnit_sprint_page','list_runnit_record_page','runnit_podium_look',
+                   'rival_crew_inbox','rival_chat_receipts'))
+ THEN RAISE EXCEPTION 'Rollback retained optional chat or ranking objects'; END IF;
+END
+$absent$;
 SET LOCAL ROLE anon;
 DO $restored$
 BEGIN
