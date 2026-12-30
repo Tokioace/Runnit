@@ -70,13 +70,15 @@ export async function checkTestBackend(config,request=fetch,{internalBeta=false,
   // The sprint upgrade can succeed before courses and rivals are installed.
   // Read only a catalog verdict. Never invoke account RPCs from the build.
   if(upload)await confirm('runnit_street_capability','runnit/street-v8','Street services unconfirmed on RUNNIT-BETA');
+  if(upload&&config.VITE_RUNNIT_PODIUM_ENABLED==='true')
+   await confirm('runnit_personal_capability','runnit/personal-v1','Personal services unconfirmed on RUNNIT-BETA');
   if(replay)await confirm('runnit_replay_capability','runnit/replay-v2','Shared replay unconfirmed on RUNNIT-BETA');
  }
 }
 
 // verify-ios-project.py has already compared this tree byte-for-byte to
 // the prepared app. Never execute its JS or use an endpoint from the job.
-export async function checkSignedBackend(directory,request=fetch){
+export async function checkSignedBackend(directory,request=fetch,personal=false){
  const urls=new Set(),keys=new Set();
  const replay=replayBundleCheck();
  function inspect(folder){
@@ -96,13 +98,13 @@ export async function checkSignedBackend(directory,request=fetch){
  inspect(directory);
  if(urls.size!==1||keys.size!==1)throw Error('Missing or ambiguous signed beta configuration');
  const [VITE_SUPABASE_URL]=urls,[VITE_SUPABASE_ANON_KEY]=keys;
- await checkTestBackend({VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY},request,{internalBeta:true,upload:true,replay:replay.enabled()});
+ await checkTestBackend({VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY,VITE_RUNNIT_PODIUM_ENABLED:String(personal)},request,{internalBeta:true,upload:true,replay:replay.enabled()});
 }
 
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
   if(process.argv.length!==3)throw Error();
-  await checkSignedBackend(process.argv[2]);
+  await checkSignedBackend(process.argv[2],fetch,true);
  }catch{
   console.error('Signed beta backend, 60 m, Street or selected replay services unconfirmed. Upload stopped.');
   process.exitCode=1;

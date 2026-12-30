@@ -115,9 +115,15 @@ async function respond(request:Request):Promise<Response> {
   if(pathname==='/rest/v1/rpc/list_beta_runnit_records' &&
      [50,60,100].some(p_distance_m=>fields(body,{p_distance_m,p_metric:'times',p_limit:3})))return Response.json([]);
   if(signedIn && pathname==='/rest/v1/rpc/rival_inbox' &&
-     fields(body,{p_user_id:owner,p_action:'summary',p_peer_id:null,p_version:null,p_through:null})){
+     ['summary','activity'].some(p_action=>fields(body,{p_user_id:owner,p_action,p_peer_id:null,p_version:null,p_through:null}))){
     return Response.json({code:'PGRST202',
       message:'Could not find the function public.rival_inbox(p_action, p_peer_id, p_through, p_user_id, p_version) in the schema cache'},
+      {status:404});
+  }
+  if(signedIn && pathname==='/rest/v1/rpc/rival_crew_inbox' && Array.isArray(body?.p_delivery) &&
+     !body.p_delivery.length && fields(body,{p_user_id:owner,p_action:'list',p_delivery:body.p_delivery})){
+    return Response.json({code:'PGRST202',
+      message:'Could not find the function public.rival_crew_inbox(p_action, p_delivery, p_user_id) in the schema cache'},
       {status:404});
   }
   throw failure();

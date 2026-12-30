@@ -136,6 +136,13 @@ export function previewEnvironment(env){
   validateNativeDispatch(env,env.GITHUB_SHA);
   Object.assign(flags,reviewedAccount(env));
   if(ref!==MIXED_BETA_REF)throw Error('Internal beta requires exact RUNNIT-BETA project');
+  // Only for the reviewed, explicitly dispatched upload. The public
+  // capability probe must succeed before building and before sending.
+  if(env.RUNNIT_UPLOAD_TESTFLIGHT==='true'&&env.RUNNIT_NATIVE_PERSONAL_SERVICES==='runnit/personal-v1'){
+   if(env.RUNNIT_EXTERNAL_BETA==='true')throw Error('Personal services require internal beta');
+   flags.VITE_RUNNIT_PODIUM_ENABLED='true';
+   flags.VITE_BETA_REGIONS_ENABLED='true';
+  }
   if(env.RUNNIT_NATIVE_TEST_DATA_CONFIRMED!==undefined)throw Error('Internal beta must not assert synthetic provenance');
  }else{
   if(env.RUNNIT_NATIVE_INTERNAL_BETA==='true')throw Error('Synthetic and internal beta are mutually exclusive');
