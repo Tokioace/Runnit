@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 import { preferenceKey, teamLook } from '../src/street/motion/settings.ts'
 import { collection } from '../src/street/motion/studio/collection.ts'
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 
 const [dist,output]=process.argv.slice(2)
 assert.ok(dist&&output,'Expected offline preview dist and screenshot directory')
@@ -71,7 +71,7 @@ try{
       if(req.method()==='POST'&&path==='/rest/v1/rpc/list_beta_runnit_records'&&
         [50,60,100].includes(req.postDataJSON().p_distance_m))return route.fulfill({json:[]})
       const owner=[first,renewed,second].find(a=>req.headers().authorization==='Bearer '+a.access_token)
-      if(owner&&path===inboxRPC)return unavailableInbox(route,owner,'summary',errors)
+      if(owner&&isInboxRPC(path))return unavailableInbox(route,owner,'summary',errors)
       if(owner&&req.method()==='GET'){
         if(path==='/auth/v1/user')return route.fulfill({json:owner.user})
         if(path==='/rest/v1/users')return route.fulfill({json:[{id:owner.user.id}]})

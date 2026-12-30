@@ -1,6 +1,6 @@
 // Exercise the normal production entry, with all network traffic intercepted.
 // Use only the offline preview build. No live credentials, devices or backend.
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { inspectAccountReplay } from './qa-account-duel.mjs'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -49,7 +49,7 @@ try {
       errors.push('Missing compatibility header after upgrade')
       return route.abort()
     }
-    if (path===inboxRPC) return unavailableInbox(route, root===resolve(candidate) ? current.session : undefined, 'summary', errors)
+    if (isInboxRPC(path)) return unavailableInbox(route, root===resolve(candidate) ? current.session : undefined, 'summary', errors)
     if (url.origin === origin && !path.startsWith('/api/')) {
       const file = resolve(root, req.isNavigationRequest() ? 'index.html' : '.'+path)
       if (file.startsWith(root+sep)) return route.fulfill({path:file}).catch(() => route.abort())

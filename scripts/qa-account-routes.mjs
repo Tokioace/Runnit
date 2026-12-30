@@ -1,6 +1,6 @@
 // node scripts/qa-account-routes.mjs dist /tmp/routes
 // Production entry, synthetic sessions, intercepted HTTP only. No live map or routing service.
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
 import { mkdir, readdir, readFile } from 'node:fs/promises'
@@ -80,7 +80,7 @@ try {
         return route.fulfill({headers:{'access-control-allow-origin':origin},contentType:'image/png',
           body:index===2?Buffer.from('invalid'):tile}).catch(()=>{})
       }
-      if (path===inboxRPC) return unavailableInbox(route, current, 'summary', errors)
+      if (isInboxRPC(path)) return unavailableInbox(route, current, 'summary', errors)
       if (url.origin === backend && req.headers().authorization === 'Bearer '+current.access_token) {
         const query = url.searchParams
         if (req.method()==='GET' && path===table && query.get('user_id')==='eq.'+current.user.id) {

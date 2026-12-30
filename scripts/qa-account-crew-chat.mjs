@@ -365,6 +365,21 @@ async function exerciseLobby(page){
     unread.set(neon,2)
     unread.set(aero,1)
     receipts.length=0
+    // A missing private inbox must not suppress the crew badge on menus.
+    const privateUnavailable=page.waitForResponse(r=>r.url()===backend+inboxRPC && r.status()===404)
+    await page.goto(url)
+    await privateUnavailable
+    await page.locator('.chat-orb strong').filter({hasText:/^3$/}).waitFor()
+    await page.locator('.account-crews form button').waitFor()
+    assert.ok(await page.locator('.chat-orb').evaluate(orb=>{
+      const b=orb.getBoundingClientRect()
+      return [...document.querySelectorAll('.account-crews :is(a,button,input,h1)')].every(el=>{
+        const c=el.getBoundingClientRect()
+        return c.bottom<b.top-6 || c.top>b.bottom+4 || c.right<b.left-4 || c.left>b.right+5
+      })
+    }),'Crew badge covered the title, tabs or creation controls')
+    assert.equal(receipts.length,0)
+    await capture('crew-only-badge',width)
     const at=calls.length
     await page.goto(lobbyURL)
     await menu(2,1)

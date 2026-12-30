@@ -4,7 +4,7 @@ import { trainingTime } from '../src/lib/raceTimeDisplay.ts'
 import { teamLook } from '../src/street/motion/studio/teamLook.ts'
 import { inspectFinishJumps, inspectLiveLead } from './qa-account-duel.mjs'
 import { createDistrict } from './street-qa-district.mjs'
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { checkInPageChoices } from './qa-in-page-choice.mjs'
 import { captureFinishLayout, watchTrainingProgress } from './qa-training-progress.mjs'
 import assert from 'node:assert/strict'
@@ -2873,7 +2873,7 @@ try {
       if(url.hostname==='tiles.openfreemap.org')styles++
       return district.handle(route)
     }
-    if (path===inboxRPC) return unavailableInbox(route, owner, 'summary', errors)
+    if (isInboxRPC(path)) return unavailableInbox(route, owner, 'summary', errors)
     if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep)){

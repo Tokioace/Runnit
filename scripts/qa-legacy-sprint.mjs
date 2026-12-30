@@ -5,7 +5,7 @@ import { statSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { decodeGhost, ghostKey } from '../src/lib/sprintGhost.ts'
 import { trainingTime } from '../src/lib/raceTimeDisplay.ts'
 
@@ -78,7 +78,7 @@ async function intercept(route){
         }
       }
     }
-    if(path===inboxRPC)return unavailableInbox(route,owner,'summary',errors)
+    if(isInboxRPC(path))return unavailableInbox(route,owner,'summary',errors)
     if(req.method()==='GET'){
       if(path==='/auth/v1/user')return route.fulfill({json:owner.user})
       if(path==='/rest/v1/users')return route.fulfill({json:[{id,leaderboard_opt_in:checkingPodium}]})
@@ -711,7 +711,7 @@ async function inspectCalendar(browser){
       const req=route.request(),target=new URL(req.url())
       try{
         if(target.origin===origin)return await intercept(route)
-        if(target.pathname===inboxRPC)return await unavailableInbox(route,owner,'list',errors)
+        if(isInboxRPC(target.pathname))return await unavailableInbox(route,owner,'list',errors)
         assert.equal(target.origin,backend)
         assert.equal(target.search,'')
         assert.equal(req.headers().apikey,'preview-not-a-real-key')

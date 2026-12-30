@@ -1,6 +1,6 @@
 // node scripts/qa-account-calendar.mjs dist /tmp/account-calendar
 // Production entry, synthetic logins and intercepted HTTP. Only reads are allowed.
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -58,7 +58,7 @@ function response(){
 }
 async function intercept(route){
   const request=route.request(),url=new URL(request.url()),path=url.pathname
-  if(path===inboxRPC)return unavailableInbox(route,viewer,'list',errors)
+  if(isInboxRPC(path))return unavailableInbox(route,viewer,'list',errors)
   if(url.origin===origin && request.method()==='GET' && !path.startsWith('/api/')){
     const file=resolve(root,request.isNavigationRequest()?'index.html':'.'+path)
     if(file.startsWith(root+sep))return route.fulfill({path:file})

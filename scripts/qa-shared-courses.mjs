@@ -5,7 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 import { lengthOf } from '../src/street/geometry.ts'
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 
 const origin='http://127.0.0.1:4173'
 const routes=origin+'/routes'
@@ -131,7 +131,7 @@ async function scenario(browser,root,output,review,width,height){
             return route.fulfill({json:{ok:true,generation:8,ttl_ms:action==='claim'?60000:0}})
           }
         }
-        if(path===inboxRPC)return unavailableInbox(route,session,'summary',errors)
+        if(isInboxRPC(path))return unavailableInbox(route,session,'summary',errors)
         if(req.method()==='POST'&&path===rpc&&!url.search){
           try{
             const args=req.postDataJSON()

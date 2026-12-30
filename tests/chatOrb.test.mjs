@@ -65,6 +65,22 @@ test('Home keeps Crew and the map clear without replacing the saved position',()
   assert.equal(positions.clearChatCorner(point),point)
 })
 
+test('Crew places the default bubble beside its title without changing a dragged position or other menus',()=>{
+  const area={left:12,top:12,width:314,height:702}
+  const crewTitle={left:130,top:127,right:260,bottom:175}
+  const corner={area,diameter:52,crewTitle}
+  const moved=positions.clearChatCorner(positions.chatSpawn,corner)
+  assert.ok(area.top+area.height*moved.y+52+4<crewTitle.bottom)
+  assert.equal(moved.x,1)
+  const narrow={...corner,area:{...area,width:248,height:431},diameter:48,
+    crewTitle:{left:100,right:220,top:101,bottom:139}}
+  const compact=positions.clearChatCorner(positions.chatSpawn,narrow)
+  assert.ok(area.top+431*compact.y+48+4<narrow.crewTitle.bottom)
+  const dragged={x:.4,y:.64}
+  assert.equal(positions.clearChatCorner(dragged,corner),dragged)
+  assert.equal(positions.clearChatCorner(positions.chatSpawn,{area,diameter:52}),positions.chatSpawn)
+})
+
 test('a saved orb clears the distance controls in both orientations without moving other menus',()=>{
   const preferred=Object.freeze({x:300/314,y:21/702})
   for(const [width,height] of [[314,702],[248,431],[760,228]]){

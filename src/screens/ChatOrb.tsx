@@ -51,7 +51,8 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
   const [expired,expire]=useState(false);
   const [hint,show]=useState(false);
   const [arrived,bob]=useState(false);
-  const counts=useCrewInbox(userId,inbox?session:undefined);
+  // A missing or delayed private inbox is not a failure of the Crew service.
+  const counts=useCrewInbox(userId,session);
   const unread=(inbox?.unread??0)+Array.from(counts?.values()??[]).reduce((n,c)=>n+c.unread,0);
   const latest=counts && Math.max(0,...Array.from(counts.values(),c=>c.latest_us));
   const gesture=useRef<Gesture>();
@@ -71,17 +72,19 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
   useLayoutEffect(()=>{
     const root=area.current,orb=root?.querySelector('.chat-orb');
     const crew=document.querySelector('.sr-bar .sr-icon:last-child');
+    const crewTitle=document.querySelector('.account-crews .soc-head h1');
     const ranking=document.querySelector('.ranking-focus, .account-records, .ranking-privacy');
     const header=document.querySelector('.run-atelier .kit-studio header');
     const gallery=document.querySelector('.run-atelier .kit-gallery');
     const sets=header?.querySelector('.kit-collection');
-    if(!root || !orb || !(crew || ranking || header || eventPanel)){setCorner(undefined);return;}
+    if(!root || !orb || !(crew || crewTitle || ranking || header || eventPanel)){setCorner(undefined);return;}
     const map=document.querySelector('.sr-head .sr-area');
     const rail=ranking?.querySelector('.ranking-rail, .record-tabs, .ranking-consent input');
     const measure=()=>setCorner({
       area:root.getBoundingClientRect(),diameter:orb.getBoundingClientRect().width,
       eventPanel:eventPanel?.getBoundingClientRect(),
       crew:crew?.getBoundingClientRect(),map:map?.getBoundingClientRect(),
+      crewTitle:crewTitle?.getBoundingClientRect(),
       rail:rail?.getBoundingClientRect(),ranking:!!ranking,
       studio:header && gallery && sets ? {
         header:header.getBoundingClientRect(),gallery:gallery.getBoundingClientRect(),sets:sets.getBoundingClientRect(),
@@ -89,7 +92,7 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
     });
     measure();
     const observer=new ResizeObserver(measure);
-    for(const element of [root,crew,map,ranking,rail,header,gallery,sets,eventPanel])if(element)observer.observe(element);
+    for(const element of [root,crew,crewTitle,map,ranking,rail,header,gallery,sets,eventPanel])if(element)observer.observe(element);
     return ()=>observer.disconnect();
   },[pathname,search,hidden,expired,eventPanel]);
   useLayoutEffect(()=>{

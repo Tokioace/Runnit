@@ -5,7 +5,7 @@ import {mkdtemp, readdir, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {resolve,sep} from 'node:path'
 import {buildOfflineDeviceReview} from './build-native-preview-web.mjs'
-import {inboxRPC,unavailableInbox} from './qa-inbox-unavailable.mjs'
+import {isInboxRPC,unavailableInbox} from './qa-inbox-unavailable.mjs'
 
 const origin='http://127.0.0.1:4173'
 const titles={privacy:'Datenschutz',terms:'Nutzungsbedingungen',imprint:'Impressum'}
@@ -53,7 +53,7 @@ export async function checkAccountRequest(browser,output,session){
         return route.fulfill({status:404,json:{code:'PGRST202',message:'Function not found'}})
       }
       if(authorized&&signedIn){
-        if(path===inboxRPC)return unavailableInbox(route,session,'summary',errors)
+        if(isInboxRPC(path))return unavailableInbox(route,session,'summary',errors)
         if(path==='/rest/v1/account_deletion_requests'){
           if(req.method()==='GET'&&url.searchParams.get('user_id')==='eq.'+owner&&
              url.searchParams.get('select')==='user_id,requested_at'){

@@ -1,7 +1,7 @@
 // node scripts/qa-account-crews.mjs dist /tmp/account-crews
 // Normal app, two synthetic logins and synthetic memberships. No live requests.
 import assert from 'node:assert/strict'
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
@@ -114,7 +114,7 @@ async function intercept(route){
   assert.ok(proofs>0)
   proofs--
   const args=request.postDataJSON(),p_user_id=viewer.user.id
-  if(path===inboxRPC)return unavailableInbox(route,viewer,'summary',errors)
+  if(isInboxRPC(path))return unavailableInbox(route,viewer,'summary',errors)
   if(path===contacts){
     assert.ok(contactAccess && viewer===owner)
     assert.deepEqual(args,{p_user_id,p_action:'list',p_peer_id:null,p_version:null})

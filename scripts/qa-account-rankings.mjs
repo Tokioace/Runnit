@@ -1,6 +1,6 @@
 // node scripts/qa-account-rankings.mjs dist /tmp/account-rankings
 // Production entry, synthetic sessions, intercepted HTTP only. Consent changes only in the local double. No live services.
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { teamLook } from '../src/street/motion/settings.ts'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -54,7 +54,7 @@ try {
   await context.routeWebSocket('**/*', socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
-    if (path===inboxRPC) return unavailableInbox(route, viewer, 'summary', errors)
+    if (isInboxRPC(path)) return unavailableInbox(route, viewer, 'summary', errors)
     if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())

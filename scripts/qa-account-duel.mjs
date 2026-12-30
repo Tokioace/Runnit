@@ -3,7 +3,7 @@
 import { duelComparison, formatRaceSeconds, trainingTime } from '../src/lib/raceTimeDisplay.ts'
 import { decodeGhost } from '../src/lib/sprintGhost.ts'
 import { atTime } from '../src/street/geometry.ts'
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { isRunnerImage,parseLook,visorStyle } from '../src/street/motion/settings.ts'
 import { comicModel } from '../src/street/motion/studio/comicModel.ts'
 import { createHash } from 'node:crypto'
@@ -2434,7 +2434,7 @@ async function exerciseDuels(browser,root,output) {
             probes++
             return route.fulfill({json:'runnit/sprint-60-v1'})
           }
-          if(shared && (ranking||fitting) && path===inboxRPC)
+          if(shared && (ranking||fitting) && isInboxRPC(path))
             return unavailableInbox(route,{user,access_token:token},'summary',failures)
           if(!accepted && actor===peer && duel.status==='completed' &&
              path==='/rest/v1/ghost_run_sessions' && req.method()==='GET' &&
