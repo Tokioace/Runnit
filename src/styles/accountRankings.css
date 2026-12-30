@@ -341,7 +341,7 @@
 .ranking-self > svg:last-child {color:#9df4ff;flex:none}
 .soc-results button.ranking-self:active {filter:brightness(1.2)}
 .soc-results button.ranking-self:focus-visible {outline:3px solid white;outline-offset:-3px}
-.soc-results .ranking-board > header.sr-only {margin:0;padding:0;min-height:0}
+.soc-results .ranking-board header.sr-only {margin:0;padding:0;min-height:0}
 @container standings (max-width:345px) {
   .soc-results .ranking-self {gap:4px;padding-right:7px}
   .ranking-self small {display:none}

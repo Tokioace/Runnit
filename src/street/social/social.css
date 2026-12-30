@@ -324,11 +324,13 @@ svg.soc-badge { padding:2px; }
   flex-direction:column;
   min-height:calc(100dvh - var(--aero-bottom) - max(10px,env(safe-area-inset-top,0px)));
 }
-.soc-results {
-  container: standings / inline-size;
+.soc-results,.ranking-frame {
   flex:1 0 11rem;
   height:0;
   min-height:11rem;
+}
+.soc-results {
+  container: standings / inline-size;
   overflow:auto;
   scrollbar-width:thin;
   display:grid;
@@ -642,7 +644,7 @@ svg.soc-badge { padding:2px; }
   .soc-standings .soc-head { min-height:0; }
   .soc-standings .soc-head h1 { width:100%; font-size:clamp(1.28rem,6.3vw,1.85rem); }
   .soc-standings .soc-tabs { padding:1px; }
-  .soc-results { flex-basis:9rem; min-height:9rem; gap:3px; }
+  .soc-results,.ranking-frame { flex-basis:9rem; min-height:9rem; gap:3px; }
   .soc .soc-match { padding:3px 6px; gap:2px; }
   .soc-duo .soc-badge { width:42px; }
   .soc .soc-league { padding:5px 7px; }
@@ -779,7 +781,7 @@ svg.soc-badge { padding:2px; }
   .soc-standings .soc-caption {font-size:.86rem;gap:4px}
   .soc-standings .soc-caption > * {padding:0 7px;gap:4px}
   .soc-standings .soc-tabs button {font-size:clamp(.8rem,2.2vw,1rem);padding:4px 2px}
-  .soc-standings .soc-results {
+  .soc-standings :is(.soc-results,.ranking-frame) {
     grid-area:1 / 2 / span 3 / 3;align-self:start;
     height:calc(100dvh - var(--aero-bottom) - max(10px,env(safe-area-inset-top)));
   }

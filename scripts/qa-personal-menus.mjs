@@ -9,6 +9,7 @@ import { encodePodiumLook } from '../src/db/sprintPages.ts'
 
 const savedLook=process.argv.includes('--look')
 const medals=process.argv.includes('--medals')
+const scrollbar=process.argv.includes('--scrollbar')
 const pinned=process.argv.includes('--pinned')
 const regions=process.argv.includes('--regions')
 const regionsOff=process.argv.includes('--regions-off')
@@ -38,10 +39,10 @@ const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try {
   const context=await browser.newContext({viewport,hasTouch:true,isMobile:true,
-    reducedMotion:turning||(eventFlight&&!still)?'no-preference':'reduce',serviceWorkers:'block',deviceScaleFactor:medals?3:turning?1.5:alley||savedLook?2:1})
+    reducedMotion:turning||(eventFlight&&!still)?'no-preference':'reduce',serviceWorkers:'block',deviceScaleFactor:medals?3:turning?1.5:alley||savedLook||scrollbar?2:1})
   const page=await context.newPage()
   page.setDefaultTimeout(eventFlight?90000:25000)
-  let published=null,own=2,navigationOnly=false
+  let published=null,own=2,navigationOnly=false,total=291
   const errors=[],offsets=[]
   const reads=[]
   let rejectCity=false
@@ -99,7 +100,6 @@ try {
             return send({total:rows.length,rows,revision:'a'.repeat(32)})
           }
           offsets.push(args.p_offset)
-          const total=291
           const rows=Array.from({length:Math.min(100,total-args.p_offset)},(_,i)=>{
             const n=args.p_offset+i+1
             return {rank_position:n,user_id:n===own?sub:'user-'+n,username:n===own?'AeroPilot':names[n-1]??'Run'+n,
@@ -179,7 +179,68 @@ try {
     if(avoid.length)await unobstructed(...avoid)
     else await near(x,y)
   }
-  if(pinned){
+  if(scrollbar){
+    const panel=page.locator('.soc-results')
+    const rail=page.getByRole('scrollbar')
+    const grip=rail.locator('.ranking-thumb')
+    const stage=page.locator('.ranking-podium')
+    const load=async(count,rank)=>{
+      total=count
+      own=rank
+      await page.goto(origin+'/leaderboard?distance=60')
+      await page.locator('.ranking-self').getByText('#'+rank,{exact:true}).waitFor()
+      await page.locator('.podium-pose').nth(2).waitFor({timeout:75000})
+      await stage.locator('.podium-pose').evaluateAll(nodes=>Promise.all(nodes.map(el=>el.decode())))
+      await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
+      await page.evaluate(()=>document.fonts.ready)
+      assert.equal(await rail.getAttribute('aria-valuenow'),'0')
+      const track=await rail.boundingBox()
+      const thumb=await grip.boundingBox()
+      const podium=await stage.boundingBox()
+      const self=await page.locator('.ranking-self').boundingBox()
+      assert.ok(track.y>=podium.y+podium.height && track.y+track.height<=self.y)
+      assert.ok(thumb.x+thumb.width<=page.viewportSize().width)
+      assert.ok(Math.abs(thumb.y-track.y)<1)
+      console.log(count,'places, thumb',thumb.height,'of',track.height)
+      return {track,thumb,podium}
+    }
+    const short=await load(16,15)
+    assert.ok(short.thumb.height>short.track.height*.4 && short.thumb.height<short.track.height)
+    await capture('short')
+    const {track,thumb,podium}=await load(1000,280)
+    assert.ok(thumb.height<short.thumb.height/4 && thumb.height>=20)
+    await capture('long')
+    const x=thumb.x+thumb.width/2
+    const touch=(type,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x,y}]:[]})
+    await touch('touchStart',thumb.y+thumb.height/2)
+    for(let i=1;i<=5;i++)await touch('touchMove',thumb.y+thumb.height/2+(track.height-thumb.height)*i/10)
+    await touch('touchEnd')
+    await page.waitForTimeout(300)
+    assert.ok(Math.abs(Number(await rail.getAttribute('aria-valuenow'))-50)<=1,'Drag must reach the middle')
+    assert.ok(Math.abs(podium.y-(await stage.boundingBox()).y)<=1)
+    assert.ok(await panel.locator('[data-rank="500"]').count())
+    await capture('middle')
+    await rail.press('End')
+    await page.waitForTimeout(200)
+    const end=await grip.boundingBox()
+    assert.ok(Math.abs(end.y+end.height-track.y-track.height)<=1)
+    assert.equal(await rail.getAttribute('aria-valuenow'),'100')
+    assert.ok(Math.abs(podium.y-(await stage.boundingBox()).y)<=1)
+    await unobstructed('.ranking-board [data-rank="1000"] + button')
+    await capture('end')
+    await page.locator('.ranking-self').tap()
+    await unobstructed('.ranking-to-top')
+    await capture('jump')
+    await page.locator('.ranking-to-top').tap()
+    await page.waitForTimeout(100)
+    assert.equal(await rail.getAttribute('aria-valuenow'),'0')
+    await page.touchscreen.tap(x,track.y+track.height*.75)
+    await page.waitForTimeout(150)
+    assert.ok(Math.abs(Number(await rail.getAttribute('aria-valuenow'))-75)<4)
+    assert.ok(Math.abs(podium.y-(await stage.boundingBox()).y)<=1)
+    assert.deepEqual(errors,[])
+    console.log('Fixed podium and proportional thumb verified with touch, keyboard, jump and 1000 virtualized places.')
+  }else if(pinned){
     const mine=page.locator('.ranking-self')
     const panel=page.locator('.soc-results')
     own=280
@@ -198,20 +259,32 @@ try {
       assert.equal(await mine.locator('.self-time').textContent(),await page.locator('.soc-row.soc-earned strong').textContent())
       return box.y
     }
-    for(const [width,height] of [[390,844],[320,568],[440,956],[844,390]]){
+    for(const [width,height] of [[390,844],[320,568],[440,956],[844,390],[568,320]]){
       await page.setViewportSize({width,height})
       await panel.evaluate(el=>el.scrollTo(0,0))
       await capture('pinned-'+width)
       const before=await pinnedAtBottom()
+      const crown=page.locator('.ranking-podium')
+      const top=(await crown.boundingBox()).y
+      const checkStage=async()=>{
+        const stage=await crown.boundingBox()
+        const rail=await page.getByRole('scrollbar').boundingBox()
+        assert.ok(Math.abs(top-stage.y)<=1,'Podium shifted at '+width)
+        assert.ok(rail.y>=stage.y+stage.height && rail.y+rail.height<=before,'Rail crosses fixed content')
+        assert.ok(before-stage.y-stage.height>=44,'No room for a full place at '+width)
+      }
+      await checkStage()
       for(const y of [1850,6400,50000]){
         await panel.evaluate((el,y)=>el.scrollTo(0,y),y)
         await page.waitForTimeout(100)
+        await checkStage()
         assert.ok(Math.abs(before-await pinnedAtBottom())<=1)
       }
       await mine.tap()
       await page.waitForTimeout(200)
       await unobstructed('.ranking-board > .soc-earned .ranking-to-top')
       await pinnedAtBottom()
+      await checkStage()
       await capture('jump-'+width)
     }
     await page.setViewportSize({width:390,height:844})
@@ -222,7 +295,7 @@ try {
     assert.equal(await mine.count(),0)
     await capture('unranked')
     assert.deepEqual(errors,[])
-    console.log('Own rank fixed at start, middle, end and after jump on four viewports. No row when unranked.')
+    console.log('Own rank fixed at start, middle, end and after jump on five viewports. No row when unranked.')
   }else if(regions||regionsOff){
     const filter=page.locator('.ranking-area')
     const panel=page.getByRole('dialog')

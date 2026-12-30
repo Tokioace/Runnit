@@ -1,3 +1,4 @@
+import { RankingPanel } from './RankingPanel.tsx';
 import { rememberArea, useRankingVisit } from '../lib/rankingVisit.ts';
 import {legacySprint60} from '../lib/legacySprint60';
 import { PersonalPlace, RankedResults, usePodiumSuspension } from './AccountRankings';
@@ -452,7 +453,8 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
      </button>
     </div>
    </dialog>,document.body)}
-   <div ref={contentRef} className="soc-results" role="tabpanel" tabIndex={0} id="competition-panel" aria-labelledby={'competition-tab-'+tab}>
+   <RankingPanel panel={contentRef} ranked={!!(currentBoard?.standings?.scores.length || rows.length)}
+     role="tabpanel" tabIndex={0} id="competition-panel" aria-labelledby={'competition-tab-'+tab}>
     {tab==='rivals'?<>
      {!userId?<section className="aero-glass">
        <p>Melde dich an, um deine Rivalen und eure Duellbilanz zu sehen.</p>
@@ -518,6 +520,6 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
      : <p className="soc-note">Öffentliche Rangliste aus freigegebenen 1v1-Ergebnissen. Beta · Noch nicht manipulationssicher.</p>}
     {own&&ownResult&&<PersonalPlace rank={own.rank_position} name={own.username} result={ownResult}
       userId={portraitOwner||undefined} jump={own.rank_position<=10}/>}
-   </div>
+   </RankingPanel>
  </Screen>;
 }

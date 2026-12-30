@@ -11,7 +11,10 @@ const screen = read('src/screens/LeaderboardScreen.tsx');
 test('results use content-sized rows inside a scrollable street panel', () => {
   assert.match(shared, /\.soc-results \{[^}]*overflow:auto;[^}]*align-content:start;/);
   assert.match(screen, /rows\.filter\(row=>row\.rank_position<=10\)\.slice\(0,10\)/);
-  assert.match(screen, /className="soc-results" role="tabpanel" tabIndex=\{0\}/);
+  const panel=read('src/screens/RankingPanel.tsx');
+  assert.match(screen, /<RankingPanel panel=\{contentRef\}[^>]*role="tabpanel" tabIndex=\{0\} id="competition-panel"/);
+  assert.match(panel, /<div \{\.\.\.props\} id=\{id\} ref=\{panel\} className="soc-results"/);
+  assert.match(panel, /role="scrollbar" aria-controls=\{id\}/);
   assert.match(styles, /\.record-board \.soc-grow b \{[^}]*text-overflow:ellipsis/);
 });
 

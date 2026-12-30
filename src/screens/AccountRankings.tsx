@@ -1,3 +1,4 @@
+import { RankingPanel } from './RankingPanel.tsx';
 import { rememberArea, useRankingVisit, type Area } from '../lib/rankingVisit.ts';
 import { AreaButton, AreaPicker, areaFilter, world, label } from './RankingArea.tsx';
 import { rankingMovement } from '../lib/rankingMovement';
@@ -178,7 +179,7 @@ function Results({viewer,sessionSignal,distance,selected,remember,region,scope,f
     panel.current?.scrollTo(0,0);
     panel.current?.querySelector<HTMLElement>('.soc-match')?.focus({preventScroll:true});
   },[state]);
-  return <div ref={panel} className="soc-results" role="region" aria-label="Ranglistenergebnisse" tabIndex={0}>
+  return <RankingPanel panel={panel} ranked={!!board?.scores.length} id="sprint-standings" role="region" aria-label="Ranglistenergebnisse" tabIndex={0}>
     {board===undefined || board===null ? <section className="aero-glass soc-league ranking-request">
       <header><h2>{filter??<><Globe2 size={20} aria-hidden/> Global · {distance} m</>}</h2></header>
       {board===undefined ? <div className="soc-rank-loading" role="status">
@@ -200,7 +201,7 @@ function Results({viewer,sessionSignal,distance,selected,remember,region,scope,f
       <RankedResults signedIn={!!viewer} board={board} changes={changes} distance={distance} chosen={selected}
         sessionSignal={viewer?sessionSignal:undefined} suspended={suspended} filter={filter} regionArgs={region}
         closeComparison={closeComparison} compare={id=>{focusTicket.current=remember(id);}}/>}
-  </div>;
+  </RankingPanel>;
 }
 
 // Draw the bevel and its reflected horizon in the letters themselves. Each
@@ -306,44 +307,58 @@ export function RankedResults({board,distance,chosen,compare,closeComparison,sig
   const time=(s:PublicStandings['scores'][number])=>clock(s.ms,s===mine||s===rival?gap:0);
   const ambiguity=mine && (ties.has(mine.ms)?'Du · Zeitgleich':mine===cutoff?'Du · Top 100':undefined);
   const map = duelMapEntry(distance,signedIn);
-  return <>
-    {chosen!==undefined && !rival && <p role="status">Dieser Vergleich ist nicht mehr verfügbar.</p>}
-    {mine && rival && <section className="aero-glass soc-match ranking-match" tabIndex={-1} aria-label="Direkter Zeitvergleich">
-      <div className="soc-duo" data-long={Math.max(mine.name.length,rival.name.length)>10 || undefined}>
-        <Link to="/profile" className="ranking-side">
-          <Runner userId={mine.id} head className="soc-badge"/>
-          <span><span className="sr-only">Du · </span><bdi>{mine.name}</bdi><strong>{time(mine)}</strong></span>
-        </Link>
-        <Versus/>
-        <div className="ranking-side">
-          <span><bdi>{rival.name}</bdi><strong>{time(rival)}</strong></span>
-          <RaceCrest name={rival.name} className="soc-badge"/>
-        </div>
-      </div>
-      <div className="soc-pressure">
-        <div role="status" aria-atomic="true">
-          {ahead===rival && <small className="ranking-target">Ziel #{rival.rank}</small>}
-          <strong>{delta===0?'Gleichstand':boardMargin(gap)+(delta>0?' zurück':' vorn')}</strong>
-        </div>
-        {closeComparison && <button className="aero-cta" type="button" onClick={()=>{
-          const target=list.current?.querySelector<HTMLButtonElement>('.soc-versus[aria-pressed="true"]');
-          closeComparison();
-          target?.focus({preventScroll:true});
-          target?.scrollIntoView({block:'nearest'});
-        }}>Vergleich schließen</button>}
-      </div>
-    </section>}
-    <section ref={list} className={'aero-glass soc-league'+(scores.length?' ranking-board':'')}>
+  const info=<>
+    {/* Missing from a public response says nothing about consent. */}
+    {signedIn && !mine && <Link to={rankingPrivacy(distance)} className="aero-glass soc-board-lock">
+      <LockKeyhole size={21} aria-hidden/>
+      <span>Deine Sichtbarkeit<small>Freigaben prüfen</small></span><ChevronRight size={20} aria-hidden/>
+    </Link>}
+    <p className="soc-note">{changes?.size ? 'Pfeile seit dem letzten Abruf. ' : ''}
+      {board.total===undefined?'Top 100':board.total+' Runner'} · Beste freigegebene 1v1-Zeit je Distanz. Solo und Ghost bleiben privat. Beta · Noch nicht manipulationssicher.</p>
+  </>;
+  const heading=(
       <header className={filter&&!ambiguity?'sr-only':undefined}>
         <h2><Globe2 size={20} aria-hidden/> {filter||region||'Global'} · {distance} m</h2>
         {ambiguity && <span className="soc-standing">{ambiguity}</span>}
       </header>
+  );
+  return <>
+    <section ref={list} className={'aero-glass soc-league'+(scores.length?' ranking-board':'')}>
+      {leaders.length ? <div className="ranking-crown">
+        {heading}
+        <LivePodium leaders={leaders} mine={mine} rival={rival} changes={changes} time={time} compare={compare}
+        distance={distance} region={regionArgs} session={sessionSignal} suspended={suspended}/>
+      </div> : heading}
       {!scores.length && <div className="soc-unclaimed">
         <div className="soc-open-cup"><strong>Dein 1v1</strong><p>Noch keine öffentliche Zeit über {distance} m.</p></div>
         <Link to={map} className="aero-cta"><Flag size={19} aria-hidden/>{distance} m · {signedIn?'Duell finden':'Zum 1v1 anmelden'}</Link>
       </div>}
-      {leaders.length>0 && <LivePodium leaders={leaders} mine={mine} rival={rival} changes={changes} time={time} compare={compare}
-        distance={distance} region={regionArgs} session={sessionSignal} suspended={suspended}/>}
+      {chosen!==undefined && !rival && <p role="status">Dieser Vergleich ist nicht mehr verfügbar.</p>}
+      {mine && rival && <section className="aero-glass soc-match ranking-match" tabIndex={-1} aria-label="Direkter Zeitvergleich">
+        <div className="soc-duo" data-long={Math.max(mine.name.length,rival.name.length)>10 || undefined}>
+          <Link to="/profile" className="ranking-side">
+            <Runner userId={mine.id} head className="soc-badge"/>
+            <span><span className="sr-only">Du · </span><bdi>{mine.name}</bdi><strong>{time(mine)}</strong></span>
+          </Link>
+          <Versus/>
+          <div className="ranking-side">
+            <span><bdi>{rival.name}</bdi><strong>{time(rival)}</strong></span>
+            <RaceCrest name={rival.name} className="soc-badge"/>
+          </div>
+        </div>
+        <div className="soc-pressure">
+          <div role="status" aria-atomic="true">
+            {ahead===rival && <small className="ranking-target">Ziel #{rival.rank}</small>}
+            <strong>{delta===0?'Gleichstand':boardMargin(gap)+(delta>0?' zurück':' vorn')}</strong>
+          </div>
+          {closeComparison && <button className="aero-cta" type="button" onClick={()=>{
+            const target=list.current?.querySelector<HTMLButtonElement>('.soc-versus[aria-pressed="true"]');
+            closeComparison();
+            target?.focus({preventScroll:true});
+            target?.scrollIntoView({block:'nearest'});
+          }}>Vergleich schließen</button>}
+        </div>
+      </section>}
       {rows.map(s=>'offset' in s ? <div key={'gap-'+s.offset} aria-hidden="true" style={{height:s.height}}/> :
         <div key={s.id} ref={s===mine?ownRow:undefined} tabIndex={s===mine?-1:undefined}
         className={'soc-row'+(s===mine?' soc-earned':'')}>
@@ -366,14 +381,9 @@ export function RankedResults({board,distance,chosen,compare,closeComparison,sig
         {mine && s!==mine && <button type="button" className="soc-versus" aria-label={'Mit '+s.name+' vergleichen'}
           aria-pressed={s===rival} onClick={()=>compare(s.id)}><Swords size={19} aria-hidden/></button>}
       </div>)}
+      {scores.length>0 && info}
     </section>
-    {/* Missing from a public response says nothing about consent. */}
-    {signedIn && !mine && <Link to={rankingPrivacy(distance)} className="aero-glass soc-board-lock">
-      <LockKeyhole size={21} aria-hidden/>
-      <span>Deine Sichtbarkeit<small>Freigaben prüfen</small></span><ChevronRight size={20} aria-hidden/>
-    </Link>}
-    <p className="soc-note">{changes?.size ? 'Pfeile seit dem letzten Abruf. ' : ''}
-      {board.total===undefined?'Top 100':board.total+' Runner'} · Beste freigegebene 1v1-Zeit je Distanz. Solo und Ghost bleiben privat. Beta · Noch nicht manipulationssicher.</p>
+    {!scores.length && info}
     {signedIn && mine && !ambiguity && <PersonalPlace name={mine.name} rank={mine.rank} userId={mine.id}
       result={time(mine)} delta={changes?.get(mine.id)} jump/>}
   </>;
@@ -400,8 +410,8 @@ export function PersonalPlace({rank,name,result,userId,delta,jump}:{
       if(!row)return;
       row.tabIndex=-1;
       row.focus({preventScroll:true});
-      const stage=row.closest('.ranking-podium');
-      (stage??row).scrollIntoView({block:stage?'start':'center'});
+      if(row.closest('.ranking-podium'))row.closest('.soc-results')?.scrollTo(0,0);
+      else row.scrollIntoView({block:'center'});
     }}>{content}</button>;
 }
 

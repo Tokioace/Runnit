@@ -65,8 +65,9 @@ test('six record categories rely on opt-in paired duel server RPC only',()=>{
 test('extended rankings use the Street results panel and preserve real 1v1 records',()=>{
  const screen=read('src/screens/LeaderboardScreen.tsx');
  const css=read('src/styles/accountRankings.css');
- for(const part of ['record-showdown','record-personal','record-picker','record-board','soc-results'])
+ for(const part of ['record-showdown','record-personal','record-picker','record-board','<RankingPanel'])
   assert.ok(screen.includes(part),part);
+ assert.match(read('src/screens/RankingPanel.tsx'),/ref=\{panel\} className="soc-results"/);
  assert.match(css,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
  assert.match(screen,/noch nicht manipulationssicher/i);
  assert.doesNotMatch(screen,/SpeedKaze|AeroFox|NightRunner|RATING 1250|DESIGNVORSCHAU|runnit-legends|arena-screen/);

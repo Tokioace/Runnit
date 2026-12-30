@@ -136,7 +136,7 @@ test('951 presents exact ties as equal, without a mixed-history crown or a fabri
       assert.match(html,/data-rank="3".*8,102 s/)
       if(mine){
         assert.match(html,/Du · Zeitgleich/)
-        assert.match(show(mine,distance,mine===rows[0]?rows[1].id:rows[0].id),/Gleichstand.*Du · Zeitgleich/)
+        assert.match(show(mine,distance,mine===rows[0]?rows[1].id:rows[0].id),/Du · Zeitgleich.*Gleichstand/)
       }
     }
     const slower=show(rows[2],distance)
@@ -220,6 +220,7 @@ test('the complete board keeps the 280th place, the exact next target and all ro
   }))
   const html=show()
   assert.doesNotMatch(html,/ranking-match|Ziel #279/)
+  assert.match(show(rows[278].id),/class="ranking-crown".*Bronzemedaille.*Direkter Zeitvergleich.*data-rank="4"/)
   assert.match(show(rows[278].id),/Run278.*Ziel #279.*Dein Rang <\/span><strong>#280<\/strong>/)
   assert.match(html,/3 Plätze gestiegen seit dem letzten Abruf/)
   assert.match(html,/1 Platz gefallen seit dem letzten Abruf/)

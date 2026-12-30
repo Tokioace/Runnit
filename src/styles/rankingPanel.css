@@ -1,0 +1,60 @@
+.ranking-frame {position:relative;min-width:0}
+.soc-standings .ranking-frame > .soc-results {
+  position:absolute;inset:0;height:auto;min-height:0;align-self:stretch;
+  overscroll-behavior-y:none;
+}
+.ranking-frame > .soc-results:has(+ .ranking-scroll) {scrollbar-width:none}
+.ranking-frame > .soc-results:has(+ .ranking-scroll)::-webkit-scrollbar {display:none}
+
+/* The crown spans the board all the way through its final disclosure.
+   A solid backing keeps scrolling names out of the sky and nameplates. */
+.ranking-frame .soc-results:has(.ranking-crown) {padding-top:0}
+.ranking-crown {
+  position:sticky;top:1px;z-index:2;
+  margin:0 -10px;padding:0 10px;
+  background:#052e5e;
+  box-shadow:0 -1px #85dcff,0 1px #89dfff99,0 4px 8px #001c374d;
+}
+.ranking-crown .ranking-podium {margin-bottom:0}
+@media (orientation:landscape) and (max-height:460px) {
+  /* Make room for full rows between the two persistent surfaces. */
+  .ranking-crown .ranking-podium {
+    --figure:clamp(54px,calc(100dvh - var(--aero-bottom) - 247px),110px);
+    --step:6px;--rank:16px;--rim:4px;
+  }
+  .ranking-crown .podium-plinth bdi {font-size:.82rem}
+  .ranking-board .ranking-crown .podium-place .soc-line strong {font-size:.88rem}
+  .ranking-crown > header {min-height:22px;padding-block:0}
+}
+@media (orientation:landscape) and (max-height:355px) {
+  .ranking-crown .podium-insignia {position:absolute;left:2px;top:1px}
+  .ranking-crown .podium-insignia .podium-laurel {display:none}
+  .ranking-crown .podium-plinth bdi {padding-inline:15px;margin-top:6px}
+}
+.ranking-frame .ranking-board > .soc-note {margin:0;padding:8px 0 2px}
+.ranking-frame .ranking-board > :is(.ranking-match,.soc-board-lock) {margin-block:6px}
+.ranking-frame .soc-results :is(button,a) {scroll-margin-block:0}
+
+/* Slim luminous track in the page gutter, wider invisible drag target.
+   Keep the full comparison buttons inside the board available for taps. */
+.ranking-scroll {
+  position:absolute;right:-11px;width:20px;z-index:1;
+  touch-action:none;user-select:none;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.ranking-scroll::before,.ranking-thumb {
+  position:absolute;top:0;right:3px;width:6px;border-radius:20px;
+}
+.ranking-scroll::before {
+  content:"";bottom:0;background:#001d42;
+  box-shadow:0 0 0 1px #71ccff6e,inset 0 0 3px #001129;
+}
+.ranking-thumb {
+  background:linear-gradient(90deg,#f6ff93,var(--aero-lime) 40%,#aeef07);
+  box-shadow:inset 0 1px 1px #fff9,0 0 6px #baff2766;
+  cursor:grab;
+}
+.ranking-scroll[aria-disabled=true] {pointer-events:none}
+.ranking-scroll:active .ranking-thumb {width:9px;cursor:grabbing}
+.ranking-frame .ranking-scroll:focus-visible {outline:none;box-shadow:none}
+.ranking-scroll:focus-visible .ranking-thumb {outline:2px solid white;outline-offset:1px}

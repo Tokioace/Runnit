@@ -147,9 +147,21 @@ try {
         }),'Clipped record note at '+width+' in '+scene)
       }
       if(['rankings','rankings-picked','rankings-versus'].includes(scene)){
-        assert.ok(await board.locator('.soc-results > .soc-note').evaluate(note=>
-          note.getBoundingClientRect().bottom<=note.closest('.soc-results').getBoundingClientRect().bottom+1),
-          'Three-runner note clipped at '+width+' in '+scene)
+        // With the top three and personal result pinned, the comparison
+        // has priority. The complete note must fit after scrolling to it.
+        assert.ok(await board.locator('.soc-results').evaluate(panel=>{
+          const podium=panel.querySelector('.ranking-podium')
+          const top=podium.getBoundingClientRect().bottom
+          const bottom=panel.querySelector('.ranking-self').getBoundingClientRect().top
+          const match=panel.querySelector('.soc-match')
+          const visible=el=>el.getBoundingClientRect().top>=top-1 && el.getBoundingClientRect().bottom<=bottom+1
+          if(match && !visible(match))return false
+          const offset=panel.scrollTop
+          if(match)panel.scrollTop=panel.scrollHeight
+          const readable=visible(panel.querySelector('.soc-note')) && Math.abs(podium.getBoundingClientRect().bottom-top)<=1
+          panel.scrollTop=offset
+          return readable
+        }),'Clipped comparison or three-runner note at '+width+' in '+scene)
         assert.ok(await board.locator('.ranking-podium').evaluate(podium=>{
           const times=Array.from(podium.querySelectorAll('.podium-plinth strong'))
           const panel=podium.closest('.soc-results')

@@ -6,13 +6,13 @@
   overflow:clip;
   min-height:max-content;
 }
-.ranking-board > header {
+:is(.ranking-crown,.ranking-board) > header {
   padding:4px 3px;
   min-height:40px;
   margin:0;
   border:none;
 }
-.ranking-board > header h2 {margin:0;font:italic 830 clamp(.87rem,4cqw,1.08rem)/1.07 var(--aero-font)}
+:is(.ranking-crown,.ranking-board) > header h2 {margin:0;font:italic 830 clamp(.87rem,4cqw,1.08rem)/1.07 var(--aero-font)}
 .ranking-target {display:block;color:var(--aero-cyan);font-size:.85rem}
 .rank-change {
   display:inline-flex; align-items:center; flex:none;
@@ -69,7 +69,6 @@
   text-align:center;
 }
 .podium-visibility svg {flex:none;color:var(--aero-cyan)}
-.ranking-podium:has(+.soc-row) {margin-bottom:0;border-bottom:1px solid #87e9ff}
 .ranking-board .ranking-podium .podium-place {
   --metal:#ffc342;
   --shade:#aa5203;
@@ -322,7 +321,7 @@
   @keyframes podium-award-in {from {translate:0 7px;opacity:.3}}
 }
 @media (max-height:690px) {
-  .ranking-board > header {min-height:26px;padding-block:2px}
+  :is(.ranking-crown,.ranking-board) > header {min-height:26px;padding-block:2px}
   .ranking-podium {
     --figure:clamp(68px,calc(100dvh - 502px),122px);
     --rank:18px;
@@ -356,7 +355,7 @@
 }
 .ranking-board .ranking-to-top:active {background:#fff8}
 @media (max-height:605px) {
-  .account-rankings .soc-results:has(.ranking-podium) > .soc-note {
+  .account-rankings .ranking-board > .soc-note {
     padding:2px 6px;
     font-size:.82rem;
     line-height:1.13;
