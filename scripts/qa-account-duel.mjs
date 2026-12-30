@@ -2329,7 +2329,7 @@ async function exerciseDuels(browser,root,output) {
       }
       let finishStatus=null,finishReads=0,probes=0
       let hideDuel=false,resultsOffline=false
-      let planning=false, ranking=false, rankingReads=0, fitting=!!shared
+      let planning=false, ranking=false, rankingReads=0, menuOpen=true
       let missingReplay=!!shared&&actor===host
       let blockPlayer=!!beforeCommit && !hiddenStatus, deniedPlayerRequests=0
       page.on('pageerror', e=>failures.push(e.message))
@@ -2434,9 +2434,10 @@ async function exerciseDuels(browser,root,output) {
             probes++
             return route.fulfill({json:'runnit/sprint-60-v1'})
           }
-          // The bubble can check its counters while the map restores the
-          // match. Only authenticated totals are allowed, never a thread.
-          const menuRead=fitting || ranking || !duel.start_at
+          // The map can mount the bubble before restoring a match with an
+          // existing start_at, and again after abort. Its authenticated
+          // counter checks must never count as proof for a rematch or replay.
+          const menuRead=menuOpen || ranking || !duel.start_at || duel.status==='abandoned'
           if((menuRead || planning) && isInboxRPC(path))
             return unavailableInbox(route,{user,access_token:token},'summary',failures)
           if(menuRead && path==='/auth/v1/user' && req.method()==='GET' && !url.search)
@@ -2451,7 +2452,7 @@ async function exerciseDuels(browser,root,output) {
                 url.searchParams.get('user_id')==='eq.'+actor)return route.fulfill({json:[]})
           }
           if (req.method()==='GET') {
-            if (paired && path==='/auth/v1/user') {
+            if (paired && path==='/auth/v1/user' && !url.search) {
               if(duel.status!=='completed')failures.push('Premature contact lookup')
               if(!planning&&shared?.opened.has(actor))verified++
               else reads.push('auth')
@@ -2705,7 +2706,6 @@ async function exerciseDuels(browser,root,output) {
             await page.route(origin+'/qa-idle',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}),{times:1})
             await page.goto(origin+'/qa-idle')
           })
-          fitting=false
           probes=0
           // Start neither phone's clock sampling while the other phone is
           // still compiling the Creator and reading back the catalogue.
@@ -2717,6 +2717,7 @@ async function exerciseDuels(browser,root,output) {
         const entry=distance===75?'/map':'/map?distance='+distance
         await page.goto(origin+entry,{waitUntil:'domcontentloaded'})
         await page.locator('.race-arcade-lobby').waitFor({timeout:20000})
+        menuOpen=false
         if(checkActivation)assert.equal(probes,1)
         if(paired)assert.equal(await page.locator('#arcade-lobby-title b').textContent(),'1v1 · '+distance+' m')
         if (distance!==75) await page.locator('.race-arcade-lobby').getByText(names[actor===host?peer:host]).first().waitFor()
@@ -2975,6 +2976,7 @@ async function exerciseDuels(browser,root,output) {
                 assert.equal(await finish.locator('.account-replay').count(),0)
                 assert.doesNotMatch(await finish.innerText(),/AeroPilot|NeonRush|Zielzeit erneut speichern/i)
                 await capture('hidden')
+                menuOpen=true
                 await minimize.click()
                 const resume=page.getByRole('button',{name:/1v1 .*Ergebnis prüfen/i})
                 await resume.waitFor()
@@ -2998,6 +3000,7 @@ async function exerciseDuels(browser,root,output) {
                 hideDuel=false
                 await resume.click()
                 await finish.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
+                menuOpen=false
                 assert.deepEqual(await readLocal(),before)
                 hiddenStatus.resolve()
               }
@@ -3204,9 +3207,13 @@ async function exerciseDuels(browser,root,output) {
                   }
                 }
               })
+              menuOpen=true
               if(touch)await soloGoal.tap()
               else await soloGoal.click()
-            }else await action.click()
+            }else{
+              if(!accepted)menuOpen=true
+              await action.click()
+            }
             await finish.waitFor({state:'hidden'})
             if(paired)assert.deepEqual(await page.evaluate(id=>[
               localStorage.getItem('runnit:active-duel:v1:'+id),
@@ -3450,9 +3457,11 @@ async function exerciseDuels(browser,root,output) {
           const key='runnit:pending-finish:v1:'+actor
           const payload=JSON.stringify({userId:actor,duelId:duel.id,targetDistanceM:distance,timeMs:10200,startedAt})
           await page.evaluate(([key,value])=>localStorage.setItem(key,value),[key,payload])
+          menuOpen=true
           await page.goto(origin+'/map',{waitUntil:'domcontentloaded'})
           const finish=page.locator('.race-arcade-finish[data-verdict="recovery"]')
           await finish.getByText(/Für dieses Duell kann keine Zeit mehr gesendet werden/).waitFor()
+          menuOpen=false
           await finish.getByRole('button',{name:/DUELL ABBRECHEN, STATT ZU WARTEN/i}).waitFor()
           assert.doesNotMatch(await finish.innerText(),/75\s*m|Archiv|erneut speichern|Deine Zeit ist gespeichert/i)
           assert.equal(await finish.locator('.race-arcade-result-retry').count(),0)
