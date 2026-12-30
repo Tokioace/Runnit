@@ -135,8 +135,10 @@ test('Legends region permission and GPS deadlines release only their own request
  const end=s.indexOf(' useEffect(',start);
  assert.ok(start>=0&&end>start);
  const body=s.slice(start,end).replace('new Promise<GeolocationPosition>','new Promise');
+ const mountStart=s.lastIndexOf(' useEffect(',start);
+ const mount=new Function('useEffect','regionPending','regionActive','sessionSignal','return '+s.slice(mountStart,start).trim());
  const create=new Function('useCallback','regionPending','autoPending','regionActive','navigator','geocoder','setRegionBusy','setRegionMessage','setAutoNeedsPermission','setRegionState','setScope','setRegionOpen','setRegionHits','detectRankingRegion','returnToCurrentRegion','withRequestDeadline',body+'\nreturn locateRegion;');
- for(const scenario of ['permission-timeout','permission-denied','permission-missing','permission-retired','gps-timeout','gps-retired','manual-timeout','manual-success','automatic-success','superseded']){
+ for(const scenario of ['permission-timeout','permission-denied','permission-missing','permission-retired','gps-timeout','gps-retired','gps-logout','manual-timeout','manual-success','automatic-success','superseded']){
   const pending={current:null},auto={current:false},active={current:true};
   const calls=[],updates=[];let releasePermission,releaseGps,started;
   const waiting=new Promise(resolve=>{started=resolve;});
@@ -154,15 +156,24 @@ test('Legends region permission and GPS deadlines release only their own request
   const set=name=>value=>updates.push([name,typeof value==='function'?value('city'):value]);
   const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);assert.equal(parent,pending.current.signal);return withRequestDeadline(fn,10,parent);};
   const locate=create(fn=>fn,pending,auto,active,navigator,{locate:async(lat,lng,signal)=>{calls.push(['geocoder',lat,lng,signal.aborted]);return {region};}},set('busy'),set('message'),set('permission'),set('region'),set('scope'),set('open'),set('hits'),(_,r)=>r,p=>p,bounded);
+  const login=new AbortController();
+  const close=mount(fn=>fn(),pending,active,login.signal);
   const result=locate(automatic);
   let successor;
   if(['permission-retired','gps-retired','superseded'].includes(scenario)){
    await waiting;pending.current.abort();
    if(scenario==='superseded'){successor=new AbortController();pending.current=successor;auto.current=false;}
   }
+  if(scenario==='gps-logout'){
+   await waiting;
+   const request=pending.current;
+   login.abort();
+   assert.equal(request.signal.aborted,true);
+   assert.equal(active.current,false);
+  }
   await result;
   assert.equal(pending.current,successor??null);
-  if(successor)assert.equal(updates.some(v=>v[0]==='busy'&&v[1]===false),false);
+  if(successor||scenario==='gps-logout')assert.equal(updates.some(v=>v[0]==='busy'&&v[1]===false),false);
   else assert.deepEqual(updates.at(-1),['busy',false]);
   const success=scenario.endsWith('success');
   assert.equal(calls.filter(v=>v[0]==='geocoder').length,success?1:0);
@@ -173,7 +184,9 @@ test('Legends region permission and GPS deadlines release only their own request
   const snapshot=JSON.stringify(updates),count=calls.length;
   releasePermission?.({state:'granted'});releaseGps?.(position);
   await Promise.resolve();await Promise.resolve();
+  if(scenario==='gps-logout')await locate(true);
   assert.equal(calls.length,count);assert.equal(JSON.stringify(updates),snapshot);
+  close();
  }
  assert.match(s,/withRequestDeadline\(\(\)=>Promise.resolve\(navigator.permissions\?\.query\(\{name:'geolocation'\}\)\),15000,controller.signal\)/);
  assert.match(s,/getCurrentPosition\(resolve,reject,\{enableHighAccuracy:false,timeout:10000,maximumAge:60000\}\)\),15000,controller.signal\)/);

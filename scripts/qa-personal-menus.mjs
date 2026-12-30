@@ -12,7 +12,8 @@ const medals=process.argv.includes('--medals')
 const comparisonReturn=process.argv.includes('--return')
 const scrollbar=process.argv.includes('--scrollbar')
 const pinned=process.argv.includes('--pinned')
-const regions=process.argv.includes('--regions')
+const regionConsent=process.argv.includes('--region-consent')
+const regions=regionConsent||process.argv.includes('--regions')
 const regionsOff=process.argv.includes('--regions-off')
 const noWebGL=process.argv.includes('--no-webgl')
 const turning=process.argv.includes('--turn')
@@ -31,6 +32,7 @@ await mkdir(out,{recursive:true})
 const origin='http://127.0.0.1:4173'
 const service='https://runnit-preview.invalid'
 const sub='10000000-0000-4000-8000-000000000001'
+const otherSub='10000000-0000-4000-8000-000000000004'
 const eventHost=ownEvent?sub:'10000000-0000-4000-8000-000000000002'
 const session_id='20000000-0000-4000-8000-000000000001'
 const session={access_token:'header.'+Buffer.from(JSON.stringify({sub,session_id})).toString('base64url')+'.sig',
@@ -45,6 +47,7 @@ try {
     reducedMotion:turning||(eventFlight&&!still)?'no-preference':'reduce',serviceWorkers:'block',deviceScaleFactor:medals?3:turning?1.5:alley||savedLook||scrollbar?2:1})
   const page=await context.newPage()
   page.setDefaultTimeout(eventFlight?90000:25000)
+  let viewer=session
   let published=null,own=2,navigationOnly=false,total=291
   const errors=[],offsets=[]
   const reads=[]
@@ -52,13 +55,20 @@ try {
   const requests=[]
   if(noWebGL)await context.addInitScript(()=>
     Object.defineProperty(window,'WebGL2RenderingContext',{value:undefined}))
-  if(regions)await context.addInitScript(()=>{
-    window.mockLocation='denied'
+  if(regions)await context.addInitScript(consent=>{
+    window.mockLocation=consent?'ok':'denied'
+    if(consent){
+      window.locationChecks=0
+      Object.defineProperty(navigator,'permissions',{configurable:true,value:{query:async()=>({state:'granted'})}})
+    }
     Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(done,fail){
+      if(consent)window.locationChecks++
       if(window.mockLocation==='denied')return fail({code:1})
-      done({timestamp:Date.now(),coords:{latitude:52.520419,longitude:13.408067}})
+      const fix=()=>done({timestamp:Date.now(),coords:{latitude:52.520419,longitude:13.408067}})
+      if(consent&&window.mockLocation==='hold')window.releaseFix=fix
+      else fix()
     }}})
-  })
+  },regionConsent)
   const names=['NeonRush','BlueSky','Skyline']
   page.on('pageerror',err=>errors.push(err.message))
   await context.routeWebSocket('**/*',ws=>ws.close())
@@ -77,17 +87,17 @@ try {
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
     }
-    if(url.origin===service && req.headers().authorization==='Bearer '+session.access_token){
+    if(url.origin===service && req.headers().authorization==='Bearer '+(viewer?.access_token??'preview-not-a-real-key')){
       if(req.method()==='GET'){
-        if(path==='/auth/v1/user')return send(session.user)
+        if(viewer&&path==='/auth/v1/user')return send(viewer.user)
         if(eventFlight && path==='/rest/v1/users' && url.searchParams.get('id')==='in.('+eventHost+')')
           return send([{id:eventHost,username:ownEvent?'AeroPilot':'NeonRush'}])
-        if(path==='/rest/v1/users')return send([{id:sub,leaderboard_opt_in:true}])
+        if(viewer&&path==='/rest/v1/users')return send([{id:viewer.user.id,leaderboard_opt_in:true}])
         if(['/rest/v1/duels','/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path))return send([])
       }
       if(req.method()==='POST' && path.startsWith('/rest/v1/rpc/')){
         const args=req.postDataJSON()
-        if(path.endsWith('/rival_inbox') && ['activity','activity_preview'].includes(args.p_action) && args.p_user_id===sub)
+        if(path.endsWith('/rival_inbox') && ['activity','activity_preview'].includes(args.p_action) && viewer && args.p_user_id===viewer.user.id)
           return send({ok:true,requests:0,plans:0,unread:1,latest_us:1798560000000000,threads:[],
             ...(args.p_action==='activity_preview'?{preview:'Bereit für 60 m?'}:{})})
         if(path.endsWith('/list_beta_runnit_records'))return send([])
@@ -113,7 +123,9 @@ try {
             const start={global:0,country:1,city:2}[p_scope]
             const rows=Array.from({length:8-start},(_,i)=>{
               const n=i+start
-              return {rank_position:i+1,user_id:n===2?sub:'user-'+n,username:n===2?'AeroPilot':'Runner'+n,
+              const other=regionConsent&&n===1
+              return {rank_position:i+1,user_id:n===2?sub:other?otherSub:'user-'+n,
+                username:n===2?'AeroPilot':other?'BlueSky':'Runner'+n,
                 metric_value:8100+13*n,races_count:1,wins_count:1,look:null}
             })
             return send({total:rows.length,rows,revision:'a'.repeat(32)})
@@ -130,7 +142,7 @@ try {
           })
           return send({total,rows,revision:(medals&&own===1?'d':'a').repeat(32)})
         }
-        if(path.endsWith('/runnit_podium_look') && args.p_user_id===sub){
+        if(path.endsWith('/runnit_podium_look') && viewer && args.p_user_id===viewer.user.id){
           if(args.p_action==='share')published=args.p_look
           if(args.p_action==='remove')published=null
           return send({look:published})
@@ -393,6 +405,115 @@ try {
     await capture('unranked')
     assert.deepEqual(errors,[])
     console.log('Own rank fixed at start, middle, end and after jump on five viewports. No row when unranked.')
+  }else if(regionConsent){
+    // Reopen the same installation. OS permission alone or a different
+    // account's preference may not initiate a lookup or a reverse request.
+    const payload={sub:otherSub,session_id:'20000000-0000-4000-8000-000000000004'}
+    const other={...session,access_token:'header.'+Buffer.from(JSON.stringify(payload)).toString('base64url')+'.sig',
+      user:{...session.user,id:otherSub,user_metadata:{display_name:'BlueSky'}}}
+    await page.evaluate(([key,kit])=>localStorage.setItem(key,JSON.stringify(kit)),
+      [preferenceKey(otherSub,'runner'),teamLook(0,false)])
+    const filter=page.locator('.record-filter')
+    const auto=page.getByRole('checkbox',{name:/Standort beim Öffnen/})
+    const open=async(account,city=false)=>{
+      await page.goto(origin+'/init')
+      viewer=account
+      await page.evaluate(user=>{
+        const key='sb-runnit-preview-auth-token'
+        if(user)localStorage.setItem(key,JSON.stringify(user))
+        else localStorage.removeItem(key)
+      },account)
+      const before=requests.length
+      await page.goto(origin+'/leaderboard?view=records&distance=60')
+      await page.locator('.account-records .ranking-board h2').waitFor()
+      await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
+      const tag=account?.user.user_metadata.display_name??'guest'
+      const checks=await page.evaluate(()=>window.locationChecks)
+      assert.equal(checks,city?1:0,'geolocation reads for '+tag)
+      assert.deepEqual(requests.slice(before),city?[['52.520','13.408']]:[],'transmissions for '+tag)
+      assert.deepEqual(reads.at(-1),city?[60,'city','DE','osm:R:62422']:[60,'global',null,null])
+      assert.match(await filter.textContent(),city?/Berlin/:/Global/)
+      const mine=page.locator('.ranking-self')
+      if(account)assert.ok((await mine.textContent()).includes(tag))
+      else assert.equal(await mine.count(),0)
+      assert.equal(await page.locator('.rank-change').count(),0)
+      assert.doesNotMatch(page.url(),/Berlin|62422/)
+    }
+    const edit=async city=>{
+      await filter.tap()
+      if(city)await page.locator('.record-place').tap()
+      else await page.getByRole('button',{name:'Stadt',exact:true}).tap()
+    }
+    const checkPodium=async(model,rank)=>{
+      const podium=page.locator('.ranking-podium')
+      const own=podium.locator('.soc-earned[data-place="'+rank+'"]')
+      await own.waitFor()
+      if(!noWebGL){
+        await own.locator('.podium-pose[data-model="'+model+'"]').waitFor({timeout:60000})
+        await own.locator('.podium-pose').evaluate(el=>el.decode())
+      }
+      // Neither account shared their outfit. Even when both appear in
+      // the same standings, the local preview is exclusive to its owner.
+      assert.equal(await podium.locator('.podium-place:not(.soc-earned) :is(.podium-pose,.podium-runner)').count(),0)
+    }
+    await open(session)
+    await edit(false)
+    assert.equal(await auto.isChecked(),false)
+    await auto.check()
+    await page.locator('.record-done:enabled').waitFor()
+    await page.locator('.record-done').tap()
+    await page.locator('.ranking-board h2').filter({hasText:/Berlin/i}).waitFor()
+    await checkPodium(1,1)
+    await capture('location-opted-in')
+    await open(other)
+    await checkPodium(0,2)
+    await capture('location-other')
+    await edit(false)
+    assert.equal(await auto.isChecked(),false)
+    await open(null)
+    assert.equal(await page.locator('.podium-pose,.podium-runner').count(),0)
+    await capture('location-guest')
+    await edit(false)
+    assert.equal(await auto.count(),0)
+    await page.getByRole('button',{name:'Mein Standort',exact:true}).tap()
+    await page.locator('.record-done:enabled').waitFor()
+    await open(session,true)
+    await edit(true)
+    assert.equal(await auto.isChecked(),true)
+    await auto.uncheck()
+    await open(session)
+    // An unowned preference from an old version can belong to anyone.
+    await page.evaluate(()=>localStorage.setItem('runnit:legends:auto-region:v1','yes'))
+    await open(other)
+    await open(null)
+    // Keep the document open while the OS still owes the first account
+    // a position. A late fix cannot reach Photon or select an area for B.
+    await open(session)
+    await edit(false)
+    await page.evaluate(()=>{window.mockLocation='hold'})
+    await page.getByRole('button',{name:'Mein Standort',exact:true}).tap()
+    await page.waitForFunction(()=>typeof window.releaseFix==='function')
+    const before=requests.length
+    viewer=other
+    await page.evaluate(next=>{
+      const key='sb-runnit-preview-auth-token'
+      localStorage.setItem(key,JSON.stringify(next))
+      const channel=new BroadcastChannel(key)
+      channel.postMessage({event:'SIGNED_IN',session:next})
+      channel.close()
+    },other)
+    await page.locator('.ranking-self').filter({hasText:'BlueSky'}).waitFor()
+    await page.evaluate(async()=>{
+      window.releaseFix()
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
+    })
+    await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
+    assert.equal(requests.length,before)
+    assert.equal(await page.evaluate(()=>window.locationChecks),1)
+    assert.match(await filter.textContent(),/Global/)
+    assert.equal(await page.getByRole('dialog').count(),0)
+    assert.deepEqual(errors,[])
+    console.log('Location opt-in isolated across two accounts, guest, revocation and legacy storage')
   }else if(regions||regionsOff){
     const filter=page.locator('.ranking-area')
     const panel=page.getByRole('dialog')

@@ -1,3 +1,4 @@
+import { preferenceKey, readPref } from '../street/motion/settings';
 import { recordSpeedPrecision } from '../lib/recordSpeed';
 import { RankingPodium, RankChange } from './RankingPodium.tsx';
 import { RankingPanel } from './RankingPanel.tsx';
@@ -146,18 +147,22 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const [regionHits,setRegionHits]=useState<RegionHit[]>([]);
  const [regionBusy,setRegionBusy]=useState(false);
  const [regionMessage,setRegionMessage]=useState('');
- const autoRegionKey='runnit:legends:auto-region:v1';
- const [autoRegion,setAutoRegion]=useState(()=>{try{return localStorage.getItem(autoRegionKey)==='yes';}catch{return false;}});
+ // A device-wide preference has no known owner. Never inherit it on a
+ // shared phone, even when iOS already grants location to the app.
+ const autoRegionKey=portraitOwner?preferenceKey(portraitOwner,'autoRegion'):undefined;
+ const [autoOwner,setAutoOwner]=useState(()=>portraitOwner&&readPref(portraitOwner,'autoRegion')==='yes'?portraitOwner:undefined);
+ const autoRegion=!!portraitOwner&&autoOwner===portraitOwner;
  const [scope,setScope]=useState<RankingScope>(()=>previousArea?.scope??(autoRegion?'city':'global'));
  const autoAttempted=useRef(false);
  const [autoNeedsPermission,setAutoNeedsPermission]=useState(false);
  const autoPending=useRef(false);
  const changeAutoRegion=(enabled:boolean)=>{
+  if(!autoRegionKey||sessionSignal?.aborted)return;
   if(!enabled&&autoPending.current)regionPending.current?.abort();
   try{if(enabled)localStorage.setItem(autoRegionKey,'yes');else localStorage.removeItem(autoRegionKey);}catch{/* session-only preference */}
   autoAttempted.current=false;
   setAutoNeedsPermission(false);
-  setAutoRegion(enabled);
+  setAutoOwner(enabled?portraitOwner:undefined);
  };
  const [geocoder]=useState(()=>createPhotonGeocoder());
  const regionPending=useRef<AbortController|null>(null);
@@ -180,11 +185,13 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const comparisonKey=JSON.stringify([userId??null,tab,metric,distance,legacyTotals,regional?query:null]);
  const boardKey=JSON.stringify([comparisonKey,revision]);
  useEffect(()=>{
-  regionActive.current=true;
-  return()=>{regionActive.current=false;regionPending.current?.abort();};
- },[]);
+  const retire=()=>{regionActive.current=false;regionPending.current?.abort();};
+  regionActive.current=!sessionSignal?.aborted;
+  sessionSignal?.addEventListener('abort',retire,{once:true});
+  return()=>{sessionSignal?.removeEventListener('abort',retire);retire();};
+ },[sessionSignal]);
  const locateRegion=useCallback(async(automatic=false)=>{
-  if(regionPending.current)return;
+  if(!regionActive.current||regionPending.current)return;
   if(!navigator.geolocation){if(automatic)setAutoNeedsPermission(true);else setRegionMessage('Standort nicht verfügbar. Bitte manuell suchen.');return;}
   const controller=new AbortController();regionPending.current=controller;autoPending.current=automatic;
   setRegionBusy(true);setRegionMessage('');
@@ -233,7 +240,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  },[regional,autoRegion,scope,regionState.browsing,regionBusy,locateRegion]);
  // No location transmission without explicit lookup or automatic opt-in.
  const searchRegion=async()=>{
-  if(regionPending.current||regionInput.trim().length<2)return;
+  if(!regionActive.current||regionPending.current||regionInput.trim().length<2)return;
   const controller=new AbortController();regionPending.current=controller;
   setRegionBusy(true);setRegionMessage('');setRegionHits([]);
   try{
@@ -288,8 +295,8 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
         setRegionOpen(false);setRegionHits([]);
       }}><bdi>{region.cityName?region.cityName+' · ':''}{region.countryName}{context?' · '+context:''}</bdi></button>)}
     <button type="button" disabled={regionBusy} onClick={()=>void locateRegion()}>Mein Standort</button>
-    <label className="record-auto"><input type="checkbox" checked={autoRegion} onChange={e=>changeAutoRegion(e.target.checked)}/> Standort beim Öffnen automatisch erkennen</label>
-    <p>Suchtext oder gerundeter Standort an Photon · © OpenStreetMap-Mitwirkende. Automatisch nur mit deiner Zustimmung und erteilter Standortberechtigung auf diesem Gerät.</p>
+    {autoRegionKey&&<label className="record-auto"><input type="checkbox" checked={autoRegion} onChange={e=>changeAutoRegion(e.target.checked)}/> Standort beim Öffnen automatisch erkennen</label>}
+    <p>Suchtext oder gerundeter Standort an Photon · © OpenStreetMap-Mitwirkende. {autoRegionKey?'Nur für dieses Konto auf diesem Gerät und mit Standortberechtigung.':'Standort nur auf Anfrage.'}</p>
    </div>}
   </>}
  </div>:null;
