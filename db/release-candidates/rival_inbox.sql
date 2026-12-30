@@ -58,7 +58,7 @@ BEGIN
  IF actor IS NULL OR p_user_id IS DISTINCT FROM actor OR NOT runnit_session_private.has_live_session()
  OR current_setting('transaction_isolation')<>'read committed'
  THEN RAISE EXCEPTION 'Login required' USING ERRCODE='42501'; END IF;
- IF p_action IS NULL OR p_action NOT IN ('summary','list','seen')
+ IF p_action IS NULL OR p_action NOT IN ('summary','list','preview','seen')
  OR (p_action<>'seen' AND (p_peer_id IS NOT NULL OR p_version IS NOT NULL OR p_through IS NOT NULL))
  OR (p_action='seen' AND (p_peer_id IS NULL OR actor=p_peer_id OR p_version IS NULL
      OR p_through IS NULL OR p_through NOT BETWEEN 1 AND 9007199254740991))
@@ -128,6 +128,14 @@ BEGIN
     'threads',coalesce(jsonb_agg(jsonb_build_object('peer_id',i.peer,'version',i.version,
        'unread',i.unread,'plan',i.plan) ORDER BY i.peer)
        FILTER (WHERE p_action='list' AND (i.unread>0 OR i.plan)),'[]'::jsonb))
+    || CASE WHEN p_action='preview' THEN jsonb_build_object('preview',(
+      SELECT rtrim(left(m.body,56),E' \n') FROM items incoming
+      JOIN runnit_private.rival_messages m
+        ON m.lo=least(actor,incoming.peer) AND m.hi=greatest(actor,incoming.peer)
+        AND m.revision=incoming.version AND m.sender_id=incoming.peer
+      WHERE incoming.unread>0
+      ORDER BY m.sent_at DESC,m.id DESC LIMIT 1
+    )) ELSE '{}'::jsonb END
    INTO result FROM items i;
   -- If a lease expires during aggregation, discard all message-derived
   -- counts and identifiers. The second pass only sees requests and plans.

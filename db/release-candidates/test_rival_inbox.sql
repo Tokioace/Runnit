@@ -74,6 +74,8 @@ CREATE FUNCTION inbox_fixture.expect_inbox(expected jsonb) RETURNS void LANGUAGE
 BEGIN
  IF public.rival_inbox(auth.uid(),'summary',NULL,NULL,NULL) IS DISTINCT FROM jsonb_set(expected,'{threads}','[]')
  OR public.rival_inbox(auth.uid(),'list',NULL,NULL,NULL) IS DISTINCT FROM expected
+ OR (expected->>'unread'='0' AND public.rival_inbox(auth.uid(),'preview',NULL,NULL,NULL)
+     IS DISTINCT FROM (jsonb_set(expected,'{threads}','[]')||'{"preview":null}'::jsonb))
  THEN RAISE EXCEPTION 'Inbox count, ordering, projection or isolation failed'; END IF;
 END
 $expect$;
@@ -128,6 +130,10 @@ BEGIN
  PERFORM public.rival_messages(b,'send',a,vb,gen_random_uuid(),'Third',NULL);
  PERFORM inbox_fixture.login('c');
  PERFORM public.rival_messages(c,'send',a,vc,gen_random_uuid(),'Other contact',NULL);
+ PERFORM inbox_fixture.login('a');
+ IF (public.rival_inbox(a,'preview',NULL,NULL,NULL)->>'preview') IS DISTINCT FROM 'Other contact'
+ THEN RAISE EXCEPTION 'Preview did not find latest incoming message'; END IF;
+ PERFORM inbox_fixture.login('c');
  PERFORM inbox_fixture.expect_inbox(current_setting('test.empty')::jsonb);
  PERFORM inbox_fixture.login('a');
  expected:=jsonb_build_object('ok',true,'requests',1,'plans',1,'unread',3,'threads',jsonb_build_array(
