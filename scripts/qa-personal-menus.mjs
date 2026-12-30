@@ -17,6 +17,7 @@ const regionsOff=process.argv.includes('--regions-off')
 const noWebGL=process.argv.includes('--no-webgl')
 const turning=process.argv.includes('--turn')
 const eventFlight=process.argv.includes('--event')
+const eventGroup=eventFlight && process.argv.includes('--group')
 const ownEvent=eventFlight && process.argv.includes('--own')
 const still=eventFlight && process.argv.includes('--still')
 const portrait=eventFlight && process.argv.includes('--compact')?{width:320,height:568}:
@@ -47,7 +48,7 @@ try {
   let published=null,own=2,navigationOnly=false,total=291
   const errors=[],offsets=[]
   const reads=[]
-  let rejectCity=false
+  let rejectCity=false,recordUpdate=false
   const requests=[]
   if(noWebGL)await context.addInitScript(()=>
     Object.defineProperty(window,'WebGL2RenderingContext',{value:undefined}))
@@ -95,11 +96,14 @@ try {
           assert.deepEqual(args,{p_metric:'speed',p_scope:'country',p_country:'DE',p_city:null,p_offset:offset})
           const rows=Array.from({length:100},(_,i)=>{
             const rank=offset+i+1
-            return {rank_position:rank,user_id:rank===280?sub:'speed-'+rank,
-              username:rank===280?'AeroPilot':'Runner'+rank,
+            // One return to the app swaps the leaders. The viewer overtakes
+            // two neighbours, while every other row keeps its original ID.
+            const runner=recordUpdate?({1:2,2:1,278:280,279:278,280:279}[rank]??rank):rank
+            return {rank_position:rank,user_id:runner===280?sub:'speed-'+runner,
+              username:runner===280?'AeroPilot':'Runner'+runner,
               metric_value:rank<280?5+(280-rank)/50:5-(rank-280)/300,races_count:8,wins_count:4}
           })
-          return send({total:1000,revision:'b'.repeat(32),rows})
+          return send({total:1000,revision:(recordUpdate?'c':'b').repeat(32),rows})
         }
         if(path.endsWith('/list_runnit_sprint_page')){
           if(regions||regionsOff){
@@ -117,10 +121,14 @@ try {
           offsets.push(args.p_offset)
           const rows=Array.from({length:Math.min(100,total-args.p_offset)},(_,i)=>{
             const n=args.p_offset+i+1
-            return {rank_position:n,user_id:n===own?sub:'user-'+n,username:n===own?'AeroPilot':names[n-1]??'Run'+n,
-              metric_value:8100+13*(n-1),races_count:1,wins_count:1,look:!pinned&&n<=3&&leaders[n-1]?encodePodiumLook(leaders[n-1]):null}
+            // Only the viewer improves. The previous winner keeps the same id, time and shared look.
+            const overtaken=medals&&own===1&&n===2
+            const other=overtaken?1:n
+            const ms=medals&&own===1&&n<=2?8100+13*(n-2):8100+13*(n-1)
+            return {rank_position:n,user_id:n===own?sub:'user-'+other,username:n===own?'AeroPilot':names[other-1]??'Run'+other,
+              metric_value:ms,races_count:1,wins_count:1,look:!pinned&&n<=3&&leaders[n-1]?encodePodiumLook(leaders[n-1]):null}
           })
-          return send({total,rows,revision:'a'.repeat(32)})
+          return send({total,rows,revision:(medals&&own===1?'d':'a').repeat(32)})
         }
         if(path.endsWith('/runnit_podium_look') && args.p_user_id===sub){
           if(args.p_action==='share')published=args.p_look
@@ -497,7 +505,7 @@ try {
       assert.equal(await speed.locator('.soc-versus').count(),0)
       assert.equal(await speed.locator('.podium-place').count(),3)
       const ownPlace=page.getByRole('button',{name:/Zu deinem Rang 280/})
-      assert.match(await ownPlace.textContent(),/#280.*AeroPilot.*18,0 km\/h/)
+      assert.match(await ownPlace.textContent(),/#280.*AeroPilot.*18,00 km\/h/)
       const stage=speed.locator('.ranking-podium')
       const top=(await stage.boundingBox()).y
       const bottom=(await ownPlace.boundingBox()).y
@@ -505,8 +513,8 @@ try {
       await ownPlace.tap()
       await capture('country-mine')
       const ahead=speed.locator('[data-rank="279"]'),self=speed.locator('[data-rank="280"]')
-      assert.match(await ahead.textContent(),/Runner279.*18,1 km\/h/)
-      assert.match(await self.textContent(),/AeroPilot.*18,0 km\/h/)
+      assert.match(await ahead.textContent(),/Runner279.*18,07 km\/h/)
+      assert.match(await self.textContent(),/AeroPilot.*18,00 km\/h/)
       const podiumBox=await stage.boundingBox()
       assert.ok(Math.abs(top-podiumBox.y)<1 && Math.abs(bottom-(await ownPlace.boundingBox()).y)<1)
       assert.ok((await ahead.boundingBox()).y>=podiumBox.y+podiumBox.height)
@@ -517,6 +525,47 @@ try {
       const last=await speed.locator('[data-rank="1000"]').boundingBox()
       assert.ok(last.y>=podiumBox.y+podiumBox.height && last.y+last.height<=bottom+1)
       assert.ok(Math.abs(top-(await stage.boundingBox()).y)<1 && Math.abs(bottom-(await ownPlace.boundingBox()).y)<1)
+      assert.equal(await page.locator('.rank-change').count(),0)
+      recordUpdate=true
+      await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+      const climbed=page.getByRole('button',{name:/Zu deinem Rang 278.*2 Plätze gestiegen/})
+      await climbed.waitFor()
+      assert.match(await climbed.textContent(),/#278.*AeroPilot.*18,14 km\/h/)
+      const change=async(rank,direction,count)=>{
+        const icon=speed.locator('[data-rank="'+rank+'"] .rank-change')
+        assert.equal(await icon.getAttribute('data-up'),String(direction))
+        assert.equal(await icon.textContent(),String(count))
+      }
+      await change(1,true,1)
+      await change(2,false,1)
+      await change(278,true,2)
+      await change(279,false,1)
+      await change(280,false,1)
+      assert.equal(await page.locator('.rank-change').count(),6)
+      for(const [width,height] of [[390,844],[320,568],[440,956]]){
+        await page.setViewportSize({width,height})
+        await page.waitForTimeout(300)
+        await climbed.tap()
+        await capture('movement-'+width)
+        const up=speed.locator('[data-rank="278"]')
+        const box=await up.boundingBox()
+        const podiumBox=await stage.boundingBox()
+        const bottom=await climbed.boundingBox()
+        assert.ok(box.y>=podiumBox.y+podiumBox.height-1 && box.y+box.height<=bottom.y+1,'Own place obscured at '+width)
+        for(const row of [up,climbed,speed.locator('[data-rank="279"]')]){
+          assert.ok(await row.evaluate(el=>{
+            const name=el.querySelector('.soc-grow b')??el.querySelector('bdi')
+            return el.scrollWidth<=el.clientWidth+1 && name.clientWidth>38 &&
+              name.scrollWidth<=name.clientWidth+1
+          }),
+            'Name, result or change clipped at '+width)
+        }
+      }
+      await page.setViewportSize(viewport)
+      await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+      await page.locator('.ranking-self .rank-change').waitFor({state:'detached'})
+      await page.getByRole('button',{name:/Zu deinem Rang 278/}).waitFor()
+      assert.equal(await page.locator('.rank-change').count(),0,'An unchanged refresh must not repeat old movements')
       await page.locator('.record-filter').tap()
       await panel.getByRole('combobox',{name:/Kategorie/}).selectOption('times')
       await panel.locator('.record-done').tap()
@@ -529,6 +578,62 @@ try {
     }
     assert.deepEqual(errors,[])
     console.log('Direct regional ranking checks OK',regions?'enabled':'disabled',reads.length)
+  }else if(process.argv.includes('--fitting')){
+    const {collection}=await import('../src/street/motion/studio/collection.ts')
+    const {creatorOptions}=await import('../src/street/motion/creatorChoices.ts')
+    const {teamColors}=await import('../src/street/motion/studio/teamLook.ts')
+    const key=preferenceKey(sub,'runner'),legacy={...look,face:8,hair:1}
+    await page.evaluate(([key,kit])=>localStorage.setItem(key,JSON.stringify(kit)),[key,legacy])
+    await cdp.send('Emulation.setDeviceMetricsOverride',{...viewport,mobile:true,deviceScaleFactor:2})
+    await page.goto(origin+'/runner')
+    const button=name=>page.getByRole('button',{name,exact:true})
+    const saved=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key)
+    const apply=button('Runner übernehmen')
+    await page.locator('.kit-canvas[data-team=Zoe]:visible').waitFor({timeout:60000})
+    await button('Look speichern').waitFor()
+    await page.locator('.kit-render-panel').waitFor({state:'hidden',timeout:60000})
+    await button('Meine Looks').tap()
+    await button('Zufalls-Runner mit neuer Identität').tap()
+    // Read the active studio program, never a catalogue thumbnail. The old
+    // combination cannot be drawn by a new roll on this model.
+    async function identity(outfit){
+      await apply.waitFor()
+      assert.ok(await apply.isEnabled())
+      await unobstructed('.kit-actions .aero-cta')
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+      return page.locator('.kit-canvas:visible').evaluate((canvas,expected)=>{
+        const gl=canvas.getContext('webgl2'),program=gl.getParameter(gl.CURRENT_PROGRAM)
+        const uniform=name=>gl.getUniform(program,gl.getUniformLocation(program,name))
+        const [hair,face,build,accessory]=uniform('features')
+        const [top,legs,shoes]=uniform('outfit')
+        if(expected&&Object.entries({top,legs,shoes,accessory}).some(([k,v])=>expected[k]!==v))
+          throw Error('Unexpected fitting on the live runner')
+        const rgb=name=>[...uniform(name)].map(c=>Math.round(c*255))
+        return {model:uniform('model'),hair,face,build,skin:rgb('skinColor'),tint:rgb('hairColor')}
+      },outfit)
+    }
+    const candidate=await identity()
+    assert.equal(candidate.model,1)
+    for(const field of ['hair','face'])assert.ok(creatorOptions(1,field).includes(candidate[field]))
+    await button('Kleidung mischen').tap()
+    assert.deepEqual(await identity(),candidate)
+    for(const [name,file] of [['Sunset Club','01-sunset-club'],['Midnight Jam','02-midnight-jam'],['Coastline','03-coastline']]){
+      await button(name).tap()
+      assert.deepEqual(await identity(collection.find(set=>set.name===name).outfit),candidate)
+      assert.deepEqual(await saved(),legacy)
+      await capture(file)
+    }
+    await apply.tap()
+    assert.deepEqual(await saved(),legacy)
+    await button('Look speichern').tap({timeout:60000})
+    await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
+    const kit=await saved(),colors=teamColors(kit)
+    const rgb=value=>(value??'#000000').slice(1).match(/../g).map(c=>parseInt(c,16))
+    const {model,hair,face,build}=kit
+    assert.deepEqual({model,hair,face,build,skin:rgb(colors.skin),tint:rgb(colors.hair)},candidate)
+    assert.deepEqual(kit,{...kit,...collection.find(set=>set.name==='Coastline').outfit})
+    assert.deepEqual(errors,[])
+    console.log('Creator fitting OK',candidate,'three sets and explicit save')
   }else if(savedLook){
     // Switch the body and save an unmistakable local look. Capture the
     // notification synchronously, before any navigation or second render.
@@ -670,9 +775,27 @@ try {
     await verify(true)
     await podium.screenshot({path:resolve(out,'compact.jpg'),quality:96})
     await capture('ranking-small')
-    await page.setViewportSize({width:440,height:956})
+    assert.equal(await page.locator('.rank-change').count(),0)
     leaders.splice(0,2,leaders[1],leaders[0])
+    own=1
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+    await page.getByRole('button',{name:/Zu deinem Rang 1.*1 Platz gestiegen/}).waitFor()
+    await podium.locator('.podium-champion[data-model="1"]').waitFor({timeout:60000})
+    await podium.locator('.podium-pose').nth(2).waitFor({timeout:60000})
+    await podium.locator('.podium-pose').evaluateAll(nodes=>Promise.all(nodes.map(el=>el.decode())))
+    assert.equal(await podium.locator('.rank-change').count(),2)
+    for(const [rank,up] of [[1,true],[2,false]]){
+      const icon=podium.locator('[data-place="'+rank+'"] .rank-change')
+      assert.equal(await icon.getAttribute('data-up'),String(up))
+      assert.equal(await icon.textContent(),'1')
+    }
+    for(const [width,height] of [[320,568],[390,844],[440,956]]){
+      await page.setViewportSize({width,height})
+      await capture('climb-'+width)
+      await verify(true)
+    }
     await ceremony('gold-alt',1)
+    assert.equal(await page.locator('.rank-change').count(),0)
     leaders.fill(null)
     own=280
     await ceremony('initials',null)
@@ -694,6 +817,21 @@ try {
       location:{type:'Point',coordinates:[center.longitude+64/(111195*Math.cos(center.latitude*Math.PI/180)),center.latitude+64/111195]},
       created_at:new Date().toISOString(),expires_at:new Date(Date.now()+3600000).toISOString()
     }]:[]
+    if(eventGroup){
+      // The outside flags are more than one badge width apart. Both fit
+      // under the host's middle badge, which arrives second in the feed.
+      const hosts=['10000000-0000-4000-8000-000000000002',sub,'10000000-0000-4000-8000-000000000003']
+      const start=offers[0]
+      offers.splice(0,1,...[8,25,42].map((east,i)=>({...start,
+        id:'30000000-0000-4000-8000-00000000000'+(i+1),host_user_id:hosts[i],
+        location:{type:'Point',coordinates:[center.longitude+east/(111195*Math.cos(center.latitude*Math.PI/180)),center.latitude+64/111195]}
+      })))
+      await context.route(service+'/rest/v1/users**',route=>{
+        const req=route.request()
+        if(req.method()!=='GET'||!new URL(req.url()).searchParams.get('id')?.startsWith('in.('))return route.fallback()
+        return route.fulfill({json:hosts.map((id,i)=>({id,username:['NeonRush','AeroPilot','Skyline'][i]}))})
+      })
+    }
     const fixes=[]
     if(eventFlight)page.on('request',req=>{
       const {pathname}=new URL(req.url())
@@ -762,7 +900,56 @@ try {
     assert.ok(district.buildings>0)
     await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
     await page.locator('.runnit-gl-gps:not([data-warning])').waitFor()
-    if(eventFlight){
+    if(eventGroup){
+      const live='button.runnit-gl-run.event-beacon:not(.is-demo)'
+      const group=page.locator(live+'.is-own.is-run-group[data-group-count="3"]')
+      const separate=page.locator(live+':not(.is-run-group):visible')
+      const verifyGroup=async()=>{
+        await group.waitFor({timeout:8000})
+        assert.equal(await page.locator(live+':visible').count(),1)
+        assert.equal(await group.locator('.runnit-gl-run-group-count').textContent(),'3')
+      }
+      await verifyGroup()
+      await capture('event-group')
+      await group.tap()
+      await separate.nth(2).waitFor({timeout:8000})
+      await capture('event-split')
+      const flags=await separate.evaluateAll(buttons=>buttons.map(button=>{
+        const b=button.querySelector('.event-beacon-lens').getBoundingClientRect()
+        const x=b.left+b.width/2,y=b.top+b.height/2
+        return {x,own:button.classList.contains('is-own'),hit:button.contains(document.elementFromPoint(x,y))}
+      }).sort((a,b)=>a.x-b.x))
+      assert.deepEqual(flags.map(f=>f.own),[false,true,false])
+      assert.ok(flags.every(f=>f.hit),'Every individual flag must be tappable '+JSON.stringify(flags))
+      assert.equal(await page.locator('.runnit-gl-race-popup').count(),0)
+      // Use the real zoom control from MapLibre with a stationary pointer.
+      // The group itself should get smaller, its hit area should not.
+      const canvas=page.locator('.runnit-gl-canvas .maplibregl-canvas')
+      await canvas.press('Shift+Minus')
+      await verifyGroup()
+      await canvas.press('Shift+Minus')
+      await canvas.press('Minus')
+      await page.waitForFunction(selector=>{
+        const b=document.querySelector(selector)?.getBoundingClientRect()
+        return b && b.width>0 && b.width<18
+      },live+'.is-own.is-run-group',{timeout:8000})
+      await capture('event-group-distant')
+      const target=await group.evaluate(button=>{
+        const box=button.getBoundingClientRect()
+        const x=box.x+box.width/2,y=box.y+box.height/2
+        return {x,y,width:box.width,covered:[[21,0],[-21,0],[0,21],[0,-21]].every(([dx,dy])=>
+          button.contains(document.elementFromPoint(x+dx,y+dy)))}
+      })
+      assert.ok(target.width<18 && target.covered,'44px group target '+JSON.stringify(target))
+      await page.touchscreen.tap(target.x+18,target.y)
+      await page.waitForFunction(({selector,width})=>
+        document.querySelector(selector)?.getBoundingClientRect().width>width+5,
+        {selector:live+'.is-own',width:target.width},{timeout:8000})
+      assert.equal(await page.locator('.runnit-gl-race-popup').count(),0)
+      assert.ok(fixes.length && fixes.every(([lat,lng])=>lat===center.latitude && lng===center.longitude))
+      assert.deepEqual(errors,[])
+      console.log('Event group, separate flags and edge tap OK',flags,target)
+    }else if(eventFlight){
       const flag=page.locator('button.runnit-gl-run.event-beacon:not(.is-demo)'+(ownEvent?'.is-own':':not(.is-own)'))
       const popup=page.locator('.runnit-gl-race-popup')
       await flag.waitFor()
