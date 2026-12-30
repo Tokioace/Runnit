@@ -51,9 +51,44 @@ export async function sprintPodiumLooks(client:Pick<SupabaseClient,'rpc'>,distan
 async function readSprint(client:Pick<SupabaseClient,'rpc'>,viewer:string|undefined,distance:SprintDistance,
   signal:AbortSignal,region:SprintRegion,session:AbortSignal|undefined,mode:'all'|'podium'):Promise<PublicStandings> {
   if(!isSprintDistance(distance))throw invalid();
+  const {scores,total}=await readPages<PublicStandings['scores'][number]>(client,{distance},signal,region,session,mode,
+    row=>{
+      const {user_id:id,rank_position:rank,username:name,metric_value:ms}=row;
+      if(!Number.isSafeInteger(ms) || ms<=0 || (rank>3 && row.look!==null))throw invalid();
+      const look=decodePodiumLook(row.look);
+      return {id,rank,name,ms,...(look?{look}:{})};
+    },(a,b)=>a.ms<=b.ms);
+  return {scores,total,mine:viewer?scores.find(row=>row.id===viewer):undefined};
+}
+
+export type RecordMetric='wins'|'duels'|'streak'|'speed'|'acceleration';
+type PageRow={
+  user_id:string;rank_position:number;username:string;races_count:number;wins_count:number;metric_value:number;look?:unknown;
+};
+export type RankedRecord=Omit<PageRow,'metric_value'|'look'>&{value:number};
+
+// A public sprint outfit is consent for that podium only. Record categories
+// carry ranking data, never private images or a copy of the sprint look.
+export async function recordPages(client:Pick<SupabaseClient,'rpc'>,metric:RecordMetric,signal:AbortSignal,
+  region:SprintRegion=globalRegion,session?:AbortSignal):Promise<RankedRecord[]> {
+  const {scores}=await readPages<RankedRecord>(client,{metric},signal,region,session,'all',row=>{
+    const {user_id,username,rank_position,metric_value:value,races_count,wins_count}=row;
+    if('look' in row || !Number.isFinite(value) || value<0 ||
+      (metric==='speed' && (value<=0 || value>15)) ||
+      (metric==='acceleration' && (value<=0 || value>60)) ||
+      (metric==='wins' && value!==wins_count) || (metric==='duels' && value!==races_count) ||
+      (metric==='streak' && (!Number.isSafeInteger(value) || value>wins_count)))throw invalid();
+    return {user_id,username,rank_position,value,races_count,wins_count};
+  },(a,b)=>a.value>=b.value);
+  return scores;
+}
+
+async function readPages<T>(client:Pick<SupabaseClient,'rpc'>,board:{distance:SprintDistance}|{metric:RecordMetric},
+  signal:AbortSignal,region:SprintRegion,session:AbortSignal|undefined,mode:'all'|'podium',
+  decode:(row:PageRow)=>T,ordered:(previous:T,next:T)=>boolean) {
   if(signal.aborted || session?.aborted)throw Error('Request aborted');
-  const read=async (request:AbortSignal):Promise<PublicStandings>=>{
-    const scores:PublicStandings['scores']=[];
+  const read=async (request:AbortSignal)=>{
+    const scores:T[]=[];
     const ids=new Set<string>();
     let revision:string|undefined, total=0;
     // A failed page must also retire its peers, without aborting the caller
@@ -62,9 +97,11 @@ async function readSprint(client:Pick<SupabaseClient,'rpc'>,viewer:string|undefi
     const stop=()=>pending.abort();
     const page=async (offset:number)=>{
       if(pending.signal.aborted)throw invalid();
-      const {data,error}=await client.rpc('list_runnit_sprint_page',{
-        p_distance_m:distance,p_offset:offset,p_scope:region.p_scope,p_country:region.p_country,p_city:region.p_city,
-      }).abortSignal(pending.signal);
+      const args={p_offset:offset,p_scope:region.p_scope,p_country:region.p_country,p_city:region.p_city};
+      const rpc='distance' in board
+        ? client.rpc('list_runnit_sprint_page',{...args,p_distance_m:board.distance})
+        : client.rpc('list_runnit_record_page',{...args,p_metric:board.metric});
+      const {data,error}=await rpc.abortSignal(pending.signal);
       if (pending.signal.aborted || error || !data || !Array.isArray(data.rows) ||
         !Number.isSafeInteger(data.total) || data.total<0 ||
         typeof data.revision!=='string' || !/^[0-9a-f]{32}$/.test(data.revision) ||
@@ -79,14 +116,13 @@ async function readSprint(client:Pick<SupabaseClient,'rpc'>,viewer:string|undefi
         if(!Number.isSafeInteger(row?.rank_position))throw invalid();
         return {...row,rank_position:row.rank_position-offset};
       }),size);
-      const entries:PublicStandings['scores']=[];
+      const entries:T[]=[];
       for(const row of rows) {
-        const {user_id:id,rank_position:rank,username:name,metric_value:ms}=row;
-        if(rank!==offset+entries.length+1 || ids.has(id) || !Number.isSafeInteger(ms) || ms<=0 ||
-           (entries.length>0 && entries[entries.length-1].ms>ms) || (rank>3 && row.look!==null)) throw invalid();
-        const look=decodePodiumLook(row.look);
-        ids.add(id);
-        entries.push({id,rank,name,ms,...(look?{look}:{})});
+        if(row.rank_position!==offset+entries.length+1 || ids.has(row.user_id))throw invalid();
+        const value=decode(row);
+        if(entries.length>0 && !ordered(entries[entries.length-1],value))throw invalid();
+        ids.add(row.user_id);
+        entries.push(value);
       }
       return entries;
     };
@@ -101,7 +137,7 @@ async function readSprint(client:Pick<SupabaseClient,'rpc'>,viewer:string|undefi
         const pages=await Promise.all(Array.from({length:count},(_,i)=>page(scores.length+i*size)));
         // Promise.all preserves offset order, even when replies arrive in reverse.
         for(const entries of pages){
-          if(scores[scores.length-1].ms>entries[0].ms)throw invalid();
+          if(!ordered(scores[scores.length-1],entries[0]))throw invalid();
           scores.push(...entries);
         }
       }
@@ -111,7 +147,7 @@ async function readSprint(client:Pick<SupabaseClient,'rpc'>,viewer:string|undefi
     } finally {
       request.removeEventListener('abort',stop);
     }
-    return {scores,total,mine:viewer?scores.find(row=>row.id===viewer):undefined};
+    return {scores,total};
   };
 
   // A new login can retire the session before the screen unmounts. Cancel

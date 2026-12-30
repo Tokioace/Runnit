@@ -30,7 +30,7 @@ test('compact public and private ranking notes wrap inside the scrolling results
   });
   assert.deepEqual(compact, new Set(['.account-rankings', '.account-records']));
   assert.match(screen, /<p className="soc-note">\{historyScope\}<\/p>/);
-  assert.match(screen, /<p className="soc-note">\{rows\.length>=fieldLimit&&<>Top \{fieldLimit\} · <\/>\}Öffentliche Rangliste .*Noch nicht manipulationssicher/);
+  assert.match(screen, /<p className="soc-note">\{fieldLimit!==undefined&&rows\.length>=fieldLimit&&<>Top \{fieldLimit\} · <\/>\}Öffentliche Rangliste .*Noch nicht manipulationssicher/);
 });
 
 test('rival summaries show recorded races and skip empty rows', () => {

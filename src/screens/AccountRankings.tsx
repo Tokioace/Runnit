@@ -235,8 +235,8 @@ const useBeforePaint=typeof window==='undefined'?useEffect:useLayoutEffect;
 // Only the fully verified list is windowed. Keep the podium, both ends of
 // the scroll range, the jump target and the focused row mounted at all times.
 const buffer=16;
-function useRankingRows(scores:PublicStandings['scores'],start:number,ownRank:number|undefined,comparing:boolean) {
-  const list=useRef<HTMLElement>(null);
+export function useRankingRows<T, E extends HTMLElement=HTMLElement>(scores:readonly T[],start:number,ownRank:number|undefined,comparing=false) {
+  const list=useRef<E>(null);
   const large=scores.length>300;
   // A comparison scrolls to the top. Retain the previous window so its
   // controls and the rows behind a fixed podium are ready on the way back.
@@ -303,7 +303,7 @@ function useRankingRows(scores:PublicStandings['scores'],start:number,ownRank:nu
     // A rotation may have shortened the visible field during comparison.
     if(!target.closest('.ranking-crown'))target.scrollIntoView({block:'nearest'});
   },[comparing,origin,large]);
-  const rows:Array<PublicStandings['scores'][number]|{offset:number;height:number}>=large?[]:scores.slice(start);
+  const rows:Array<T|{offset:number;height:number}>=large?[]:scores.slice(start);
   if(!large)return {list,rows,remember,restore};
   const ranges=[[start,start+buffer],[view.first,view.last],[scores.length-buffer,scores.length]];
   if(origin)ranges.push([origin.first,origin.last]);

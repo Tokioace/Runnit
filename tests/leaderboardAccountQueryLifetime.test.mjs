@@ -284,8 +284,8 @@ test('951 regional records check the eleventh time without adding a runner or gu
  function podium({leaders,time}){
   return leaders.map(place=>React.createElement('div',{key:place.id,'data-rank':place.rank},place.name,' · ',time(place)));
  }
- const Board=new Function('React','formatRaceSeconds','RaceCrest','Crown','RankingPodium',
-   compiled+'\nreturn Board;')(React,formatRaceSeconds,()=>null,()=>null,podium);
+ const Board=new Function('React','formatRaceSeconds','RaceCrest','Crown','RankingPodium','useRankingRows',
+   compiled+'\nreturn Board;')(React,formatRaceSeconds,()=>null,()=>null,podium,(rows,start)=>({rows:rows.slice(start)}));
  const load=new Function('supabase','userId','setBoard','assertLeaderboardRows','legacyTotals','regional','withRequestDeadline',
    "const active=true,controller={},tab='records',metric='times',distance=50,boardKey='test',regionArgs={p_scope:'city'};"+
    'return async()=>{'+rankingRead(src)+'}');

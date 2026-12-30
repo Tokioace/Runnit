@@ -90,12 +90,16 @@ try {
           return send({ok:true,requests:0,plans:0,unread:1,latest_us:1798560000000000,threads:[],
             ...(args.p_action==='activity_preview'?{preview:'Bereit für 60 m?'}:{})})
         if(path.endsWith('/list_beta_runnit_records'))return send([])
-        if(regions && path.endsWith('/list_beta_runnit_regional_records')){
-          assert.deepEqual(args,{p_metric:'speed',p_distance_m:50,p_limit:100,p_scope:'country',p_country:'DE',p_city:null})
-          const scores=Array.from({length:100},(_,i)=>({
-            rank_position:i+1,user_id:'speed-'+i,username:'Runner'+(i+1),metric_value:10-i/25,races_count:8,wins_count:4,
-          }))
-          return send([...scores,{rank_position:280,user_id:sub,username:'AeroPilot',metric_value:5,races_count:5,wins_count:3}])
+        if(regions && path.endsWith('/list_runnit_record_page')){
+          const offset=args.p_offset
+          assert.deepEqual(args,{p_metric:'speed',p_scope:'country',p_country:'DE',p_city:null,p_offset:offset})
+          const rows=Array.from({length:100},(_,i)=>{
+            const rank=offset+i+1
+            return {rank_position:rank,user_id:rank===280?sub:'speed-'+rank,
+              username:rank===280?'AeroPilot':'Runner'+rank,
+              metric_value:rank<280?5+(280-rank)/50:5-(rank-280)/300,races_count:8,wins_count:4}
+          })
+          return send({total:1000,revision:'b'.repeat(32),rows})
         }
         if(path.endsWith('/list_runnit_sprint_page')){
           if(regions||regionsOff){
@@ -482,20 +486,37 @@ try {
       await panel.getByRole('button',{name:'Land',exact:true}).tap()
       await panel.locator('.record-done').tap()
       await page.locator('.account-records .ranking-board h2').filter({hasText:/Deutschland/i}).waitFor()
-      // Other metrics may return the viewer separately, without the
-      // intervening places. Keep that rank visible but never offer a jump.
+      // Country records now keep a verified continuous field, including
+      // the person one place ahead of an owner outside the first page.
       await page.locator('.record-filter').tap()
       await panel.getByRole('combobox',{name:/Kategorie/}).selectOption('speed')
       await panel.locator('.record-done').tap()
       const speed=page.locator('.record-board')
-      await speed.locator('[data-rank="100"]').waitFor()
-      assert.equal(await speed.locator('.soc-row').count(),100)
-      assert.equal(await speed.locator('.soc-earned,.soc-versus').count(),0)
+      await speed.locator('[data-rank="1000"]').waitFor()
+      assert.ok(await speed.locator('.soc-row').count()<160,'The full field must be windowed')
+      assert.equal(await speed.locator('.soc-versus').count(),0)
       assert.equal(await speed.locator('.podium-place').count(),3)
-      const ownPlace=page.locator('.ranking-self')
-      assert.equal(await ownPlace.evaluate(el=>el.tagName),'DIV')
+      const ownPlace=page.getByRole('button',{name:/Zu deinem Rang 280/})
       assert.match(await ownPlace.textContent(),/#280.*AeroPilot.*18,0 km\/h/)
+      const stage=speed.locator('.ranking-podium')
+      const top=(await stage.boundingBox()).y
+      const bottom=(await ownPlace.boundingBox()).y
       await capture('country-speed')
+      await ownPlace.tap()
+      await capture('country-mine')
+      const ahead=speed.locator('[data-rank="279"]'),self=speed.locator('[data-rank="280"]')
+      assert.match(await ahead.textContent(),/Runner279.*18,1 km\/h/)
+      assert.match(await self.textContent(),/AeroPilot.*18,0 km\/h/)
+      const podiumBox=await stage.boundingBox()
+      assert.ok(Math.abs(top-podiumBox.y)<1 && Math.abs(bottom-(await ownPlace.boundingBox()).y)<1)
+      assert.ok((await ahead.boundingBox()).y>=podiumBox.y+podiumBox.height)
+      const mine=await self.boundingBox()
+      assert.ok(mine.y+mine.height<=bottom)
+      await page.getByRole('scrollbar').press('End')
+      await capture('country-end')
+      const last=await speed.locator('[data-rank="1000"]').boundingBox()
+      assert.ok(last.y>=podiumBox.y+podiumBox.height && last.y+last.height<=bottom+1)
+      assert.ok(Math.abs(top-(await stage.boundingBox()).y)<1 && Math.abs(bottom-(await ownPlace.boundingBox()).y)<1)
       await page.locator('.record-filter').tap()
       await panel.getByRole('combobox',{name:/Kategorie/}).selectOption('times')
       await panel.locator('.record-done').tap()
