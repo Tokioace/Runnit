@@ -5,6 +5,8 @@ type Rect = {left:number;top:number;right:number;bottom:number};
 type Placement = XY & {name:string; angle:number; score:number; box:Rect; section:string; kept:boolean};
 type Anchor = XY & {section:string};
 type StreetLayer = Extract<LayerSpecification,{type:'symbol'}>;
+type RoadPart={line:number[][];points:XY[];source:string;name:string;length:number;penalty:number};
+type End={part:RoadPart;first:boolean};
 
 // Liberty also uses transportation_name for route shields. Their icons,
 // route numbers and zoom-dependent placement must not be changed.
@@ -32,23 +34,45 @@ export function selectStreetNames(options:Placement[],reserved:Rect[],limit:numb
   return [...chosen.values()];
 }
 
+// Real street geometry often has a vertex every few metres. Find enough
+// room on one continuous line without letting text cut across a corner.
+// Check the projection at rest only, with bounded work per vertex.
+function labelEnd(points:XY[],start:number,length:number){
+  const a=points[start];
+  for(let end=start+1;end<points.length && end<=start+24;end++){
+    const dx=points[end].x-a.x,dy=points[end].y-a.y,d=Math.hypot(dx,dy);
+    if(!Number.isFinite(d))return;
+    if(d<length)continue;
+    let previous=0;
+    for(let i=start+1;i<end;i++){
+      const x=points[i].x-a.x,y=points[i].y-a.y;
+      const along=x*dx+y*dy;
+      if(along<previous || along>d*d || Math.abs(x*dy-y*dx)>Math.min(5,length*.04)*d)return;
+      previous=along;
+    }
+    return end;
+  }
+}
+
 // Work in screen pixels. A projected line can extend far past the screen
 // edges, so test several centres on the visible part instead of its midpoint.
 function candidates(out:Placement[],points:XY[],name:string,length:number,area:Rect,penalty:number,
-  source:string,line:number[][],anchor?:Anchor){
+  source:string,line:number[][],anchor?:Anchor,join?:number){
   const cx=area.right/2,cy=(area.top+area.bottom)/2;
   const compact=area.bottom-area.top<240;
   const padX=compact?2:10,padY=compact?2:13;
   for(let i=1;i<points.length;i++){
-    const a=points[i-1],b=points[i];
+    if(join!==undefined&&i>join)break;
+    const end=labelEnd(points,i-1,length);
+    if(end===undefined||(join!==undefined&&end<=join))continue;
+    const a=points[i-1],b=points[end];
     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
-    if(!Number.isFinite(d) || d<length)continue;
     const angle=angleOf(dx,dy);
     const w=(Math.abs(dx)*length+Math.abs(dy)*15)/d/2;
     const h=(Math.abs(dy)*length+Math.abs(dx)*15)/d/2;
     const mid=((cx-a.x)*dx+(cy-a.y)*dy)/d;
     const radius=length/2;
-    const section=source+'|'+line[i-1]+'|'+line[i];
+    const section=source+'|'+line[i-1]+'|'+line[end];
     function offer(x:number,y:number,side:number,kept=false){
       if(x-w<area.left||y-h<area.top||x+w>area.right||y+h>area.bottom)return;
       out.push({name,x,y,angle,section,kept,box:{left:x-w-padX,right:x+w+padX,top:y-h-padY,bottom:y+h+padY},
@@ -70,6 +94,18 @@ function candidates(out:Placement[],points:XY[],name:string,length:number,area:R
       offer(x,y,side);
     }
   }
+}
+
+// Two named pieces can share an exact end node while retaining distinct
+// feature IDs. Only consider that seam for text, never for route geometry.
+function acrossJoin(out:Placement[],a:End,b:End,area:Rect,anchor?:Anchor){
+  if(a.part===b.part)return;
+  const tail=<T,>(v:T[])=>a.first?v.slice(0,25).reverse():v.slice(-25);
+  const head=<T,>(v:T[])=>b.first?v.slice(1,25):v.slice(-25,-1).reverse();
+  const {name,length,penalty,source}=a.part;
+  const left=tail(a.part.points);
+  candidates(out,left.concat(head(b.part.points)),name,length,area,penalty,
+    source+'+'+b.part.source,tail(a.part.line).concat(head(b.part.line)),anchor,left.length-1);
 }
 
 const mounted=new WeakMap<GLMap,()=>void>();
@@ -132,6 +168,7 @@ export function installStreetNames(map:GLMap,layers:StreetLayer[]) {
     const lng=map.getCenter().lng;
     const copies=map.getRenderWorldCopies();
     const lengths=new Map<string,number>();
+    const ends=new Map<string,End[]>();
     const view=[width,height,map.getZoom(),map.getBearing(),map.getPitch()].join('/');
     const anchors=new Map<string,Anchor>();
     if(camera===view)for(const [name,label] of labels){
@@ -151,11 +188,25 @@ export function installStreetNames(map:GLMap,layers:StreetLayer[]) {
       if(length>width*.66)continue;
       const lines=geometry.type==='LineString'?[geometry.coordinates]:geometry.type==='MultiLineString'?geometry.coordinates:[];
       for(const line of lines){
+        if(line.length<2)continue;
         const points=line.map(([x,y])=>map.project([copies?x+360*Math.round((lng-x)/360):x,y]));
-        candidates(options,points,name,length,area,layer.id.endsWith('-path')?75:layer.id.endsWith('-major')?0:30,
-          layer.id+'|'+id,line,anchors.get(name));
+        const penalty=layer.id.endsWith('-path')?75:layer.id.endsWith('-major')?0:30;
+        const source=layer.id+'|'+id;
+        candidates(options,points,name,length,area,penalty,source,line,anchors.get(name));
+        const part={points,line,name,length,penalty,source};
+        for(const first of [true,false]){
+          const index=first?0:line.length-1;
+          const {x,y}=points[index];
+          if(x<area.left||x>area.right||y<area.top||y>area.bottom)continue;
+          const key=layer.id+'|'+name+'|'+line[index];
+          const pair=ends.get(key);
+          if(pair)pair.push({part,first});
+          else ends.set(key,[{part,first}]);
+        }
       }
     }
+    for(const pair of ends.values())if(pair.length===2)
+      acrossJoin(options,pair[0],pair[1],area,anchors.get(pair[0].part.name));
     const root=surface.closest('.rt-map,.runnit-map-arcade')??surface;
     const tools=[...root.querySelectorAll('.rt-pin,.rt-start-pin,.rt-start-distance,.map-weather-switch,.rt-weather-source,.rt-locate,.rt-map-tools,.map-athlete,.runnit-gl-run,.map-compass,.runnit-gl-tilt-button,.maplibregl-ctrl-scale')];
     const orb=document.querySelector('.chat-orb');

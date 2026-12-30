@@ -47,8 +47,8 @@ function streetMap(t,editor=false){
     getCanvas:()=>canvas,getCanvasContainer:()=>surface,getLayer:()=>true,setLayoutProperty(){},
     getZoom:()=>state.zoom,getBearing:()=>state.bearing,getPitch:()=>state.pitch,isMoving:()=>false,
     getRenderWorldCopies:()=>false,getCenter:()=>({lng:0,lat:0}),
-    queryRenderedFeatures:()=>state.id==null?[]:[{id:state.id,properties:{name:'Parkallee'},layer:{id:'highway-name-major'},
-      geometry:{type:'LineString',coordinates:[[state.start,state.y],[state.end,state.y]]}}],
+    queryRenderedFeatures:()=>state.roads??(state.id==null?[]:[{id:state.id,properties:{name:'Parkallee'},layer:{id:'highway-name-major'},
+      geometry:state.geometry??{type:'LineString',coordinates:[[state.start,state.y],[state.end,state.y]]}}]),
     project:([x,y])=>({x:x+state.pan,y}),unproject:([x,y])=>[x-state.pan,y],
     on:(name,fn)=>{events[name]=fn},off(){}
   },[{id:'street',source:'streets'}])
@@ -63,6 +63,47 @@ function streetMap(t,editor=false){
   events.idle()
   return {state,pan,x,events}
 }
+
+test('a single label fits along a lightly curved street made entirely of short stretches',t=>{
+  const {state,pan,x}=streetMap(t)
+  state.geometry={type:'LineString',coordinates:[[140,300],[159,301],[179,302],[194,302],[212,301],[230,300]]}
+  pan(0)
+  const centre=x()
+  assert.ok(centre>=170&&centre<=200)
+  assert.deepEqual(pan(7),[centre+7,centre+7])
+  state.geometry.coordinates.reverse()
+  pan(0)
+  assert.ok(x()>=170&&x()<=200)
+})
+
+test('a label can cross an unambiguous exact join, never an offset, renamed or branching way',t=>{
+  const {state,pan,x}=streetMap(t)
+  const line=(id,a,b,name='Avenue')=>({id,properties:{name},layer:{id:'major'},
+    geometry:{type:'LineString',coordinates:[[a,300],[b,300]]}})
+  state.roads=[line(1,150,185),line(2,225,185)]
+  pan(0)
+  const centre=x()
+  assert.ok(centre>=180&&centre<=195)
+  assert.deepEqual(pan(8),[centre+8,centre+8])
+  for(const tails of [[line(2,185.01,225)],[line(2,185,225,'Weg')],[line(2,185,225),line(3,185,230)]]){
+    state.roads=[line(1,150,185),...tails]
+    pan(0)
+    assert.ok(Number.isNaN(x()))
+  }
+})
+
+test('street labels do not bridge a break, a sharp corner or a switchback',t=>{
+  const {state,pan,x}=streetMap(t)
+  for(const coordinates of [[[140,300],[180,300],[180,352]],
+    [[140,300],[179,300],[160,300],[204,300]],[[140,300],[167,311],[205,300]]]){
+    state.geometry={type:'LineString',coordinates}
+    pan(0)
+    assert.ok(Number.isNaN(x()))
+  }
+  state.geometry={type:'MultiLineString',coordinates:[[[140,300],[170,300]],[[172,300],[208,300]]]}
+  pan(0)
+  assert.ok(Number.isNaN(x()))
+})
 
 for(const editor of [false,true])test('street anchor follows small pans through moveend in '+(editor?'editor':'main map'),t=>{
   const {x,pan,state,events}=streetMap(t,editor)
