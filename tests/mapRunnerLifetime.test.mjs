@@ -130,6 +130,34 @@ for(const late of ['reject','resolve'])test('a replaced map load cannot hide the
   assert.equal(events.at(-1),'close')
 })
 
+test('a live night runner disappears in the first render after a different saved look is discovered on return',async()=>{
+  const app=marker(),levels=[]
+  const first=teamLook(0,false),newLook={...teamLook(1,false),face:6,hair:9}
+  app.relight(1)
+  app.render(first)
+  await flush()
+  app.opens[0].resolve({draw:(...args)=>levels.push(args[6]),close(){}})
+  await flush()
+  app.draw()
+  assert.ok(app.render())
+  app.document.dispatchEvent(new Event('pause'))
+  app.document.dispatchEvent(new Event('resume'))
+  // The replacement render commits before passive effect cleanup. A slow
+  // load must not expose the last frame of the previous model, even once.
+  assert.equal(app.render(newLook),false)
+  await flush()
+  assert.ok(app.opens[0].signal.aborted)
+  assert.equal(app.opens[1].look,newLook)
+  app.relight(.55)
+  app.opens[1].resolve({draw:(...args)=>levels.push(args[6]),close(){}})
+  await flush()
+  assert.equal(app.render(),false)
+  app.draw()
+  assert.ok(app.render())
+  assert.deepEqual(levels,[1,.55])
+  app.close()
+})
+
 test('a current map load failure still releases its request and leaves the fallback',async()=>{
   const app=marker()
   app.render(teamLook(0,false))

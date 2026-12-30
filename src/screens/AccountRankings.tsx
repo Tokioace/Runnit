@@ -352,11 +352,12 @@ export function RankedResults({board,distance,chosen,compare,closeComparison,sig
   const ahead=mine && mine.rank>3 && mine!==cutoff && !ties.has(mine.ms)
     ? scores.find(s=>s.rank===mine.rank-1 && !ties.has(s.ms)) : undefined;
   const rival=chosen ? rankedOpponent(board,chosen) : undefined;
-  // Only a freshly confirmed pair may resume. If the opponent moved,
-  // mount the new place so closing cannot focus the previous occupant.
-  const initial=rival && returnOrigin && rival.rank>leaders.length &&
-    (rival.rank<=returnOrigin.first || rival.rank>returnOrigin.last)
-    ? {first:rival.rank-buffer,last:rival.rank+buffer,offset:returnOrigin.offset}
+  // Going back from Profile restores the ticket without the scroll window.
+  // Mount the confirmed opponent's current place so closing can refocus it
+  // even when the previous window is gone or the opponent moved.
+  const initial=rival && rival.rank>leaders.length &&
+    (!returnOrigin || rival.rank<=returnOrigin.first || rival.rank>returnOrigin.last)
+    ? {first:rival.rank-buffer,last:rival.rank+buffer,offset:returnOrigin?.offset??0}
     : rival ? returnOrigin : undefined;
   const {list,rows,remember,restore}=useRankingRows(scores,leaders.length,mine?.rank,!!rival,initial);
   const select=(id:string)=>compare(id,remember());

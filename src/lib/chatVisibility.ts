@@ -7,7 +7,13 @@ export function visibleChatText(text:HTMLElement) {
     if(!r.width || !r.height)continue;
     // A long message may be taller than the viewport. Wait for its last
     // line, including when a short final word wraps below a long line.
-    const hit=text.ownerDocument.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    // On mobile, hit testing can still find text in the layout beyond
+    // the visible area after pinch zoom or opening the keyboard.
+    const x=r.left+r.width/2,y=r.top+r.height/2;
+    const viewport=window.visualViewport;
+    if(viewport && (x<viewport.offsetLeft || x>=viewport.offsetLeft+viewport.width ||
+       y<viewport.offsetTop || y>=viewport.offsetTop+viewport.height))return false;
+    const hit=text.ownerDocument.elementFromPoint(x,y);
     return text.contains(hit);
   }
   return false;
@@ -67,6 +73,8 @@ export function watchChatText<T extends {id:number}>(
   window.addEventListener('blur',interrupt,{signal});
   window.addEventListener('scroll',schedule,{signal,capture:true});
   window.addEventListener('resize',schedule,{signal});
+  window.visualViewport?.addEventListener('scroll',schedule,{signal});
+  window.visualViewport?.addEventListener('resize',schedule,{signal});
   // Removing a cover can reveal text without a scroll or focus event.
   // While covered or offscreen there is no animation loop.
   const overlays=new MutationObserver(schedule);

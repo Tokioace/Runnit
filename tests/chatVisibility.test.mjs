@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import {watchChatText} from '../src/lib/chatVisibility.ts'
 
 // Drive individual frames and document transitions without a real login.
-function view(t){
+function view(t,viewport){
   const login=new AbortController(),controller=new AbortController()
   let now=0,index=0,focus=true
   const frames=new Map(),reads=[]
-  const page=new EventTarget()
+  const page=Object.assign(new EventTarget(),{visualViewport:viewport})
   const doc=Object.assign(new EventTarget(),{visibilityState:'visible',hasFocus:()=>focus})
   let mutation
   const globals={
@@ -44,6 +44,38 @@ function view(t){
       for(const check of next)check()
     }}
 }
+
+test('zoom or a keyboard can hide a hit-tested line until the visual viewport moves back',t=>{
+  const viewport=Object.assign(new EventTarget(),{offsetLeft:0,offsetTop:0,width:30,height:2})
+  const v=view(t,viewport)
+  // Both last-line centres are at y=3 in the layout. elementFromPoint
+  // still hits those centres despite the smaller mobile viewport.
+  v.at(0)
+  v.at(1450)
+  assert.deepEqual(v.reads,[])
+  assert.equal(v.frames.size,0)
+  viewport.height=5
+  viewport.dispatchEvent(new Event('resize'))
+  v.at(1500)
+  v.at(2680)
+  viewport.offsetLeft=16
+  viewport.dispatchEvent(new Event('scroll'))
+  v.at(2700)
+  assert.deepEqual(v.reads,[2])
+  viewport.offsetTop=6
+  viewport.offsetLeft=0
+  viewport.dispatchEvent(new Event('scroll'))
+  v.at(2800)
+  v.at(4050)
+  assert.deepEqual(v.reads,[2])
+  viewport.offsetTop=0
+  viewport.dispatchEvent(new Event('scroll'))
+  v.at(4100)
+  v.at(5299)
+  assert.deepEqual(v.reads,[2])
+  v.at(5300)
+  assert.deepEqual(v.reads,[2,1])
+})
 
 test('each last line needs its own 1200 ms even when an overlay changes without scrolling',t=>{
   const v=view(t)

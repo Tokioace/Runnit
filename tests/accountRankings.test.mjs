@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { StaticRouter } from 'react-router-dom'
 import ts from 'typescript'
 import { rankingMovement } from '../src/lib/rankingMovement.ts'
+import { rankingSelection, selectedRival } from '../src/lib/rankingSelection.ts'
 import { teamLook } from '../src/street/motion/settings.ts'
 
 // Render the production UI without browser portrait storage or live network.
@@ -259,6 +260,27 @@ test('10,000 places keep a continuous range, the direct target and a distant com
   assert.doesNotMatch(html,/Run5000|private-/)
   assert.match(show(rows[4999].id),/Run5000.*3,00 s zurück.*10000 Runner/)
   assert.match(show(rows[4998].id),/Run4999.*3,001 s zurück.*10000 Runner/)
+})
+
+test('returning from Profile without scroll state mounts the verified comparison button even far from my rank',()=>{
+  const rows=Array.from({length:1000},(_,i)=>({id:'private-'+i,name:'Run'+(i+1),rank:i+1,ms:7000+i}))
+  const mine=rows[279],session=new AbortController()
+  const ticket=rankingSelection(session.signal,mine.id,60,rows[501].id)
+  // Browser Back restores the route ticket, but the prior panel and
+  // its scroll window were discarded when leaving the ranking menu.
+  const show=()=>render(h(RankedResults,{
+    board:{scores:rows,mine,total:rows.length},distance:60,compare:()=>{},closeComparison:()=>{},
+    chosen:selectedRival(session.signal,mine.id,60,ticket),
+  }))
+  const html=show()
+  assert.ok(html.includes('Vergleich schließen'))
+  assert.equal(html.match(/Mit Run502 vergleichen" aria-pressed="true"/g)?.length??0,1)
+  const places=[...html.matchAll(/data-rank="(\d+)"/g)].map(entry=>Number(entry[1]))
+  assert.ok(places.includes(280)&&places.includes(502))
+  assert.ok(places.length<150)
+  assert.equal(new Set(places).size,places.length)
+  session.abort()
+  assert.doesNotMatch(show(),/Run502|Vergleich schließen/)
 })
 
 test('a resumed comparison mounts the confirmed opponent at its new place and drops unavailable choices',()=>{

@@ -43,7 +43,10 @@ export default function MapRunner({map,anchor,location,accuracyMeters,userId,str
   const movement=useRef(stride);
   const wake=useRef<VoidFunction>();
   const [version,restart]=useState(0);
-  const [drawn,show]=useState(false);
+  // The portal reuses its canvas. Hide the last pose in the render that
+  // switches outfits, before passive cleanup retires the old device.
+  const [painted,show]=useState<typeof saved>();
+  const drawn=!!saved && painted===saved;
   const enabled=compass&&access==='enabled'&&!warning;
   useEffect(()=>{
     movement.current=warning?undefined:stride;
@@ -99,7 +102,7 @@ export default function MapRunner({map,anchor,location,accuracyMeters,userId,str
 
   useEffect(()=>{
     const node=canvas.current;
-    show(false);
+    show(undefined);
     if(!node||!saved)return;
     const controller=new AbortController();
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -118,7 +121,7 @@ export default function MapRunner({map,anchor,location,accuracyMeters,userId,str
       controller.abort();
       device?.close();
       device=undefined;
-      show(false);
+      show(undefined);
     }
     function draw(now:number){
       frame=0;
@@ -133,7 +136,7 @@ export default function MapRunner({map,anchor,location,accuracyMeters,userId,str
       try{
         device.draw(yaw,cycle,!reduced.matches&&running?running.speed:0,reduced.matches?0:Math.sin(now*.00195),bearing,map.getPitch(),night);
       }catch{release();return;}
-      show(true);
+      show(saved);
       if(!reduced.matches)timer=window.setTimeout(schedule,running?26:110);
     }
     function schedule(){
