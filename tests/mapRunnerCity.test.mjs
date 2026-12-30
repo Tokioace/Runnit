@@ -349,12 +349,34 @@ test('tilt and style teardown stop skyline work, repeated idle does not start a 
   assert.equal(listeners.size,0)
 })
 
+test('tracking fixes while flat, zoomed out or without a skyline never requests a city frame',()=>{
+  let pitch=0,zoom=16,present=true
+  const map={
+    getLayer:id=>present && id===SKYLINE_ID,
+    getPitch:()=>pitch,getZoom:()=>zoom,
+    getCanvas:()=>({clientWidth:320,clientHeight:568}),
+    project:()=>({x:100,y:284}),
+    triggerRepaint(){assert.fail('unnecessary city frame')},
+  }
+  const track=()=>attachSkylineRunner(map,[9,47],{clientWidth:100})
+  const release=track()
+  pitch=46
+  assert.equal(skylineView(map).x,-60)
+  zoom=12
+  release()
+  track()()
+  zoom=16
+  present=false
+  track()()
+})
+
 test('building clearance follows the actual projected fix and the current model size, independently per map',()=>{
   let renders=0
   const camera={x:156,y:381}
   const coords=[10.237,48.761]
   const map={
     getCanvas:()=>({clientWidth:390,clientHeight:844}),
+    getLayer:id=>id===SKYLINE_ID,getPitch:()=>46,getZoom:()=>16,
     project:point=>{assert.deepEqual(point,coords);return camera},
     triggerRepaint:()=>renders++,
   }

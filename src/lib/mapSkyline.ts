@@ -10,14 +10,18 @@ const levels=16;
 // current canvas size, including compact viewports, rather than enlarging or
 // relocating the runner when a wall crosses its line of sight.
 const runners=new WeakMap<GLMap,{point:[number,number];node:HTMLCanvasElement}>();
+function repaintSkyline(map:GLMap){
+  // Keep the fix for the next tilt, but only redraw a visible skyline.
+  if(map.getLayer(SKYLINE_ID) && map.getPitch()>0 && map.getZoom()>=15)map.triggerRepaint();
+}
 export function attachSkylineRunner(map:GLMap,point:[number,number],node:HTMLCanvasElement){
   const entry={point,node};
   runners.set(map,entry);
-  map.triggerRepaint();
+  repaintSkyline(map);
   return ()=>{
     if(runners.get(map)===entry){
       runners.delete(map);
-      map.triggerRepaint();
+      repaintSkyline(map);
     }
   };
 }

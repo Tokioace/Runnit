@@ -270,9 +270,31 @@ export function installCommunityLayers(map: GLMap) {
   map.moveLayer(COMMUNITY_GPS_LAYER, COMMUNITY_SINGLE_HALO_LAYER);
 }
 
+// A timestamp-only GPS update can expire a proximity badge. Compare the
+// resulting points, not the fix. MapLibre exposes its current data directly
+// in serialize(), so this keeps no second copy of positions across styles.
+function syncPoints(map:GLMap,id:string,next:ReturnType<typeof buildCommunityCollections>['real']) {
+  const source=map.getSource<GeoJSONSource>(id);
+  if(!source)return;
+  const current=source.serialize().data;
+  if(typeof current!=='string' && current.type==='FeatureCollection' &&
+    current.features.length===next.features.length && next.features.every(({geometry,properties},i)=>{
+      const before=current.features[i];
+      return before.geometry?.type==='Point' &&
+        before.geometry.coordinates[0]===geometry.coordinates[0] &&
+        before.geometry.coordinates[1]===geometry.coordinates[1] &&
+        before.properties?.own===properties.own &&
+        before.properties.nearbyGps===properties.nearbyGps &&
+        before.properties.gpsInRadius===properties.gpsInRadius &&
+        before.properties.color===properties.color;
+    }))return;
+  // setData also rebuilds the cluster index and requests another map frame.
+  void source.setData(next);
+}
+
 export function syncCommunityLayers(map: GLMap, entries: readonly CommunityEntry[], gps: CommunityCoordinate | null) {
   const collections = buildCommunityCollections(entries, gps);
-  (map.getSource(COMMUNITY_REAL_SOURCE) as GeoJSONSource | undefined)?.setData(collections.real);
-  (map.getSource(COMMUNITY_DEMO_SOURCE) as GeoJSONSource | undefined)?.setData(collections.demo);
-  (map.getSource(COMMUNITY_GPS_SOURCE) as GeoJSONSource | undefined)?.setData(collections.gps);
+  syncPoints(map,COMMUNITY_REAL_SOURCE,collections.real);
+  syncPoints(map,COMMUNITY_DEMO_SOURCE,collections.demo);
+  syncPoints(map,COMMUNITY_GPS_SOURCE,collections.gps);
 }
