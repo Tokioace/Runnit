@@ -1,0 +1,86 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createAccountRankingsLoader} from '../src/db/homeStandings.ts'
+import {sprintPages,encodePodiumLook,decodePodiumLook} from '../src/db/sprintPages.ts'
+import {rankingMovement} from '../src/lib/rankingMovement.ts'
+import {choices} from '../src/street/motion/settings.ts'
+
+const look=Object.fromEntries(Object.entries(choices).map(([k,a])=>[k,a.length-1]))
+const slots=encodePodiumLook(look)
+const abort=()=>new AbortController()
+function fixture(total,edit=()=>{}) {
+  const calls=[]
+  const client={rpc(name,args) {
+    assert.equal(name,'list_runnit_sprint_page')
+    calls.push(args)
+    const start=args.p_offset
+    return {abortSignal:async signal=>{
+      assert.equal(signal.aborted,false)
+      const rows=Array.from({length:Math.min(100,total-start)},(_,i)=>{
+        const n=start+i+1
+        return {rank_position:n,user_id:'runner-'+n,username:'Runner '+n,metric_value:8100+13*n,
+          races_count:2,wins_count:1,look:n===2?slots:null}
+      })
+      const data={total,revision:'a'.repeat(32),rows}
+      edit(data,start)
+      return {data,error:null}
+    }}
+  }}
+  return {calls,client,load:createAccountRankingsLoader(client,true)}
+}
+
+test('the 280th place, direct target and public looks share one verified 291-runner board',async()=>{
+  const {load,calls}=fixture(291)
+  const {mine,scores,total}=await load('runner-280',60,abort().signal,abort().signal)
+  assert.equal(total,291)
+  assert.equal(scores.length,total)
+  assert.equal(mine,scores[279])
+  assert.equal(mine.rank,280)
+  assert.equal(mine.ms-scores[278].ms,13)
+  assert.deepEqual(scores[1].look,look)
+  assert.equal(scores[0].look,undefined)
+  assert.deepEqual(calls,[0,100,200].map(p_offset=>({p_offset,p_distance_m:60,p_city:null,p_country:null,p_scope:'global'})))
+})
+
+test('the page contract rejects changed, incomplete, duplicate, reordered or privately dressed rows',async()=>{
+  for(const tamper of [
+    d=>d.revision='b'.repeat(32), d=>d.total--, d=>d.rows.pop(), d=>d.rows.reverse(),
+    d=>d.rows[3].user_id='runner-1',d=>d.rows[0].metric_value=1,d=>d.rows[0].rank_position='101',
+    d=>d.rows[0].look=slots,d=>d.rows[0].races_count=0,d=>d.rows[0].wins_count=3
+  ]) {
+    const {load}=fixture(211,(data,start)=>{if(start===100)tamper(data)})
+    await assert.rejects(load('runner-1',60,abort().signal))
+  }
+})
+
+test('no account mutation, no new requests after abort, and no made-up place for unlisted runners',async()=>{
+  const task=abort(),session=abort()
+  const {load,calls}=fixture(201,()=>task.abort())
+  await assert.rejects(load('runner-4',60,task.signal))
+  session.abort()
+  await assert.rejects(load('runner-4',60,abort().signal,session.signal))
+  assert.equal(calls.length,1)
+  const empty=await fixture(0).load('runner-1',100,abort().signal)
+  assert.deepEqual(empty,{scores:[],total:0,mine:undefined})
+})
+
+test('scope is carried on every page, changes never cross a region or distance',async()=>{
+  const region={p_scope:'city',p_country:'DE',p_city:'osm:N:1'}
+  const {client,calls}=fixture(101)
+  const board=await sprintPages(client,'runner-1',50,abort().signal,region)
+  assert.deepEqual(calls,[0,100].map(p_offset=>({...region,p_offset,p_distance_m:50})))
+  const session=abort().signal
+  const compare=(s,d,b)=>rankingMovement(b,d,'runner-1',session,false,s)
+  compare('city-a',50,board)
+  const other={scores:[{...board.mine,rank:2}],total:2}
+  assert.equal(compare('city-b',50,other).size,0)
+  assert.equal(compare('city-a',60,other).size,0)
+  assert.equal(compare('city-a',50,other).get('runner-1'),-1)
+})
+
+test('look projection permits exactly twelve Creator indices',()=>{
+  assert.equal(decodePodiumLook(null),undefined)
+  assert.deepEqual(decodePodiumLook(slots),look)
+  for(const invalid of [undefined,{},[],slots.slice(1),[...slots,0],...slots.map((n,i)=>slots.with(i,n+1)),slots.with(1,.5),slots.with(0,-1),slots.with(0,'0')])
+    assert.throws(()=>decodePodiumLook(invalid))
+})

@@ -1,3 +1,4 @@
+import { podiumEnabled, sprintPages } from './sprintPages.ts';
 import type { Look } from '../street/motion/settings.ts';
 import { legacySprint60 } from '../lib/legacySprint60.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -16,17 +17,23 @@ export function createHomeStandingsLoader(supabase: PublicClient) {
   return createStandingsLoader(supabase,3);
 }
 
-export function createAccountRankingsLoader(supabase: PublicClient) {
-  return createStandingsLoader(supabase,100);
+export function createAccountRankingsLoader(supabase: PublicClient, extended=podiumEnabled) {
+  return createStandingsLoader(supabase,100,extended);
 }
 
-function createStandingsLoader(supabase: PublicClient, limit:3|100) {
+function createStandingsLoader(supabase: PublicClient, limit:3|100, extended=false) {
   return async (userId:string|undefined, distance:SprintDistance, signal:AbortSignal, session?:AbortSignal):Promise<PublicStandings> => {
     if (!isSprintDistance(distance)) throw Error('Ungültige Sprintdistanz.');
     const pending = userId && pendingConsentWrite(session);
     if (pending) {
       await pending;
       if (session?.aborted) throw Error('Sitzung beendet.');
+    }
+    if (extended && !legacySprint60(60)) {
+      if (session?.aborted) throw Error('Sitzung beendet.');
+      const board=await sprintPages(supabase,userId,distance,signal);
+      if (session?.aborted) throw Error('Sitzung beendet.');
+      return board;
     }
     // 951 uses historical race totals to break equal times. Read one
     // neighbour so a tie at the edge of the podium cannot award bronze.

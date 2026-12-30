@@ -2,13 +2,13 @@ import type { PublicStandings } from '../db/homeStandings.ts';
 import type { SprintDistance } from './sprintDistance.ts';
 
 type Snapshot = {legacy:boolean; full:boolean; ranks:Map<string,number>};
-type History = {viewer:string; boards:Map<SprintDistance,Snapshot>};
+type History = {viewer:string; boards:Map<string,Snapshot>};
 const sessions = new WeakMap<AbortSignal,History>();
 
 // Retain only public IDs and places for one sign-in. A runner absent from
 // either response, a new distance, or a changed ranking contract has no delta.
 export function rankingMovement(board:PublicStandings, distance:SprintDistance,
-  viewer?:string, session?:AbortSignal, legacy=false) {
+  viewer?:string, session?:AbortSignal, legacy=false, scope='global') {
   const changes = new Map<string,number>();
   if (!session || session.aborted || !viewer) return changes;
   let history = sessions.get(session);
@@ -19,7 +19,8 @@ export function rankingMovement(board:PublicStandings, distance:SprintDistance,
     history={viewer,boards:new Map()};
     sessions.set(session,history);
   }
-  const last = history.boards.get(distance);
+  const key=JSON.stringify([distance,scope]);
+  const last = history.boards.get(key);
   const full = board.total!==undefined;
   const previous = last?.legacy===legacy && last.full===full ? last.ranks : undefined;
   const ranks = new Map<string,number>();
@@ -31,6 +32,9 @@ export function rankingMovement(board:PublicStandings, distance:SprintDistance,
     if (before!==undefined && before!==rank) changes.set(id,before-rank);
     ranks.set(id,rank);
   });
-  history.boards.set(distance,{legacy,full,ranks});
+  history.boards.delete(key);
+  // Browsing cities must not build an unbounded in-memory travel history.
+  if(history.boards.size>=12) history.boards.delete(history.boards.keys().next().value!);
+  history.boards.set(key,{legacy,full,ranks});
   return changes;
 }

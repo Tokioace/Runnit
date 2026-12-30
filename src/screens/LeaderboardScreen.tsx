@@ -1,4 +1,8 @@
 import {legacySprint60} from '../lib/legacySprint60';
+import { RankedResults } from './AccountRankings';
+import { podiumEnabled, sprintPages } from '../db/sprintPages';
+import type { PublicStandings } from '../db/homeStandings';
+import { rankingMovement } from '../lib/rankingMovement';
 import { recordDestinations, recordPath, recordSelection, type RecordTab as PageTab } from '../lib/recordNavigation';
 import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
@@ -98,7 +102,9 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const personalOnly=legacyTotals && tab==='ladder';
  const [chosenMetric,setMetric]=useState<Metric>('times');
  const metric=legacyTotals?'times':chosenMetric;
- const [board,setBoard]=useState<{key:string;rows:BoardRow[];error:string|null}|null>(null);
+ const [board,setBoard]=useState<{key:string;rows:BoardRow[];error:string|null;
+   standings?:PublicStandings; changes?:ReadonlyMap<string,number>}|null>(null);
+ const [selected,setSelected]=useState<{key:string;id:string}>();
  const [consentResult,setConsentResult]=useState<{key:string;value:boolean|null}|null>(null);
  const [revision,setRevision]=useState(0);
  const [regionState,setRegionState]=useState(emptyRegionSelection);
@@ -245,6 +251,15 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
    try {
     const pending=userId && pendingConsentWrite(sessionSignal);
     if(pending){await pending;if(!active||sessionSignal?.aborted)return;}
+    if(podiumEnabled && !legacyTotals && tab==='records' && metric==='times'){
+     const standings=await sprintPages(supabase,portraitOwner??undefined,distance,controller.signal,
+       regional && regionArgs ? regionArgs : undefined);
+     if(!active || (portraitOwner && sessionSignal?.aborted)) return;
+     const scopeKey=regional && query?.scope!=='global'?JSON.stringify(regionArgs):'global';
+     const changes=rankingMovement(standings,distance,portraitOwner??undefined,sessionSignal,false,scopeKey);
+     setBoard({key:boardKey,rows:[],error:null,standings,changes});
+     return;
+    }
     if(tab==='ladder'&&eloEnabled){
      const response=await withRequestDeadline(signal=>(regional?supabase.rpc('list_beta_runnit_regional_elo',{p_limit:10,...regionArgs}):supabase.rpc('list_beta_runnit_elo',{p_limit:10})).abortSignal(signal),15000,controller.signal);
      if(!active)return;
@@ -323,7 +338,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const historyScope='Private Bilanz aus bis zu 150 geladenen Verlaufseinträgen.';
  const historyNotice=history.loading?<p role="status">Duelle laden …</p>:history.error?
    <div role="alert">{history.error}<button className="aero-button" onClick={history.refresh} type="button">Erneut laden</button></div>:null;
- return <Screen title="Street Rankings" scene="standings" className="account-records" back={back}
+ return <Screen title="Street Rankings" scene="standings" className={currentBoard?.standings?'account-records account-rankings':'account-records'} back={back}
    caption={tab==='rivals'
     ? <span className="ranking-period"><Users size={16} aria-hidden/>Duellbilanz</span>
     : <Link to={back}><Swords size={16} aria-hidden/>Zeitvergleich</Link>}>
@@ -398,10 +413,18 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
        <p role="status">Die 60-m-Rangliste wartet auf die Bestätigung des Servers.</p>
        <Link className="aero-button" to="/leaderboard?distance=60">60 m · Serverstatus</Link>
        <Link className="aero-cta" to="/races?distance=60&mode=solo">Zum 60-m-Training</Link>
-     </div> : <Board showTotals={!legacyTotals} regional={regional} title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
+     </div> : currentBoard?.standings ? <RankedResults key={boardKey} board={currentBoard.standings}
+       region={scopeLabel} distance={distance} signedIn={!!userId} changes={currentBoard.changes}
+       chosen={selected?.key===boardKey?selected.id:undefined}
+       compare={id=>{
+         setSelected({key:boardKey,id});
+         const comparison=contentRef.current?.querySelector<HTMLElement>('.soc-match');
+         comparison?.focus({preventScroll:true});
+         comparison?.scrollIntoView({block:'start'});
+       }}/> : <Board showTotals={!legacyTotals} regional={regional} title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
       rows={rows} metric={metric} userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
     </>}
-    {personalOnly ? null : tab==='rivals'
+    {personalOnly || currentBoard?.standings ? null : tab==='rivals'
      ? userId&&!historyNotice&&<p className="soc-note">{historyScope}</p>
      : <p className="soc-note">Öffentliche Rangliste aus freigegebenen 1v1-Ergebnissen. Beta · Noch nicht manipulationssicher.</p>}
    </div>
