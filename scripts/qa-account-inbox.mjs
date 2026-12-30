@@ -868,6 +868,20 @@ async function exercise(width,height){
       await f.end()
       await drop.waitFor({state:'hidden'})
       assert.ok(Math.abs((await centre(orb)).x-saved.x)<2)
+      if(process.argv.includes('--short-drop')){
+        // A normal drag parks the bubble almost on top of the hidden cross.
+        await f.down(false)
+        await f.move({x:target.x,y:target.y-5})
+        await f.end()
+        const parked=await centre(orb)
+        assert.ok(Math.abs(Math.hypot(target.x-parked.x,target.y-parked.y)-5)<1)
+        await f.down(true)
+        await f.move({x:parked.x,y:parked.y+1},1)
+        await f.end()
+        await drop.waitFor({state:'hidden'})
+        assert.equal(await orb.count(),1,'One pixel of jitter cannot dismiss a parked bubble')
+        console.log('Short drop',width,'five pixels to cross')
+      }
       await f.down(true)
       await f.move(target)
       await page.locator('[data-dismiss=over]').waitFor()
