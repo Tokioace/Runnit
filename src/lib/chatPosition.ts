@@ -2,6 +2,14 @@ import {readPref,writePref} from '../street/motion/settings.ts';
 
 export type ChatPoint=Readonly<{x:number;y:number}>;
 type Area={width:number;height:number};
+// The dock is outside this rectangle. 54% of the remaining travel puts
+// the centre a little above halfway down the display, on the right.
+export const chatSpawn:ChatPoint={x:1,y:.54};
+export const holdToDismissMs=450;
+export function insideChatTarget(point:ChatPoint,area:Area) {
+  // The target centre is 14px above the lowest reachable button centre.
+  return Math.hypot((point.x-.5)*area.width,(point.y-1)*area.height+14)<=44;
+}
 const remembered=new WeakMap<AbortSignal,ChatPoint>();
 const unit=(n:number)=>Math.min(1,Math.max(0,n));
 
@@ -30,6 +38,38 @@ export function moveChat(point:ChatPoint,dx:number,dy:number,{width,height}:Area
     x:width>0 ? unit(point.x+dx/width) : point.x,
     y:height>0 ? unit(point.y+dy/height) : point.y,
   };
+}
+
+type Bounds=Pick<DOMRectReadOnly,'left'|'right'|'top'|'bottom'>;
+export type ChatCorner={
+  area:Area & Pick<Bounds,'left'|'top'>;
+  diameter:number;
+  crew?:Bounds;
+  map?:Bounds;
+  routes?:Bounds;
+  hundred?:Bounds;
+};
+
+// Keep the user's preferred point across menus and rotation. Only project a
+// resting button that would actually cover one of these corner controls.
+export function clearChatCorner(point:ChatPoint,corner?:ChatCorner):ChatPoint {
+  if(!corner)return point;
+  const {area,diameter,crew,map,routes,hundred}=corner;
+  if(!area.width || !area.height || !diameter)return point;
+  const x=area.left+point.x*area.width,y=area.top+point.y*area.height;
+  // Include the tail and reserve the badge footprint even with no unread mail.
+  const overlaps=(box?:Bounds,left=x,top=y)=>box && left-4<box.right && left+diameter+5>box.left &&
+    top-6<box.bottom && top+diameter+4>box.top;
+  if(crew && overlaps(crew)){
+    const below=crew.bottom+9;
+    if(!map || !overlaps(map,x,below))return moveChat(point,0,below-y,area);
+    // Short Home layouts leave too little room above the map button.
+    return moveChat(point,Math.min(crew.left,map.left)-diameter-8-x,0,area);
+  }
+  if(routes && hundred && (overlaps(routes) || (y<hundred.top && overlaps(hundred)))){
+    return moveChat(point,Math.max(0,routes.right+7-x),Math.min(0,hundred.top-diameter-7-y),area);
+  }
+  return point;
 }
 
 export function chatMenu(path:string,query:URLSearchParams) {

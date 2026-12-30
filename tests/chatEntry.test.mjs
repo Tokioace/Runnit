@@ -1,6 +1,43 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {newChatPreview,requestChat,takeChat,cancelChatEntry} from '../src/lib/chatEntry.ts'
+import {newChatPreview,requestChat,takeChat,cancelChatEntry,dismissChat,isChatDismissed} from '../src/lib/chatEntry.ts'
+
+test('dismissing survives remounts, reconnects and reads, then only a new incoming count restores it',()=>{
+  const first=new AbortController(),second=new AbortController()
+  const session=first.signal
+  let sounds=0
+  const next=unread=>newChatPreview(session,unread==null?undefined:{unread},()=>sounds++)
+  next(3)
+  dismissChat(session)
+  for(const unread of [3,null,3,2,0,0]){
+    next(unread)
+    assert.ok(isChatDismissed(session))
+  }
+  assert.equal(isChatDismissed(second.signal),false)
+  assert.equal(sounds,0)
+  next(1)
+  assert.equal(isChatDismissed(session),false)
+  assert.equal(sounds,1)
+  dismissChat(session)
+  first.abort()
+  assert.equal(isChatDismissed(session),false)
+  next(2)
+  assert.equal(sounds,1)
+})
+
+test('hiding before the initial read does not treat an old inbox as an arrival',()=>{
+  const {signal}=new AbortController()
+  dismissChat(signal)
+  let sounds=0
+  const snapshot=unread=>newChatPreview(signal,{unread},()=>sounds++)
+  snapshot(3)
+  snapshot(3)
+  assert.ok(isChatDismissed(signal))
+  assert.equal(sounds,0)
+  snapshot(4)
+  assert.equal(isChatDismissed(signal),false)
+  assert.equal(sounds,1)
+})
 
 test('arrival chimes once on fresh increases even with private text previews off',()=>{
   const session=new AbortController()

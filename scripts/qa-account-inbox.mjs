@@ -6,10 +6,12 @@ import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 
 const [dist,output]=process.argv.slice(2)
-const soap=process.argv.includes('--soap')
+const dismissal=process.argv.includes('--dismiss')
+const gestures=process.argv.includes('--gestures')
+const soap=dismissal || process.argv.includes('--soap')
 const reconnect=soap && process.argv.includes('--reconnect')
 const recovery=process.argv.includes('--recovery')
-const bubble=soap||recovery||process.argv.includes('--bubble')
+const bubble=soap||recovery||gestures||process.argv.includes('--bubble')
 const summary=bubble?'preview':'summary'
 assert.ok(dist && output,'Expected offline preview dist and screenshot directory')
 await mkdir(output,{recursive:true})
@@ -220,6 +222,42 @@ async function exercise(width,height){
     assert.ok(calls.includes(stage+':'+summary))
     await capture()
   }
+  const centre=async locator=>locator.evaluate(el=>{
+    const b=el.getBoundingClientRect()
+    return {x:b.x+b.width/2,y:b.y+b.height/2}
+  })
+  const assertSpawn=async orb=>{
+    const p=await centre(orb)
+    assert.ok(p.x>width*.85 && p.y>height*.43 && p.y<height*.51,'Unexpected spawn '+JSON.stringify(p))
+    return p
+  }
+  const finger=async orb=>{
+    const cdp=await context.newCDPSession(page)
+    const touch=(type,p)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:p?[p]:[]})
+    const target=page.locator('.orb-drop')
+    let start
+    return {
+      async down(hold){
+        start=await centre(orb)
+        await touch('touchStart',start)
+        if(hold){
+          await page.locator('.chat-orb-area[data-dismiss=ready] .orb-drop').waitFor()
+          await page.waitForTimeout(320)
+          return centre(target)
+        }
+      },
+      async move(p,steps=8,wait=10){
+        for(let i=1;i<=steps;i++){
+          const t=(1-Math.cos(Math.PI*i/steps))/2
+          await touch('touchMove',{x:start.x+(p.x-start.x)*t,y:start.y+(p.y-start.y)*t})
+          await page.waitForTimeout(wait)
+        }
+        start=p
+      },
+      end:()=>touch('touchEnd'),cancel:()=>touch('touchCancel'),
+      close:()=>cdp.detach()
+    }
+  }
   const checkList=async unread=>{
     await badge.getByText('Termin',{exact:true}).waitFor()
     assert.equal(page.url(),origin+contacts)
@@ -261,6 +299,53 @@ async function exercise(width,height){
       console.log('Recovery',width,'pause and retry stayed out of private chat')
       return
     }
+    if(gestures){
+      await checkHome(4)
+      const orb=page.locator('.chat-orb'),drop=page.locator('.orb-drop')
+      await assertSpawn(orb)
+      const f=await finger(orb)
+      const target=await f.down(true)
+      await f.end()
+      await drop.waitFor({state:'hidden'})
+      await f.down(false)
+      await f.move(target)
+      await page.waitForTimeout(530)
+      assert.equal(await drop.count(),0,'An ordinary drag cannot arm removal')
+      await f.end()
+      await f.down(false)
+      const saved={x:width*.46,y:height*.4}
+      await f.move(saved)
+      await f.end()
+      await f.down(true)
+      await f.move(target)
+      await page.locator('[data-dismiss=over]').waitFor()
+      await f.cancel()
+      await drop.waitFor({state:'hidden'})
+      assert.ok(Math.abs((await centre(orb)).y-saved.y)<2)
+      await f.down(true)
+      await f.move(target)
+      await f.move(saved)
+      await f.end()
+      await drop.waitFor({state:'hidden'})
+      assert.ok(Math.abs((await centre(orb)).x-saved.x)<2)
+      await f.down(true)
+      await f.move(target)
+      await f.end()
+      await f.close()
+      await orb.waitFor({state:'detached'})
+      assert.equal(page.url(),origin+home)
+      await page.locator('.aero-dock a[aria-label="Profil"]').tap()
+      await page.locator('.st-identity .st-records').waitFor()
+      await page.waitForTimeout(350)
+      assert.equal(await orb.count(),0)
+      await page.locator('.aero-dock a[aria-label="Home"]').tap()
+      await bell(4).waitFor()
+      assert.equal(await orb.count(),0,'The same unread messages cannot reopen a dismissed orb')
+      assert.ok(!acknowledged && !calls.includes('chat:messages'))
+      assert.deepEqual(errors,[])
+      console.log('Gestures',width,'hold, move, cancel, leave target, dismiss, menu switch and unread count OK')
+      return
+    }
     if(soap){
       await checkHome(2)
       if(reconnect){
@@ -277,6 +362,22 @@ async function exercise(width,height){
       await page.evaluate(()=>document.fonts.ready)
       await page.waitForTimeout(650)
       assert.equal(await orb.locator('strong').count(),0)
+      if(dismissal){
+        await assertSpawn(orb)
+        const f=await finger(orb)
+        const target=await f.down(true)
+        assert.ok(target.y>height*.7 && Math.abs(target.x-width/2)<3)
+        await page.waitForTimeout(280)
+        await f.move(target,34,16)
+        await page.locator('[data-dismiss=over]').waitFor()
+        await page.waitForTimeout(350)
+        await f.end()
+        await f.close()
+        await orb.waitFor({state:'detached'})
+        await page.locator('.orb-drop').waitFor({state:'hidden'})
+        assert.ok(!acknowledged && !calls.includes('chat:messages'))
+        assert.equal(page.url(),origin+'/profile')
+      }
       await page.evaluate(()=>{
         window.orbTrace=[]
         const entry=document.querySelector('.st-entry')
@@ -312,6 +413,7 @@ async function exercise(width,height){
       })
       await orb.locator('bdi').filter({hasText:messages[0].text}).waitFor({timeout:38000})
       assert.equal(await orb.locator('strong').textContent(),'1')
+      if(dismissal)await assertSpawn(orb)
       await page.waitForTimeout(1500)
       assert.equal(await page.evaluate(()=>window.profileShift),false,'Profile moved or disappeared on arrival')
       assert.ok(!acknowledged)

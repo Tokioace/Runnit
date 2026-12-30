@@ -4,13 +4,25 @@ import type { RivalContact } from '../db/rivalContacts.ts';
 // Route changes and temporary loss of visibility can remount the bubble.
 // Compare counts within this login only. Never cache a preview or a peer.
 const lastUnread=new WeakMap<AbortSignal,number>();
+const dismissed=new WeakSet<AbortSignal>();
+export function isChatDismissed(session:AbortSignal){
+  return !session.aborted && dismissed.has(session);
+}
+export function dismissChat(session:AbortSignal) {
+  if(session.aborted)return;
+  dismissed.add(session);
+  // Keep the last confirmed baseline. A slow first reply can contain old mail.
+}
 export function newChatPreview(session:AbortSignal,inbox?:RivalInbox,arrival?:()=>void) {
   if(!inbox || session.aborted)return false;
   const previous=lastUnread.get(session);
   if(previous===undefined)session.addEventListener('abort',()=>lastUnread.delete(session),{once:true});
   lastUnread.set(session,inbox.unread);
   // The initial count is a baseline. Never ring for old unread mail on login.
-  if(previous!==undefined && inbox.unread>previous)arrival?.();
+  if(previous!==undefined && inbox.unread>previous){
+    dismissed.delete(session);
+    arrival?.();
+  }
   return !!inbox.preview && inbox.unread>(previous??0);
 }
 

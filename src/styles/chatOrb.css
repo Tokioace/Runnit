@@ -1,12 +1,21 @@
 /* The button origin moves within this rectangle. Percentage coordinates
    follow rotation, resizing and the dock without saving any device sizes. */
+:root {--chat-orb-size:clamp(48px,13.4vw,56px)}
 .chat-orb-area {
-  --diameter:clamp(48px,13.4vw,56px);
+  --diameter:var(--chat-orb-size);
   position:fixed;z-index:955;pointer-events:none;container-type:inline-size;
   top:calc(12px + env(safe-area-inset-top,0px));
   left:calc(12px + env(safe-area-inset-left,0px));
   right:calc(12px + env(safe-area-inset-right,0px) + var(--diameter));
   bottom:calc(12px + var(--dock-height,65px) + var(--diameter));
+}
+/* On short phones Routes shares the title row. Leave one button's width
+   beside it, with room for the tail above the sprint distance controls. */
+@media (orientation:portrait) and (max-height:690px) {
+  body:has(.chat-orb-area) .account-rankings .soc-head {
+    padding-right:calc(var(--chat-orb-size) + 10px);
+    min-height:calc(var(--chat-orb-size) + 8px + min(10px,env(safe-area-inset-top,0px)));
+  }
 }
 .chat-orb {
   position:absolute;width:var(--diameter);height:var(--diameter);
@@ -16,6 +25,36 @@
   filter:drop-shadow(0 4px 5px #00234b70);
 }
 .chat-orb:active{cursor:grabbing}
+.chat-orb-glass img{-webkit-user-drag:none}
+/* Keep the release target clear of the dock. Its centre also defines the
+   hit area in insideChatTarget, independent of the animated ring size. */
+.orb-drop {
+  position:absolute;z-index:2;display:grid;place-items:center;
+  left:calc(50% + var(--diameter)/2);top:calc(100% + var(--diameter)/2 - 14px);
+  translate:-50% -50%;width:66px;height:66px;border-radius:50%;
+  color:white;pointer-events:none;border:1.5px solid #e8ffff;
+  background:radial-gradient(ellipse 66% 31% at 50% 11%,#fff9,transparent),
+    linear-gradient(#2bc6f7,#005897 50%,#00254f 52%,#009bdf);
+  box-shadow:inset 0 0 6px #fff,0 0 0 4px #0632648f,0 0 22px #58f4ff,0 5px 16px #001c43ab;
+}
+.orb-drop svg{filter:drop-shadow(0 1px 3px #003368)}
+.orb-drop::before{content:"";position:absolute;inset:-8px;border-radius:50%;border:1px solid #d5faffbc}
+.chat-orb-area:is([data-dismiss=over],[data-dismiss=gone]) .orb-drop{
+  background:radial-gradient(ellipse 63% 31% at 50% 12%,#fff9,transparent),
+    linear-gradient(#ff93ba,#e72a61 50%,#981340 52%,#ff5682);
+  box-shadow:inset 0 0 8px #fff,0 0 0 4px #99083488,0 0 26px #ff82c6,0 5px 16px #2c0428a8;
+}
+.chat-orb-area[data-dismiss=over] .orb-drop{scale:1.13}
+.chat-orb-area[data-dismiss=over] .chat-orb{opacity:.55}
+.chat-orb-area[data-dismiss=gone] .orb-drop{display:none}
+@media (prefers-reduced-motion:no-preference) {
+  .orb-drop{animation:orb-lift .23s cubic-bezier(.15,1.56,.36,1);transition:scale .14s ease}
+  .chat-orb-area[data-dismiss=gone] .orb-drop{display:grid;animation:orb-burst .23s ease-out both}
+  .chat-orb-area[data-dismiss=gone] .orb-drop::before{animation:orb-wave .21s ease-out both}
+  @keyframes orb-lift{from{transform:translateY(25px) scale(.43);opacity:0}}
+  @keyframes orb-burst{0%{scale:1.13}30%{scale:1.22 .91}100%{scale:.45;opacity:0}}
+  @keyframes orb-wave{to{scale:2.2;opacity:0}}
+}
 .chat-orb:focus-visible {outline:3px solid var(--aero-lime);outline-offset:3px}
 .chat-orb .chat-orb-runner {width:100%;height:100%;border-radius:50%;overflow:hidden;display:block;padding:1px}
 .chat-orb-tail {position:absolute;z-index:1;bottom:-4px;left:-4px;color:#052957;fill:var(--aero-lime)}

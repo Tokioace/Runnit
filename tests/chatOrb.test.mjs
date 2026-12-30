@@ -29,6 +29,50 @@ test('dragging is relative to the grab point and constrained on both axes at eac
   assert.deepEqual(positions.moveChat(start,0,0,{width:0,height:0}),start)
 })
 
+test('Home keeps Crew and the map clear without replacing the saved position',()=>{
+  const area={left:12,top:12,width:314,height:702}
+  const corner={area,diameter:52,crew:{left:334,top:16,right:381,bottom:60},
+    map:{left:304,top:144,right:381,bottom:174}}
+  const point=Object.freeze({x:300/314,y:21/702})
+  const below=positions.clearChatCorner(point,corner)
+  assert.equal(below.x,point.x)
+  assert.ok(area.top+below.y*area.height-6>corner.crew.bottom)
+  assert.ok(area.top+below.y*area.height+56<corner.map.top)
+  const compact={...corner,map:{...corner.map,top:85}}
+  const left=positions.clearChatCorner(point,compact)
+  assert.ok(area.left+left.x*area.width+57<compact.map.left)
+  assert.equal(left.y,point.y)
+  for(const clear of [positions.chatSpawn,{x:0,y:0},{x:1,y:.3},below])
+    assert.equal(positions.clearChatCorner(clear,corner),clear)
+  assert.equal(positions.clearChatCorner(point),point)
+})
+
+test('rotation only offsets a colliding resting point beside Routes and above 100 m',()=>{
+  const preferred=Object.freeze({x:300/314,y:21/702})
+  const regular={area:{left:12,top:12,width:314,height:702},diameter:52,
+    routes:{left:171,top:39,right:261,bottom:83},hundred:{left:256,top:102,right:374,bottom:146}}
+  const compact={area:{left:12,top:12,width:248,height:431},diameter:48,
+    routes:{left:168,top:14,right:250,bottom:58},hundred:{left:210,top:70,right:306,bottom:114}}
+  const p=positions.clearChatCorner(preferred,compact)
+  assert.ok(compact.area.left+compact.area.width*p.x-4>compact.routes.right)
+  assert.ok(compact.area.top+compact.area.height*p.y+52<compact.hundred.top)
+  assert.equal(positions.clearChatCorner(preferred,regular),preferred)
+  for(const clear of [positions.chatSpawn,{x:.1,y:.3},{x:1,y:0},{x:.5,y:1},p])
+    assert.equal(positions.clearChatCorner(clear,compact),clear)
+})
+
+test('spawn is on the right, and only the bottom-centre drop circle accepts the orb',()=>{
+  assert.equal(positions.chatSpawn.x,1)
+  assert.ok(positions.chatSpawn.y>.49 && positions.chatSpawn.y<.56)
+  for(const area of [{width:248,height:431},{width:314,height:702},{width:750,height:231}]){
+    const centre={x:.5,y:1-14/area.height}
+    assert.equal(positions.insideChatTarget(centre,area),true)
+    assert.equal(positions.insideChatTarget({...centre,x:.5+48/area.width},area),false)
+    assert.equal(positions.insideChatTarget({...centre,y:centre.y-48/area.height},area),false)
+    assert.equal(positions.insideChatTarget(positions.chatSpawn,area),false)
+  }
+})
+
 function storage(t){
   const before=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
   const rows=new Map()
@@ -70,7 +114,7 @@ function mount(t,inbox){
   const deps={
     react:{useRef:current=>({current}),useState:v=>[typeof v==='function'?v():v,()=>{}],
       useLayoutEffect(){},useEffect(){}},'react/jsx-runtime':jsx,
-    'react-router-dom':{useNavigate:()=>route=>routes.push(route)},
+    'react-router-dom':{useNavigate:()=>route=>routes.push(route),useLocation:()=>({pathname:'/home',search:''})},
     '../lib/chatPosition':positions,'../lib/chatEntry':entry,'../street/motion/Runner':{default:()=>null},
     '../lib/chatTransition':{openBubble:(_el,_session,open)=>open()},
     '../street/motion/bubbleSound':{playBubbleSound:effect=>sounds.push(effect)},
@@ -79,7 +123,7 @@ function mount(t,inbox){
   load(exports,name=>deps[name],{querySelector:()=>null})
   const view=exports.ChatOrb({session:session.signal,userId:'owner',inbox})
   view.ref.current={getBoundingClientRect:()=>({width:300,height:600})}
-  const handlers=view.props.children.props
+  const handlers=view.props.children[0].props
   const portrait=handlers.children[0].props.children[0].props
   assert.ok(portrait.portrait && portrait.imageOnly)
   const touch=(x=0,y=0)=>({clientX:x,clientY:y,isPrimary:true,pointerId:1,button:0,currentTarget:{setPointerCapture(){}}})
