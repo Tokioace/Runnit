@@ -2,6 +2,7 @@
 // Only the PNGs are fixtures. Terrain, sampling and the Runner use the live map.
 import assert from 'node:assert/strict'
 import {crc32,deflateSync} from 'node:zlib'
+import {gpsCircle} from '../src/lib/mapGpsCircle.ts'
 
 const active=new WeakMap()
 const aws=/^https:\/\/s3\.amazonaws\.com\/elevation-tiles-prod\/terrarium\//
@@ -62,7 +63,7 @@ async function toggle(page,state,on){
 }
 
 async function inspect(page,state,on){
-  const result=await page.waitForFunction(({probe,samples,on,source})=>{
+  const result=await page.waitForFunction(({probe,samples,on,source,ring})=>{
     const {map,errors}=probe
     if(errors.length)throw Error('MapLibre: '+errors.join(', '))
     if(document.querySelector('.map-weather-switch')?.textContent.includes('Kein Relief'))throw Error('Terrain unavailable')
@@ -78,12 +79,25 @@ async function inspect(page,state,on){
     if(!box.width || !box.height || box.bottom<=0 || box.top>=innerHeight ||
       box.right<=0 || box.left>=innerWidth || getComputedStyle(hero).visibility==='hidden')return false
     const dem=on?map.getSource(terrain.source):null
+    const path=document.querySelector('.map-gps-circle path')?.getAttribute('d')
+    const trace=path?.match(/-?\d+\.\d+/g)?.map(Number)
+    if(ring && trace?.length!==ring.length*2)return false
+    const error=ring?Math.max(...ring.map((point,i)=>{
+      const {x,y}=map.project(point)
+      return Math.hypot(x-trace[i*2],y-trace[i*2+1])
+    })):null
+    if(error!==null && error>=.01)return false
     return {source:terrain?.source,type:dem?.type,encoding:dem?.encoding,tileSize:dem?.tileSize,
       exaggeration:terrain?.exaggeration??1,heights,pitch:map.getPitch(),
-      hero:[Math.round(box.width),Math.round(box.height)]}
-  },{probe:state.probe,samples,on,source:state.source},{timeout:45000,polling:150})
+      hero:[Math.round(box.width),Math.round(box.height)],error}
+  },{probe:state.probe,samples,on,source:state.source,
+    ring:process.argv.includes('--guidance')?gpsCircle(...origin,12):null},{timeout:45000,polling:150})
   const metrics=await result.jsonValue()
   await result.dispose()
+  if(metrics.error!==null){
+    console.log('GPS ring projection error in CSS px',metrics.error,'relief',on)
+    assert.ok(metrics.error<.01,'GPS accuracy ring must match the terrain under the runner')
+  }
   assert.deepEqual(state.errors,[])
   assert.equal(await page.locator('.runnit-map-alerts:visible,.map-weather-sheet[open]').count(),0)
   await page.locator('.runnit-gl-gps:not([data-warning])').waitFor()

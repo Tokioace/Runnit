@@ -293,7 +293,7 @@ try {
     await page.goto(origin+'/runner')
     await orb.locator('strong').waitFor()
     await unobstructed(sets,'.kit-samples')
-    await drag(334,56,[sets,'.kit-samples'])
+    await drag(viewport.width-56,56,[sets,'.kit-samples'])
     await page.locator('.kit-models').getByRole('button',{name:'Mann',exact:true}).click()
     const select=async(section,name)=>{
       await page.locator('.kit-options').getByRole('button',{name:section,exact:true}).click()
@@ -344,7 +344,7 @@ try {
     await page.waitForTimeout(300)
     await unobstructed(sets,'.kit-samples button[aria-pressed=true]')
     await capture('saved-small')
-    await page.setViewportSize({width:390,height:844})
+    await page.setViewportSize(viewport)
     leaders[own-1]=null
     await page.locator('.aero-dock a[aria-label="Rangliste"]').click()
     await page.locator('.podium-place[data-place="2"] .podium-pose[data-model="0"]').waitFor({timeout:60000})

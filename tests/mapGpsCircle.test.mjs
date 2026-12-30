@@ -41,6 +41,9 @@ test('circle uses the nearest world copy, tracks zoom and tilt and releases its 
   tilt=.5
   events.get('move')()
   assert.ok(svg.nodes[0].d.includes('L0.00,5.00L'))
+  tilt=.45
+  events.get('idle')()
+  assert.ok(svg.nodes[0].d.includes('L0.00,4.50L'))
   scale/=10
   events.get('resize')()
   assert.equal(svg.nodes[0].d,'')

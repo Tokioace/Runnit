@@ -38,9 +38,13 @@ export function attachGpsCircle(map:GLMap,lng:number,lat:number,meters:number){
   draw();
   map.on('move',draw);
   map.on('resize',draw);
+  // DEM tiles can change the ground projection under a stationary runner
+  // after the last camera movement. Reproject when the new surface settles.
+  map.on('idle',draw);
   return ()=>{
     map.off('move',draw);
     map.off('resize',draw);
+    map.off('idle',draw);
     svg.remove();
   };
 }
