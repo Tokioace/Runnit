@@ -29,7 +29,10 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
     };
     const available=()=>!session.aborted && stop.canPoll() && navigator.onLine!==false;
     const refresh=async()=>{
-      if(task || unavailable || !available())return;
+      if(task || unavailable)return;
+      // The WebView can report a lost connection before dispatching offline.
+      // Retire the poll so the next online event can restart it.
+      if(!available()){hide();return;}
       retired=false;
       clearTimeout(timer);
       const controller=task=new AbortController();
@@ -55,8 +58,9 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
         }
       } finally {
         if(task===controller){
-          if(current() && !unavailable)timer=window.setTimeout(refresh,30000);
           task=undefined;
+          if(!available())hide();
+          else if(!unavailable)timer=window.setTimeout(refresh,30000);
         }
       }
     };

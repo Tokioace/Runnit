@@ -463,6 +463,7 @@ async function exercise(width,height){
       if(dismissal)await assertSpawn(orb)
       await page.waitForTimeout(1500)
       assert.equal(await page.evaluate(()=>window.profileShift),false,'Profile moved or disappeared on arrival')
+      await page.screenshot({path:resolve(output,'arrival-'+width+'.png')})
       assert.ok(!acknowledged)
       stage='contacts'
       await orb.tap()
