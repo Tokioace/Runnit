@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import { mkdir } from 'node:fs/promises'
 import { resolve,sep } from 'node:path'
 import assert from 'node:assert/strict'
-import { teamLook,preferenceKey } from '../src/street/motion/settings.ts'
+import { teamLook,preferenceKey,runnerArtVersion } from '../src/street/motion/settings.ts'
 import { encodePodiumLook } from '../src/db/sprintPages.ts'
 
 const journey=process.argv.includes('--journey')
@@ -334,13 +334,30 @@ try {
     await locker.getByRole('button',{name:'Look 1 ablegen'}).tap()
     await locker.getByRole('button',{name:'Look 1 entfernen'}).tap()
     const slot=preferenceKey(sub,'locker-1')
-    const changed=JSON.stringify({look:teamLook(1,false)})
+    const broken=process.argv.includes('--broken-preview')
+    const changed=JSON.stringify({look:teamLook(1,false),...(broken?
+      {art:'data:image/webp;base64,AAAA',...runnerArtVersion}:{})})
+    if(broken)await page.evaluate(()=>{
+      window.badThumbnail=false
+      document.addEventListener('error',event=>{
+        if(event.target instanceof HTMLImageElement && event.target.src==='data:image/webp;base64,AAAA')
+          window.badThumbnail=true
+      },true)
+    })
     await page.evaluate(([key,raw])=>localStorage.setItem(key,raw),[slot,changed])
     await locker.getByRole('button',{name:'Ja',exact:true}).tap()
     await locker.getByRole('status').filter({hasText:'Platz geändert'}).waitFor()
     assert.equal(await page.evaluate(key=>localStorage.getItem(key),slot),changed)
     await locker.getByRole('button',{name:'Look 2 ablegen'}).tap()
     await locker.getByRole('button',{name:'Look 2 anprobieren'}).waitFor()
+    if(broken){
+      await page.waitForFunction(()=>window.badThumbnail)
+      const replacement=locker.getByRole('button',{name:'Look 1 anprobieren'}).locator('svg[data-view="body"] image')
+      await replacement.waitFor({timeout:30000})
+      assert.equal(await page.evaluate(key=>localStorage.getItem(key),slot),changed)
+      assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),keys[0]),kit)
+      console.log('Truncated preview regenerated, stored slot and active runner unchanged')
+    }
     await capture('locker')
     await locker.getByRole('button',{name:'Looks schließen'}).tap()
     await portrait()
