@@ -41,13 +41,19 @@ function initialPoint(area:HTMLElement):ChatPoint {
   const size=area.firstElementChild?.getBoundingClientRect().width??52;
   // Only choose a free edge before the first drag. Never move a saved
   // position to follow a scrolling list or a newly loaded action.
-  const targets=Array.from(document.querySelectorAll('a[href],button:not(.chat-orb),input,select,[role=button]'),
-    el=>el.getBoundingClientRect()).filter(r=>r.width && r.height);
-  for(const y of [.11,0,.24,.4,.55,.72,.89,1])for(const x of [1,0]){
+  const boxes=(selector:string)=>Array.from(document.querySelectorAll(selector),el=>el.getBoundingClientRect())
+    .filter(r=>r.width && r.height && r.bottom>=top && r.top<=top+height+size);
+  const targets=boxes('a[href],button:not(.chat-orb),input,select,[role=button]');
+  const headings=boxes('h1,h2,h3,.soc-standing,[role=heading]');
+  let clearOfActions:ChatPoint|undefined;
+  for(const y of [.11,0,1,.24,.4,.55,.72,.89])for(const x of [1,0]){
     const l=left+x*width,t=top+y*height;
-    if(!targets.some(r=>r.left<l+size+4 && r.right>l-4 && r.top<t+size+4 && r.bottom>t-4))return {x,y};
+    const overlaps=(r:DOMRect)=>r.left<l+size+5 && r.right>l-4 && r.top<t+size+4 && r.bottom>t-6;
+    if(targets.some(overlaps))continue;
+    if(!headings.some(overlaps))return {x,y};
+    clearOfActions??={x,y};
   }
-  return {x:1,y:.11};
+  return clearOfActions??{x:1,y:.11};
 }
 
 export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
@@ -58,13 +64,28 @@ export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
   const [hint,show]=useState(false);
   const unread=inbox?.unread??0;
   const gesture=useRef<Gesture>();
+  const manual=useRef(!!point);
   const suppress=useRef(false);
   useLayoutEffect(()=>{
-    if(area.current && !point)move(initialPoint(area.current));
+    const surface=area.current;
+    const fit=()=>{
+      if(!surface || manual.current || gesture.current)return;
+      const next=initialPoint(surface);
+      move(old=>old?.x===next.x && old.y===next.y?old:next);
+    };
+    fit();
+    // The compact layout can move header actions into the initial spot.
+    // A user-selected position always wins over a fresh automatic placement.
+    const observer=surface && !manual.current && typeof ResizeObserver!=='undefined'
+      ? new ResizeObserver(fit):undefined;
+    if(surface)observer?.observe(surface);
     const retire=()=>expire(true);
     session.addEventListener('abort',retire);
-    return ()=>session.removeEventListener('abort',retire);
-  },[session,point===undefined]);
+    return ()=>{
+      observer?.disconnect();
+      session.removeEventListener('abort',retire);
+    };
+  },[session]);
   useEffect(()=>{
     const changed=newChatPreview(session,inbox);
     show(changed);
@@ -85,7 +106,10 @@ export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
     show(false);
     const next=moveChat(g.start,dx,dy,area.current.getBoundingClientRect());
     move(next);
-    if(finished)saveChatPosition(userId,session,next);
+    if(finished){
+      manual.current=true;
+      saveChatPosition(userId,session,next);
+    }
   };
   const cancel=(event:PointerEvent<HTMLButtonElement>)=>{
     const g=gesture.current;
@@ -118,6 +142,7 @@ export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
         if(!point || !area.current || !(dx||dy))return;
         event.preventDefault();
         const next=moveChat(point,dx,dy,area.current.getBoundingClientRect());
+        manual.current=true;
         move(next);
         saveChatPosition(userId,session,next);
       }}

@@ -122,9 +122,19 @@ try {
     await page.locator('.kit-samples[data-section=face]').waitFor()
     assert.equal(await page.locator('.kit-samples[data-section=face] button').count(),9)
     await near(338,59)
-    await drag(85,125)
+    await drag(118,121)
     await orb.locator('.chat-orb-runner').waitFor()
-    await page.waitForTimeout(1100)
+    // Let the real studio finish the visible rail on slower software GPUs.
+    await page.waitForFunction(()=>{
+      const strip=document.querySelector('.kit-samples[data-section=face]')
+      if(!strip)return false
+      const box=strip.getBoundingClientRect()
+      const shown=[...strip.querySelectorAll('button')].filter(el=>{
+        const r=el.getBoundingClientRect()
+        return r.top>=box.top-1 && r.bottom<=box.bottom+1
+      })
+      return shown.length>1 && shown.every(el=>el.querySelector('img')?.naturalWidth)
+    },null,{timeout:60000})
     await capture('creator')
     await drag(338,59)
     await page.locator('.aero-dock a[aria-label="Rangliste"]').click()
@@ -151,6 +161,7 @@ try {
     await page.waitForTimeout(300)
     const landscape=await point()
     assert.ok(landscape.x>22 && landscape.x<822 && landscape.y>22 && landscape.y<330)
+    assert.ok(Math.abs(landscape.x/844-153/320)<.05,'Rotation must not reset a dragged position to the edge')
     await page.setViewportSize({width:390,height:844})
     await page.goto(origin+'/settings')
     await drag(336,61)
