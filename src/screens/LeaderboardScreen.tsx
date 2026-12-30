@@ -8,13 +8,14 @@ import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart3, RefreshCw, Swords, Trophy, Users } from 'lucide-react';
+import { BarChart3, Check, ChevronDown, MapPin, RefreshCw, SlidersHorizontal, Swords, Trophy, Users, X } from 'lucide-react';
 import { boardClock, BoardRank, Screen, tiedTimes } from '../street/social/RankingUI';
 import RaceCrest from '../street/ui/RaceCrest';
 import Runner from '../street/motion/Runner';
 import { pendingConsentWrite, rankingPrivacy } from '../lib/rankingPrivacy';
 import '../street/ui/aero.css';
 import '../styles/accountRankings.css';
+import '../styles/recordOptions.css';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { summarizeRivals } from '../lib/competition';
 import { supabase } from '../lib/supabaseClient';
@@ -109,7 +110,10 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const [revision,setRevision]=useState(0);
  const [suspended,suspend]=usePodiumSuspension();
  const [regionState,setRegionState]=useState(emptyRegionSelection);
- const [scope,setScope]=useState<RankingScope>('city');
+ const optionsDialog=useRef<HTMLDialogElement>(null);
+ const optionsButton=useRef<HTMLButtonElement>(null);
+ const regionButton=useRef<HTMLButtonElement>(null);
+ const previousScope=useRef<RankingScope>('global');
  const [regionOpen,setRegionOpen]=useState(false);
  const [regionInput,setRegionInput]=useState('');
  const [regionHits,setRegionHits]=useState<RegionHit[]>([]);
@@ -117,6 +121,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const [regionMessage,setRegionMessage]=useState('');
  const autoRegionKey='runnit:legends:auto-region:v1';
  const [autoRegion,setAutoRegion]=useState(()=>{try{return localStorage.getItem(autoRegionKey)==='yes';}catch{return false;}});
+ const [scope,setScope]=useState<RankingScope>(autoRegion?'city':'global');
  const autoAttempted=useRef(false);
  const [autoNeedsPermission,setAutoNeedsPermission]=useState(false);
  const autoPending=useRef(false);
@@ -206,30 +211,52 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
   if(!autoPending.current)regionPending.current?.abort();
   setRegionOpen(false);setRegionHits([]);setRegionMessage('');
  },[]);
+ const closeOptions=()=>{
+  closeRegion();
+  if(regional&&!query)setScope(previousScope.current);
+  optionsDialog.current?.close();
+  optionsButton.current?.focus({preventScroll:true});
+ };
  useEffect(()=>{
-  if(!regionOpen)return;
-  const escape=(event:globalThis.KeyboardEvent)=>{if(event.key==='Escape'){event.preventDefault();closeRegion();}};
-  document.addEventListener('keydown',escape);
-  return()=>document.removeEventListener('keydown',escape);
- },[regionOpen,closeRegion]);
- const regionControls=regional?<div>
-  <div className="soc-tabs aero-glass" role="group" aria-label="Ranglistenregion">
-   {(['city','country','global'] as const).map((item,i)=><button key={item} type="button" aria-pressed={scope===item} className={scope===item?'is-active':''} onClick={()=>{if(autoPending.current)autoAttempted.current=false;regionPending.current?.abort();setScope(item);setRegionOpen(false);setRegionHits([]);setRegionMessage('');}}>{['STADT','LAND','GLOBAL'][i]}</button>)}
+  if(!regionOpen && optionsDialog.current?.open)regionButton.current?.focus({preventScroll:true});
+ },[regionOpen]);
+ const regionControls=regional?<div className="record-area">
+  <div className="record-segments" role="group" aria-label="Ranglistenregion">
+   {(['city','country','global'] as const).map((item,i)=><button key={item} type="button" aria-pressed={scope===item} onClick={()=>{
+     if(scope===item)return;
+     if(autoPending.current)autoAttempted.current=false;
+     regionPending.current?.abort();
+     setScope(item);
+     setRegionOpen(!rankingQuery(regionState,item));
+     setRegionHits([]);setRegionMessage('');
+   }}>{['Stadt','Land','Global'][i]}</button>)}
   </div>
-  {scope!=='global'&&<div className="record-region">
-   <button className="aero-button" type="button" aria-expanded={regionOpen} onClick={()=>{if(regionOpen)closeRegion();else setRegionOpen(true);}}>{scopeLabel} · ORT WÄHLEN ›</button>
-   {autoRegion&&autoNeedsPermission&&<p className="text-xs text-white/70" role="status">Automatische Ortung nicht verfügbar. Über „Ort wählen“ und „Mein Standort“ erneut versuchen.</p>}
-   {regionOpen&&createPortal(<div role="dialog" aria-modal="true" aria-label="Ort auswählen" className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/75 p-4 normal-case not-italic tracking-normal" onClick={closeRegion}><div className="w-full max-w-sm max-h-[70dvh] overflow-y-auto overscroll-contain rounded-2xl border border-cyan-300/60 bg-[#101629] p-4 space-y-3 text-left text-sm text-white" onClick={e=>e.stopPropagation()}><div className="flex items-center justify-between"><strong>Ort auswählen</strong><button type="button" aria-label="Schließen" onClick={closeRegion}>✕</button></div>
-    <p className="text-xs text-white/70">Nur Anzeige. Deine Profilregion bleibt gleich.</p>
+  {scope!=='global'&&<>
+   <button ref={regionButton} className="record-place" type="button" aria-expanded={regionOpen}
+     onClick={()=>{if(regionOpen)closeRegion();else setRegionOpen(true);}}>
+    <MapPin size={18} aria-hidden/><span>{query&&<><bdi>{scopeLabel}</bdi> · </>}Ort wählen</span><ChevronDown size={18} aria-hidden/>
+   </button>
+   {autoRegion&&autoNeedsPermission&&<p role="status">Automatische Ortung nicht verfügbar. Über „Ort wählen“ und „Mein Standort“ erneut versuchen.</p>}
+   {regionOpen&&<div className="record-search">
+    <p>Nur Anzeige. Deine Profilregion bleibt gleich.</p>
     <label htmlFor="legends-region-search">{scope==='country'?'Land suchen':'Stadt suchen'}</label>
-    <div className="flex gap-2"><input id="legends-region-search" className="min-w-0 flex-1 bg-black/30 text-white text-base" value={regionInput} maxLength={100} disabled={regionBusy} onChange={e=>{setRegionInput(e.target.value);setRegionHits([]);setRegionMessage('');}} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();if(!regionBusy)void searchRegion();}}}/><button type="button" disabled={regionBusy||regionInput.trim().length<2} onClick={()=>void searchRegion()}>SUCHEN</button></div>
-    <button type="button" disabled={regionBusy} onClick={()=>void locateRegion()}>MEIN STANDORT</button>
-    <label className="flex items-center gap-2"><input type="checkbox" checked={autoRegion} onChange={e=>changeAutoRegion(e.target.checked)}/> Standort beim Öffnen automatisch erkennen</label>
-    <p>Photon / © OpenStreetMap-Mitwirkende. Bei Standortabfrage werden gerundete Koordinaten an Photon übertragen. Automatisch nur mit deiner Zustimmung und erteilter Standortberechtigung. Die Einstellung gilt für dieses Gerät.</p>
-    {regionHits.map(({region,context})=><button className="block w-full min-w-0 rounded-lg border border-cyan-300/30 px-3 py-2 text-left [overflow-wrap:anywhere]" key={region.countryCode+':'+(region.cityId??'country')} type="button" disabled={regionBusy} onClick={()=>{setRegionState(prev=>browseRankingRegion(prev,region));setScope(region.cityId?'city':'country');setRegionOpen(false);setRegionHits([]);}}>{region.cityName?region.cityName+' · ':''}{region.countryName}{context?' · '+context:''}</button>)}
-    {regionBusy&&<p role="status">LÄDT …</p>}{regionMessage&&<p role="status">{regionMessage}</p>}
-   </div></div>,document.body)}
-  </div>}
+    <div className="record-search-input">
+     <input id="legends-region-search" value={regionInput} maxLength={100} readOnly={regionBusy}
+       onChange={e=>{setRegionInput(e.target.value);setRegionHits([]);setRegionMessage('');}}
+       onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();if(!regionBusy)void searchRegion();}}}/>
+     <button type="button" disabled={regionBusy||regionInput.trim().length<2} onClick={()=>void searchRegion()}>Suchen</button>
+    </div>
+    {regionBusy&&<p role="status">Suche läuft …</p>}{regionMessage&&<p role="status">{regionMessage}</p>}
+    {regionHits.map(({region,context})=><button className="record-hit" key={region.countryCode+':'+(region.cityId??'country')}
+      type="button" disabled={regionBusy} onClick={()=>{
+        setRegionState(prev=>browseRankingRegion(prev,region));setScope(region.cityId?'city':'country');
+        setRegionOpen(false);setRegionHits([]);
+      }}><bdi>{region.cityName?region.cityName+' · ':''}{region.countryName}{context?' · '+context:''}</bdi></button>)}
+    <button type="button" disabled={regionBusy} onClick={()=>void locateRegion()}>Mein Standort</button>
+    <label className="record-auto"><input type="checkbox" checked={autoRegion} onChange={e=>changeAutoRegion(e.target.checked)}/> Standort beim Öffnen automatisch erkennen</label>
+    <p>Suchtext oder gerundeter Standort an Photon · © OpenStreetMap-Mitwirkende. Automatisch nur mit deiner Zustimmung und erteilter Standortberechtigung auf diesem Gerät.</p>
+   </div>}
+  </>}
  </div>:null;
  const consentKey=JSON.stringify([userId??null,revision]);
  const currentBoard=currentLeaderboardSnapshot(board,boardKey);
@@ -245,6 +272,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const currentName=displayName?.trim()||'DU';
  const refresh=useCallback(()=>{suspend(false);setRevision(n=>n+1);},[suspend]);
  const resetScroll=()=>{if(contentRef.current)contentRef.current.scrollTop=0;};
+ useEffect(()=>{resetScroll();},[comparisonKey]);
 
  const chosen=selected?.key===comparisonKey && selected.session===sessionSignal ? selected.id : undefined;
  useEffect(()=>{
@@ -352,22 +380,55 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const historyScope='Private Bilanz aus bis zu 150 geladenen Verlaufseinträgen.';
  const historyNotice=history.loading?<p role="status">Duelle laden …</p>:history.error?
    <div role="alert">{history.error}<button className="aero-button" onClick={history.refresh} type="button">Erneut laden</button></div>:null;
+ const hasFilters=tab==='records'||regional;
+ const category=tab==='ladder'?'ELO':metricLabel(metric)+(metric==='times'?' · '+distance+' m':'');
+ const area=scopeLabel==='GLOBAL'?'Global':scopeLabel;
+ const filterName='Filter · '+category+' · '+area;
  return <Screen title="Street Rankings" scene="standings" className={currentBoard?.standings?'account-records account-rankings':'account-records'} back={back}
    caption={tab==='rivals'
     ? <span className="ranking-period"><Users size={16} aria-hidden/>Duellbilanz</span>
-    : <Link to={back}><Swords size={16} aria-hidden/>Zeitvergleich</Link>}>
+    : <>
+      {hasFilters&&<button ref={optionsButton} type="button" className="record-filter"
+        aria-haspopup="dialog" aria-label={filterName} onClick={()=>{
+          previousScope.current=scope;
+          setRegionOpen(regional&&!query);
+          optionsDialog.current?.showModal();
+        }}>
+        <SlidersHorizontal size={18} aria-hidden/>
+        <span><strong>{category}</strong><span>Filter · <bdi>{area}</bdi></span></span>
+        <ChevronDown size={17} aria-hidden/>
+      </button>}
+      <Link to={back} aria-label="Zeitvergleich" title="Zeitvergleich"><Swords size={19} aria-hidden/>{!hasFilters&&'Zeitvergleich'}</Link>
+    </>}>
    <nav className="soc-tabs aero-glass record-tabs" role="tablist" aria-label="Ranglistenbereiche">
     {tabs.map(({id,label,Icon},i)=><button key={id} role="tab" id={'competition-tab-'+id}
       type="button" aria-selected={tab===id} aria-controls="competition-panel" tabIndex={tab===id?0:-1}
       onClick={()=>selectTab(id)} onKeyDown={e=>onKey(e,i)}><Icon size={17} aria-hidden/><span>{legacyTotals&&id==='ladder'?'Bilanz':label}</span></button>)}
    </nav>
-   {tab==='records'&&!legacyTotals&&<label className="aero-glass record-picker">
-    <span>Kategorie</span>
-    <select value={metric} onChange={e=>{
-      const next=metrics.find(item=>item.id===e.target.value);
-      if(next){setMetric(next.id);resetScroll();}
-    }}>{metrics.map(({id,label})=><option key={id} value={id}>{label}</option>)}</select>
-   </label>}
+   {hasFilters&&typeof document!=='undefined'&&createPortal(<dialog className="record-options" ref={optionsDialog}
+     aria-labelledby="record-options-title" onCancel={event=>{event.preventDefault();closeOptions();}}
+     onClick={event=>{if(event.target===event.currentTarget)closeOptions();}}>
+    <div className="record-sheet">
+     <header><h2 id="record-options-title">Rangliste filtern</h2>
+      <button type="button" aria-label="Schließen" onClick={closeOptions}><X size={21} aria-hidden/></button>
+     </header>
+     {tab==='records'&&!legacyTotals&&<label className="record-picker">
+      <span>Kategorie</span>
+      <select value={metric} onChange={e=>{
+        const next=metrics.find(item=>item.id===e.target.value);
+        if(next)setMetric(next.id);
+      }}>{metrics.map(({id,label})=><option key={id} value={id}>{label}</option>)}</select>
+     </label>}
+     {tab==='records'&&metric==='times'&&<div className="record-segments" role="group" aria-label="Renndistanz">
+       {SPRINT_DISTANCES.map(d=><button key={d} type="button" aria-pressed={distance===d}
+        onClick={()=>{if(d!==distance)navigate(recordPath(tab,d),{replace:true});}}>{d} m</button>)}
+     </div>}
+     {regionControls}
+     <button className="record-done" type="button" disabled={regional&&!query} onClick={closeOptions}>
+      <Check size={18} aria-hidden/>Ergebnisse anzeigen
+     </button>
+    </div>
+   </dialog>,document.body)}
    <div ref={contentRef} className="soc-results" role="tabpanel" tabIndex={0} id="competition-panel" aria-labelledby={'competition-tab-'+tab}>
     {tab==='rivals'?<>
      {!userId?<section className="aero-glass">
@@ -403,7 +464,6 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
        </section>}
       </>}
     </>:tab==='ladder'?<>
-     {regionControls}
      {!personalOnly&&<Board title={eloEnabled?'ELO':'Duellsiege'} rows={rows} metric="wins" userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
      <aside className="aero-glass record-personal" aria-label="Deine Wettkampfbilanz">
       {userId?<><strong>Dein Verlauf · <bdi>{currentName}</bdi></strong>
@@ -418,11 +478,6 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
       </>:<Link className="aero-button" to={destinations.login}>Für deine Bilanz anmelden</Link>}
      </aside>
     </>:<>
-     {regionControls}
-     {metric==='times'&&<div className="soc-tabs aero-glass" role="group" aria-label="Renndistanz">
-       {SPRINT_DISTANCES.map(d=><button key={d} type="button" aria-pressed={distance===d}
-        onClick={()=>{if(d!==distance)navigate(recordPath(tab,d),{replace:true});resetScroll();}}>{d} m</button>)}
-     </div>}
      {skipBoard ? <div className="aero-glass soc-league">
        <p role="status">Die 60-m-Rangliste wartet auf die Bestätigung des Servers.</p>
        <Link className="aero-button" to="/leaderboard?distance=60">60 m · Serverstatus</Link>
@@ -430,7 +485,8 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
      </div> : currentBoard?.standings ? <RankedResults key={boardKey} board={currentBoard.standings}
        region={scopeLabel} distance={distance} signedIn={!!userId} changes={currentBoard.changes}
        regionArgs={regional&&regionArgs?regionArgs:undefined} suspended={suspended} sessionSignal={portraitOwner?sessionSignal:undefined}
-       chosen={chosen} compare={id=>setSelected({key:comparisonKey,session:sessionSignal,id})}/>
+       chosen={chosen} compare={id=>setSelected({key:comparisonKey,session:sessionSignal,id})}
+       closeComparison={()=>setSelected(undefined)}/>
        : <Board showTotals={!legacyTotals} regional={regional} title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
       rows={rows} metric={metric} userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
     </>}

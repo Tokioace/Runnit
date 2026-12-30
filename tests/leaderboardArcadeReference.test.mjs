@@ -89,21 +89,41 @@ test('regional lookup reports missing permission without automatic browser promp
  assert.match(s,/setScope\(previous=>previous==='city'&&!hit\.region\.cityId\?'country':previous\)/);
  assert.match(s,/if\(!automatic\)\{setRegionOpen\(false\);setRegionHits\(\[\]\);\}/);
 });
-test('navigation retires pending region requests and escape closes the search dialog',()=>{
+test('navigation retires pending region requests and native Escape closes the filter with focus restored',()=>{
  const s=read('src/screens/LeaderboardScreen.tsx');
  assert.match(s,/\[location\.key,tab\]/);
  assert.match(s,/if\(regionPending\.current\)\{if\(autoPending\.current\)autoAttempted\.current=false;regionPending\.current\.abort\(\);\}/);
- assert.match(s,/event\.key==='Escape'/);
- assert.match(s,/onClick=\{closeRegion\}/);
- assert.match(s,/removeEventListener\('keydown',escape\)/);
+ assert.match(s,/onCancel=\{event=>\{event.preventDefault\(\);closeOptions\(\);\}\}/);
+ assert.match(s,/aria-label="Schließen" onClick=\{closeOptions\}/);
+ const handlers=s.slice(s.indexOf(' const closeRegion=useCallback'),s.indexOf(' useEffect(',s.indexOf(' const closeOptions=')));
+ const create=new Function('useCallback','autoPending','regionPending','setRegionOpen','setRegionHits','setRegionMessage',
+   'regional','query','setScope','previousScope','optionsDialog','optionsButton',handlers+'\nreturn closeOptions;');
+ for(const query of [null,{scope:'city'}]){
+   const controller=new AbortController(),events=[];
+   const close=create(fn=>fn,{current:false},{current:controller},()=>{},()=>{},()=>{},
+     true,query,scope=>events.push(scope),{current:'global'},
+     {current:{close:()=>events.push('close')}},{current:{focus:options=>events.push(options)}});
+   close();
+   assert.ok(controller.signal.aborted);
+   assert.deepEqual(events,[...query?[]:['global'],'close',{preventScroll:true}]);
+ }
 });
 
-test('region dialog escapes isolated stage and stacks above shared dock',()=>{
+test('one top-layer filter keeps category, distance and region out of the results panel',()=>{
  const s=read('src/screens/LeaderboardScreen.tsx');
- assert.match(s,/createPortal\(<div role="dialog"/);
- assert.match(s,/z-\[1000\]/);
+ const css=read('src/styles/recordOptions.css');
+ const dialog=s.slice(s.indexOf('createPortal(<dialog'),s.indexOf('</dialog>'));
+ assert.match(s,/optionsDialog.current\?\.showModal\(\)/);
+ assert.match(s,/aria-haspopup="dialog" aria-label=\{filterName\}/);
  assert.match(s,/,document\.body\)\}/);
- assert.match(s,/overflow-y-auto overscroll-contain/);
+ assert.match(dialog,/tab==='records'&&!legacyTotals&&<label className="record-picker"/);
+ assert.match(dialog,/tab==='records'&&metric==='times'&&<div[^>]*aria-label="Renndistanz"/);
+ assert.match(dialog,/\{regionControls\}/);
+ assert.doesNotMatch(s.slice(s.indexOf('<div ref={contentRef}')),/record-picker|Renndistanz|\{regionControls\}/);
+ assert.match(css,/dialog\.record-options\s*\{[^}]*overflow-y:auto;[^}]*overscroll-behavior:contain;/);
+ assert.match(css,/\.soc-caption \.record-filter\s*\{[^}]*min-height:44px;/);
+ assert.match(s,/autoRegion\?'city':'global'/);
+ assert.match(s,/closeComparison=\{\(\)=>setSelected\(undefined\)\}/);
  assert.match(s,/if\(!hit\)\{if\(automatic\)setAutoNeedsPermission\(true\)/);
 });
 
