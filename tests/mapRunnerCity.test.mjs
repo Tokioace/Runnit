@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {MercatorCoordinate} from 'maplibre-gl'
 import {mapStride,runnerYaw} from '../src/lib/mapRunnerMotion.ts'
-import {SKYLINE_ID,skylineLayer,attachSkylineRunner,skylineView} from '../src/lib/mapSkyline.ts'
+import {SKYLINE_ID,skylineLayer,attachSkylineRunner,skylineView,rememberSkyline} from '../src/lib/mapSkyline.ts'
 import {cityLot,blockInstances,stride,gardenEdge} from '../src/lib/mapBlocks.ts'
 import {buildings,buildingIndex} from '../src/lib/mapArchitecture.ts'
 import {mapRunnerPose} from '../src/components/map/mapRunnerPose.ts'
@@ -343,6 +343,7 @@ test('tilt and style teardown stop skyline work, repeated idle does not start a 
   }
   const layer=skylineLayer(map,'footprints')
   layer.onAdd()
+  assert.equal(rememberSkyline(map),undefined)
   listeners.get('idle')()
   assert.equal(render,0)
   pitch=46
@@ -352,6 +353,8 @@ test('tilt and style teardown stop skyline work, repeated idle does not start a 
   listeners.get('sourcedata')({sourceId:'runnit-gps-radar'})
   listeners.get('idle')()
   assert.equal(render,1)
+  const restore=rememberSkyline(map)
+  assert.equal(typeof restore,'function')
   pitch=0
   listeners.get('moveend')()
   listeners.get('idle')()
@@ -362,10 +365,18 @@ test('tilt and style teardown stop skyline work, repeated idle does not start a 
   listeners.get('sourcedata')({sourceId:'openmaptiles'})
   listeners.get('idle')()
   assert.equal(render,2)
+  restore()
+  restore()
+  assert.equal(render,3,'the return reuses the departure neighbourhood before idle')
+  listeners.get('idle')()
+  assert.equal(render,4)
   listeners.get('style.load')()
   assert.ok(listeners.size)
   owner={}
   listeners.get('style.load')()
+  assert.equal(rememberSkyline(map),undefined)
+  restore()
+  assert.equal(render,4,'a retired layer cannot overwrite the new view')
   assert.equal(listeners.size,0)
   layer.onRemove()
   layer.onAdd()

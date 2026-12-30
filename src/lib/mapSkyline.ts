@@ -10,6 +10,12 @@ const levels=16;
 // current canvas size, including compact viewports, rather than enlarging or
 // relocating the runner when a wall crosses its line of sight.
 const runners=new WeakMap<GLMap,{point:[number,number];node:HTMLCanvasElement}>();
+// Reuse the already built geometry on the trip back. The normal idle pass
+// replaces it with fresh tiles at rest. No second layer or GPS snapshot.
+const scenes=new WeakMap<GLMap,()=>undefined|(()=>void)>();
+export function rememberSkyline(map:GLMap){
+  return scenes.get(map)?.();
+}
 function repaintSkyline(map:GLMap){
   // Keep the fix for the next tilt, but only redraw a visible skyline.
   if(map.getLayer(SKYLINE_ID) && map.getPitch()>0 && map.getZoom()>=15)map.triggerRepaint();
@@ -373,6 +379,18 @@ export function skylineLayer(map:GLMap, footprintLayer:string, tileSource='openm
   const invalidate=()=>{dirty=true;};
   const source=(event:MapSourceDataEvent)=>{if(event.sourceId===tileSource)invalidate();};
   const reset=()=>{device=undefined;changed=true;dirty=true;failed=false;};
+  const remember=()=>{
+    if(!origin || !blocks.walls || map.getPitch()<=0 || map.getZoom()<15)return;
+    const saved=blocks,centre=origin,layer=owner;
+    return ()=>{
+      if(!mounted || failed || layer!==owner || scenes.get(map)!==remember || blocks===saved)return;
+      blocks=saved;
+      origin=centre;
+      changed=true;
+      dirty=true;
+      map.triggerRepaint();
+    };
+  };
   const refresh=()=>{
     if(!mounted||!dirty||failed||map.getZoom()<15||map.getPitch()<1||!map.getLayer(footprintLayer))return;
     dirty=false;
@@ -413,6 +431,7 @@ export function skylineLayer(map:GLMap, footprintLayer:string, tileSource='openm
   function retire(){
     if(!mounted)return;
     mounted=false;
+    if(scenes.get(map)===remember)scenes.delete(map);
     map.off('idle',refresh);
     map.off('moveend',invalidate);
     map.off('sourcedata',source);
@@ -430,6 +449,7 @@ export function skylineLayer(map:GLMap, footprintLayer:string, tileSource='openm
     onAdd(){
       owner=map.getLayer(SKYLINE_ID);
       mounted=true;
+      scenes.set(map,remember);
       map.on('style.load',checkOwner);
       map.on('remove',retire);
       map.on('idle',refresh);

@@ -1,4 +1,5 @@
 import type { Map as GLMap } from 'maplibre-gl';
+import { rememberSkyline } from './mapSkyline.ts';
 
 type Destination = [number, number];
 type Arrival = (back: () => void) => void;
@@ -11,6 +12,7 @@ export function createEventCamera(map: GLMap) {
   function visit(position: Destination, button: HTMLButtonElement, arrive: Arrival) {
     cancel?.();
     map.stop();
+    const restoreBuildings = rememberSkyline(map);
     const origin = {
       center: map.getCenter(), zoom: map.getZoom(),
       pitch: map.getPitch(), bearing: map.getBearing(),
@@ -35,7 +37,9 @@ export function createEventCamera(map: GLMap) {
     };
     const back = () => {
       // A manual pan or an explicit locate request supersedes this visit.
-      if (!cancel && !map.isMoving() && atDestination()) map.flyTo({...origin, duration: 720});
+      if (cancel || map.isMoving() || !atDestination()) return;
+      restoreBuildings?.();
+      map.flyTo({...origin, duration: 720});
     };
     const release = () => {
       cancel = undefined;
