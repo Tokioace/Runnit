@@ -1,7 +1,9 @@
 .account-rankings .soc .ranking-board {
   background:linear-gradient(115deg,#073566fa,#041d3df5 60%,#064783ee);
   padding:0 10px 6px;
-  overflow:hidden;
+  /* The surrounding grid must scroll instead of shrinking this track. */
+  overflow:clip;
+  min-height:max-content;
 }
 .ranking-board > header {
   padding:4px 3px;
@@ -29,7 +31,7 @@
 .soc-earned .rank-change svg {color:inherit}
 
 .ranking-podium {
-  --figure:clamp(96px,min(40cqw,18dvh),184px);
+  --figure:clamp(104px,min(46cqw,20.5dvh),205px);
   --step:clamp(14px,5.6cqw,26px);
   --rank:clamp(23px,7cqw,31px);
   --rim:clamp(7px,2.7cqw,13px);
@@ -262,5 +264,39 @@
     padding:2px 6px;
     font-size:.82rem;
     line-height:1.13;
+  }
+}
+
+/* Keep the trophy on the right, and leave the lower half of the viewport
+   for the actual event. The coach owns the title area while the tip is open. */
+@media (orientation:portrait) and (min-height:691px) {
+  body:not(:has(.run-tip[data-view="/leaderboard"])) .account-rankings {
+    &::after {height:calc(var(--soc-canvas)*.39 + env(safe-area-inset-top,0px))}
+    & .soc-head {min-height:clamp(80px,21vw,107px)}
+    & .soc-head h1 {width:max-content;max-width:100%;font-size:clamp(1.24rem,6.44vw,2rem)}
+    & .soc-head .soc-caption {margin-top:3px}
+  }
+  .account-rankings .soc {gap:6px}
+  .account-rankings .soc-results {gap:6px}
+  .account-rankings .soc .soc-match {padding:4px 7px;gap:3px}
+  .account-rankings .soc-duo .soc-badge {width:clamp(40px,11vw,62px)}
+  .account-rankings .soc .soc-note {font-size:.865rem;line-height:1.16;padding:7px 9px}
+}
+
+/* On a short phone, put the target beside the comparison so the runners
+   can still occupy a third of the available results panel. */
+@media (orientation:portrait) and (max-height:605px) {
+  @container standings (min-width:17rem) {
+    .account-rankings .soc .soc-match:has(+ .ranking-board .ranking-podium + .soc-row) {
+      grid-template-columns:minmax(0,1fr) 32%;
+      gap:6px;
+      & .soc-duo {grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+      & .soc-duo .soc-badge {display:none}
+      & .soc-duo strong {font-size:.95rem}
+      & .soc-pressure {flex-direction:column;justify-content:center;gap:2px;padding:0}
+      & .soc-pressure strong {font-size:.84rem;text-align:center}
+      & .soc-pressure a {padding:3px 4px;width:100%}
+    }
+    .ranking-podium:has(+ .soc-row) {--figure:clamp(94px,34cqw,136px)}
   }
 }
