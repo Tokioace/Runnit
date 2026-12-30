@@ -1,6 +1,6 @@
 import type {Map as GLMap} from 'maplibre-gl'
 import type {Feature} from 'geojson'
-import {detailCell,fetchMapDetails} from './mapDetailData.ts'
+import {detailCell,detailCovers,fetchMapDetails} from './mapDetailData.ts'
 import {paintDetails} from './mapDetailLayers.ts'
 
 export type DetailStatus='loading'|'unavailable'|'overview'|'ready'|'empty'
@@ -30,7 +30,8 @@ export function watchMapDetails(map:GLMap,permitted:()=>boolean,show:(state:Deta
                                {session,userId,load=fetchMapDetails,paint=paintDetails}:Options={}){
   let pending:AbortController|undefined
   let timer:number|undefined
-  let cell:string|undefined,done=false,paused=false,stopped=false
+  let cell:string|undefined,paused=false,stopped=false
+  let displayed:{cell:string;state:'empty'|'ready'}|undefined
   const allowed=()=>!stopped&&!paused&&!document.hidden&&!session?.aborted&&permitted()
   const area=()=>{
     if(map.getZoom()<16||!map.getLayer('runnit-skyline'))return
@@ -44,22 +45,33 @@ export function watchMapDetails(map:GLMap,permitted:()=>boolean,show:(state:Deta
     pending=undefined
   }
   function pause(){paused=true;cancel()}
+  function display(key:string,features:Feature[]){
+    displayed={cell:key,state:features.length?'ready':'empty'}
+    paint(map,features)
+    show(displayed.state)
+  }
   function schedule(){
     if(!allowed())return
     const target=area()
     if(target!==cell){
       cancel()
       cell=target
-      done=false
-      paint(map,[])
+    }
+    // The box extends past its rounding seam. Do not clear the visible
+    // street on a small pan or GPS drift while the next request must wait.
+    // Check coverage even when moving further within the same target cell.
+    if(displayed){
+      if(displayed.cell===cell){show(displayed.state);return}
+      const {lat,lng}=map.getCenter()
+      if(!cell||!detailCovers(displayed.cell,lat,lng)){
+        displayed=undefined
+        paint(map,[])
+      }
     }
     if(!cell){show('overview');return}
-    if(done||pending||timer!==undefined)return
+    if(pending||timer!==undefined)return
     if(survey&&survey.session===session&&survey.userId===userId&&survey.cell===cell&&Date.now()<nextRequest){
-      const {features}=survey
-      done=true
-      paint(map,features)
-      show(features.length?'ready':'empty')
+      display(cell,survey.features)
       return
     }
     show('loading')
@@ -76,18 +88,16 @@ export function watchMapDetails(map:GLMap,permitted:()=>boolean,show:(state:Deta
     nextRequest=Date.now()+60_000
     void load(requested,request.signal).then(result=>{
       if(!allowed()||request.signal.aborted||requested!==area())return
-      paint(map,result)
       remember(requested,result,session,userId)
-      done=true
-      show(result.length?'ready':'empty')
+      display(requested,result)
     }).catch(()=>{
       if(allowed()&&!request.signal.aborted)show('unavailable')
     }).finally(()=>{if(pending===request)pending=undefined})
   }
   function resume(){paused=false;schedule()}
   function visibility(){if(document.hidden)cancel();else schedule()}
-  function reset(){cancel();done=false;cell=undefined;schedule()}
-  function offline(){cancel();if(!done)show('unavailable')}
+  function reset(){cancel();displayed=undefined;cell=undefined;paint(map,[]);schedule()}
+  function offline(){cancel();if(!displayed||displayed.cell!==cell)show('unavailable')}
   function stop(){
     if(stopped)return
     stopped=true

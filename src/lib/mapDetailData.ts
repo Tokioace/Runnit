@@ -24,6 +24,11 @@ function bounds(cell:string){
     Math.min(85,lat+radius),Math.min(180,lng+radius)].map(n=>Number(n.toFixed(4)));
 }
 
+export function detailCovers(cell:string,lat:number,lng:number){
+  const [south,west,north,east]=bounds(cell);
+  return lat>=south && lat<=north && lng>=west && lng<=east;
+}
+
 function query(box:number[]){
   return `[out:json][timeout:10][bbox:${box.join(',')}];
 (

@@ -174,9 +174,9 @@ export function cityBlocks(center) {
 
 // Simulated survey, returned through the intercepted Overpass POST only.
 // Fixed field observations sit between the plots of our fictional village.
-export function yardSurvey(){
+export function yardSurvey(longitude=10.237){
   const elements=[]
-  const ll=([x,y])=>({lon:10.237+x/(111195*Math.cos(48.761*Math.PI/180)),lat:48.761+y/111195})
+  const ll=([x,y])=>({lon:longitude+x/(111195*Math.cos(48.761*Math.PI/180)),lat:48.761+y/111195})
   const tree=(x,y,n)=>elements.push({type:'node',id:elements.length+1,...ll([x,y]),
     tags:{natural:'tree',leaf_type:n?'needleleaved':'broadleaved',diameter_crown:n?'4':'6'}})
   const way=(tags,...points)=>elements.push({type:'way',id:elements.length+1,tags,geometry:points.map(ll)})

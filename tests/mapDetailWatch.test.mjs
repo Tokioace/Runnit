@@ -173,3 +173,57 @@ test('a later visit after cooldown requests fresh geometry',async t=>{
   assert.equal(h.requests.length,2)
   close()
 })
+
+test('a lane stays put across the rounding seam until the neighbouring survey replaces it',async t=>{
+  const h=harness(t,7000000)
+  h.view.lng=10.24499
+  const close=h.watch()
+  h.tick(1250)
+  const lane=[{name:'original'}]
+  h.requests[0].resolve(lane)
+  await Promise.resolve()
+  const count=h.paints.length
+  // About 1.5 m of motion at this latitude, inside both survey boxes.
+  h.view.lng=10.24501
+  h.move()
+  h.tick(59000)
+  assert.equal(h.paints.length,count)
+  assert.equal(h.requests.length,1)
+  h.tick(1000)
+  assert.equal(h.requests[1].cell,'48.76,10.25')
+  assert.equal(h.paints.at(-1),lane)
+  h.requests[1].resolve(['neighbour'])
+  await Promise.resolve()
+  assert.deepEqual(h.paints.slice(count),[['neighbour']])
+  close()
+})
+
+test('GPS jitter reuses the visible area and crossing its outer edge clears it even within one target cell',async t=>{
+  const h=harness(t,8000000)
+  const login=new AbortController()
+  const close=h.watch(login.signal,'runner')
+  h.tick(1250)
+  h.requests[0].resolve(['garden'])
+  await Promise.resolve()
+  h.tick(61000)
+  const count=h.paints.length
+  for(const lat of [48.76501,48.76499,48.76501,48.76499]){
+    h.view.lat=lat
+    h.move()
+    h.tick(400)
+  }
+  h.tick(5000)
+  assert.equal(h.paints.length,count)
+  assert.equal(h.requests.length,1)
+  assert.equal(h.states.at(-1),'ready')
+  h.view.lat=48.7651
+  h.move()
+  assert.deepEqual(h.paints.at(-1),['garden'])
+  h.view.lat=48.7666
+  h.move()
+  assert.deepEqual(h.paints.at(-1),[])
+  h.tick(1250)
+  login.abort()
+  assert.ok(h.requests[1].signal.aborted)
+  close()
+})

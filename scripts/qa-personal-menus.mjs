@@ -1141,8 +1141,11 @@ try {
     console.log('Podium 390, 320, 440 and private looks OK')
   }else if(editorMap){
     const {createDistrict}=await import('./street-qa-district.mjs')
-    const details=process.argv.includes('--details')
+    const seam=process.argv.includes('--seam')
+    const details=seam||process.argv.includes('--details')
     const base={latitude:48.761,longitude:10.237,accuracy:guidance?12:3}
+    // Put the middle of the same lane 0.73 m west of a rounding boundary.
+    if(seam)base.longitude=10.23499+302/(111195*Math.cos(base.latitude*Math.PI/180))
     const center=details?{...base,latitude:base.latitude+65/111195,
       longitude:base.longitude-302/(111195*Math.cos(base.latitude*Math.PI/180))}:base
     const district=createDistrict(origin,base,{labels:true,places:details||process.argv.includes('--places')})
@@ -1154,7 +1157,7 @@ try {
       await page.route('https://overpass-api.de/api/interpreter',route=>{
         ++queries
         assert.match(new URLSearchParams(route.request().postData()).get('data'),/bbox:48\.7535,10\.2235,48\.7665,10\.2365/)
-        return route.fulfill({json:yardSurvey()})
+        return route.fulfill({json:yardSurvey(base.longitude)})
       })
     }
     navigationOnly=true
@@ -1186,7 +1189,7 @@ try {
     await page.locator('.rt-position .map-athlete[data-live]').waitFor({timeout:8000})
     await checkCircle('editor','.rt-position')
     assert.ok(district.buildings>0)
-    const editorDetails=async(label,empty=false)=>{
+    const editorDetails=async(label,empty=false,longitude)=>{
       if(!details)return
       await mapped()
       const map=await page.locator('.rt-position .map-athlete').evaluateHandle(el=>{
@@ -1198,6 +1201,14 @@ try {
         throw Error('Cannot inspect the existing route map')
       })
       try{
+        if(longitude!==undefined){
+          const actual=await map.evaluate((m,lng)=>{
+            m.jumpTo({center:[lng,m.getCenter().lat]})
+            return m.getCenter().lng
+          },longitude)
+          assert.ok(Math.abs(actual-longitude)<.000001)
+          await page.waitForTimeout(500)
+        }
         await page.waitForFunction(({map,empty})=>{
           const id='runnit-osm-details'
           if(!map.getSource(id)||!map.isSourceLoaded(id)||map.isMoving())return false
@@ -1206,7 +1217,11 @@ try {
         },{map,empty},{timeout:13000,polling:150})
         assert.equal(queries,1)
         console.log('Editor survey OK',label,queries)
-      }catch(error){console.log('Editor survey failed',label,queries);throw error}
+      }catch(error){
+        if(seam)await capture('editor-failed')
+        console.log('Editor survey failed',label,queries)
+        throw error
+      }
       finally{await map.dispose()}
     }
     if(details){
@@ -1215,6 +1230,11 @@ try {
       await page.waitForTimeout(800)
       await editorDetails('zoom')
       await capture('editor-yards')
+      if(seam){
+        await editorDetails('across cell boundary',false,10.23501)
+        await capture('editor-seam')
+        await editorDetails('back to previous cell',false,10.23499)
+      }
     }
     const size=await canvas.boundingBox()
     await canvas.tap({position:{x:size.width*(guidance ? .105 : .22),y:size.height*.72}})
