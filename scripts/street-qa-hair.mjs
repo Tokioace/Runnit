@@ -1,6 +1,8 @@
 // Render each look from the live Studio, preserving real face, hair and visor controls.
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
+import {choices} from '../src/street/motion/settings.ts'
+import {creatorOptions} from '../src/street/motion/creatorChoices.ts'
 const origin=new URL(process.env.STREET_QA_ORIGIN??'http://127.0.0.1:5173').origin
 assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
 const {chromium}=await import(process.env.STREET_QA_PLAYWRIGHT??'playwright')
@@ -14,7 +16,8 @@ try {
   const tap=name=>page.getByRole('button',{name,exact:true}).tap()
   await page.goto('/runner')
   await page.locator('.kit-spin').waitFor()
-  for(const [model,cut] of [['Mann','Buzz Cut'],['Mann','Kurz'],['Mann','Locken'],['Mann','Undercut'],['Frau','Ponytail'],['Frau','High Braids'],['Frau','Top Knot']]){
+  const cuts=choices.model.flatMap((model,id)=>creatorOptions(id,'hair').map(index=>[model,choices.hair[index]]))
+  for(const [model,cut] of cuts){
     await tap(model)
     await tap('Haare')
     await tap(cut)
@@ -78,8 +81,15 @@ try {
     })))
     if(process.env.STREET_QA_OUTPUT)await page.screenshot({path:join(process.env.STREET_QA_OUTPUT,'hair-strip-'+label+'.jpg'),quality:95})
     await rail.evaluate(node=>{node.scrollTop=0})
-    await page.waitForFunction(()=>document.querySelectorAll('.kit-samples[data-section="hair"] img[src^="data:image/"]').length===7)
-    assert.equal(new Set(await rail.locator('img').evaluateAll(nodes=>nodes.map(img=>img.src))).size,7)
+    const names=creatorOptions(1,'hair').map(id=>choices.hair[id])
+    assert.deepEqual(await rail.locator('button').evaluateAll(nodes=>nodes.map(el=>el.getAttribute('aria-label'))),names)
+    for(const name of names){
+      const sample=rail.getByRole('button',{name,exact:true})
+      await sample.scrollIntoViewIfNeeded()
+      await sample.locator('img[src^="data:image/"]').waitFor()
+    }
+    await rail.evaluate(node=>{node.scrollTop=0})
+    assert.equal(new Set(await rail.locator('img').evaluateAll(nodes=>nodes.map(img=>img.src))).size,names.length)
     if(process.env.STREET_QA_OUTPUT)await page.screenshot({path:join(process.env.STREET_QA_OUTPUT,'hair-top-'+label+'.jpg'),quality:95})
     return results
   }
@@ -90,5 +100,5 @@ try {
     assert.ok(silver[i].light>brown[i].light+8,name+' must brighten when changing brown hair to silver')
   }
   assert.deepEqual(errors,[])
-  console.log('PASS seven live hair previews, two full rotations and brown-to-silver hair shelf pixels')
+  console.log('PASS',cuts.length,'live hair previews, two full rotations and brown-to-silver hair shelf pixels')
 }finally{await browser.close()}

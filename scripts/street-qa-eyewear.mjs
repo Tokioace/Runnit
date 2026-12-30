@@ -1,6 +1,7 @@
 // Face inspection must never remove the accessory from a saved outfit or portrait.
 import assert from 'node:assert/strict'
 import {choices} from '../src/street/motion/settings.ts'
+import {creatorOptions} from '../src/street/motion/creatorChoices.ts'
 import { mkdtemp, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -50,7 +51,7 @@ try{
     await click('Extras')
     await click(extra)
     await click('Gesicht')
-    await click(width===390?'Schmal':'Markant')
+    await click(model==='Frau'?(width===390?'Diamant':'Oval'):'Markant')
     await canvas.waitFor()
     assert.equal(await toggle.getAttribute('aria-pressed'),'false')
     assert.equal(await preview.getAttribute('data-uncovered'),'true')
@@ -122,7 +123,8 @@ try{
       await page.waitForFunction(()=>[...document.querySelectorAll('.kit-samples img')].filter(
         img=>img.complete&&img.src.startsWith('data:image/')).length>=3)
       const canvas=page.locator('.kit-canvas')
-      for(const face of choices.face){
+      for(const index of creatorOptions(choices.model.indexOf(model),'face')){
+        const face=choices.face[index]
         await click(face)
         await shot(model+'-'+face)
         await toggle.click()

@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
-import {initialLook,choices} from '../src/street/motion/settings.ts'
+import {initialLook,teamLook} from '../src/street/motion/settings.ts'
+import {creatorOptions} from '../src/street/motion/creatorChoices.ts'
 
 // Run the actual hook across commits. Defer the GPU result while the
 // runner changes selection and report each attempted sample.
@@ -54,7 +55,7 @@ function fixture(t){
   }}}
   function render(look,part='top',active=true,covered=false){
     index=0
-    rail.children=choices[part].map((_,i)=>({offsetTop:i*50,offsetHeight:50}))
+    rail.children=creatorOptions(look.model,part).map((_,i)=>({offsetTop:i*50,offsetHeight:50}))
     return useCatalogue(part,look,active,strip,studio,covered)
   }
   function tick(){
@@ -164,6 +165,39 @@ test('a stalled strip sleeps after probing one neighbour and wakes on user scrol
   assert.equal(reads.at(-1).look.top,2,'hidden neighbour stays asleep')
 })
 
+test('model switches discard pending previews and map each visible hair tile to its stored ID',async t=>{
+  const {render,tick,reads,rail}=fixture(t)
+  rail.clientHeight=260
+  render({...initialLook,hair:8},'hair')
+  tick()
+  assert.equal(reads[0].look.hair,8)
+  const next=teamLook(1,false)
+  render(next,'hair')
+  reads[0].finish('stale')
+  await Promise.resolve()
+  for(let i=0;i<5;i++){
+    tick()
+    const read=reads.at(-1)
+    assert.equal(read.look.model,1)
+    read.finish('hair'+read.look.hair)
+    await Promise.resolve()
+  }
+  assert.equal(reads[1].look.hair,5)
+  assert.deepEqual(render(next,'hair'),['hair2','hair5','hair6','hair7','hair9'])
+  assert.ok(render(initialLook,'hair').every(photo=>photo===undefined))
+})
+
+test('an old mixed choice never becomes a preview for another option',async t=>{
+  const {render,tick,reads}=fixture(t)
+  const prior={...teamLook(1,false),face:8,hair:4}
+  render(prior,'face')
+  tick()
+  assert.deepEqual(reads[0].look,{...prior,face:1,accessory:1})
+  reads[0].finish('oval')
+  await Promise.resolve()
+  assert.deepEqual(render(prior,'face'),['oval',undefined,undefined,undefined])
+})
+
 test('short idle windows cannot starve the three visible face tiles after one lost transfer',async t=>{
   const {render,tick,reads,timers,rail,mock}=fixture(t)
   rail.clientHeight=150
@@ -175,7 +209,7 @@ test('short idle windows cannot starve the three visible face tiles after one lo
   })
   const look={...initialLook,face:0}
   render(look,'face')
-  for(const image of [undefined,'face0','face1','face2']){
+  for(const image of [undefined,'face0','face2','face5']){
     const count=reads.length
     for(let i=0;i<=6 && reads.length===count;i++){
       now+=90
@@ -188,9 +222,9 @@ test('short idle windows cannot starve the three visible face tiles after one lo
     reads.at(-1).finish(image)
     await Promise.resolve()
   }
-  assert.deepEqual(reads.map(r=>r.look.face),[0,0,1,2])
+  assert.deepEqual(reads.map(r=>r.look.face),[0,0,2,5])
   const railImages=render(look,'face')
-  assert.equal(railImages.length,choices.face.length)
-  assert.deepEqual(railImages.slice(0,3),['face0','face1','face2'])
+  assert.equal(railImages.length,5)
+  assert.deepEqual(railImages.slice(0,3),['face0','face2','face5'])
   assert.ok(railImages.slice(3).every(photo=>photo===undefined),'keep hidden tiles asleep')
 })

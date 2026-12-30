@@ -1,5 +1,6 @@
 // Run against a local Street preview. All choices stay in a disposable guest profile.
 import assert from 'node:assert/strict'
+import { preferenceKey } from '../src/street/motion/settings.ts'
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -23,7 +24,9 @@ try {
   for(const [width,height] of [[320,504],[320,559],[320,568],[375,667],[390,844],[440,956]]){
     await page.setViewportSize({width,height})
     await page.goto('/runner')
+    await choose('Oberteil')
     await button('Singlet').waitFor()
+    await selected('Team Shirt')
     await page.evaluate(()=>document.fonts.ready)
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
     assert.ok(await button('Look speichern').evaluate(button=>{
@@ -39,16 +42,21 @@ try {
     await choose('Oberteil')
     await choose('Singlet')
     await choose('Änderung rückgängig machen')
-    await selected('Track Jacket')
+    await selected('Team Shirt')
   }
   await choose('Frau')
   await selected('Frau')
   await choose('Court Jersey')
   await choose('Mann')
-  await selected('Court Jersey')
-  await choose('Frau')
+  await selected('Team Shirt')
   await choose('Haare')
-  await choose('High Braids')
+  await selected('Locken')
+  assert.equal(await button('High Braids').count(),0)
+  await choose('Frau')
+  await selected('High Braids')
+  assert.equal(await button('Locken').count(),0)
+  await choose('Oberteil')
+  await selected('Court Jersey')
   await choose('Hose')
   await choose('Race Split')
   await choose('Schuhe')
@@ -58,9 +66,9 @@ try {
   await choose('Ganzkörperansicht')
   await page.screenshot({path:join(output,'female.png')})
   await choose('Haare')
-  await choose('Locken')
+  await choose('Wave Bob')
   for(const [tab,variant] of [
-    ['Gesicht','Schmal'], ['Hautton','Kupfer'], ['Körper','Schlank'], ['Oberteil','Team Shirt'],
+    ['Gesicht','Rund'], ['Hautton','Kupfer'], ['Körper','Schlank'], ['Oberteil','Team Shirt'],
     ['Hose','Jogger'], ['Schuhe','High-Top'], ['Extras','Headset'], ['Farben','Orange'], ['Stofffarbe','Eisweiß']
   ]){
     await choose(tab)
@@ -74,7 +82,10 @@ try {
   await selected('Frau')
   await page.screenshot({path:join(output,'custom.png')})
   await choose('Haare')
-  await selected('Locken')
+  await selected('Wave Bob')
+  await choose('Gesicht')
+  await selected('Rund')
+  await choose('Haare')
   await choose('Haarfarbe')
   await selected('Blond')
   await choose('Schuhe')
@@ -83,6 +94,26 @@ try {
   await page.evaluate(()=>document.documentElement.style.fontSize='23px')
   await choose('Farben')
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320)
+  // An old mixed look must stay intact until the user chooses a new cut.
+  const key=preferenceKey(undefined,'runner')
+  const saved=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
+  const prior={...await saved(),model:1,face:2,hair:1}
+  await page.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[key,prior])
+  await page.reload()
+  await choose('Gesicht')
+  await page.locator('.kit-choice-number').filter({hasText:'Bisheriger Look'}).waitFor()
+  assert.equal(await button('Schmal').count(),0)
+  await choose('Nächste Variante')
+  await selected('Oval')
+  await choose('Änderung rückgängig machen')
+  await choose('Haare')
+  await page.locator('.kit-choice-number').filter({hasText:'Bisheriger Look'}).waitFor()
+  await choose('Vorige Variante')
+  await selected('Wave Bob')
+  assert.deepEqual(await saved(),prior)
+  await choose('Look speichern')
+  await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
+  assert.deepEqual(await saved(),{...prior,hair:9})
   assert.deepEqual(errors,[])
   console.log('PASS Creator at six portrait sizes, 12 options, undo, reload and enlarged text.',output)
 } finally { await browser.close() }

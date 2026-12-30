@@ -1,6 +1,7 @@
 // Run locally with Chromium and a simulated tab suspension during WebGL readback.
 import assert from 'node:assert/strict'
 import { choices } from '../src/street/motion/settings.ts'
+import { creatorOptions } from '../src/street/motion/creatorChoices.ts'
 import {join} from 'node:path'
 const origin=new URL(process.env.STREET_QA_ORIGIN??'http://127.0.0.1:5173').origin
 assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
@@ -40,7 +41,13 @@ try {
   })
   await tap('Frau')
   await tap('Gesicht')
-  await page.waitForFunction(()=>document.querySelectorAll('.kit-samples img[src^="data:image/"]').length===3)
+  const faces=creatorOptions(1,'face')
+  assert.equal(await page.locator('.kit-samples[data-section=face] button').count(),faces.length)
+  for(const id of faces){
+    const tile=page.getByRole('button',{name:choices.face[id],exact:true})
+    await tile.scrollIntoViewIfNeeded()
+    await tile.locator('img[src^="data:image/"]').waitFor()
+  }
   await tap('Extras')
   await page.waitForFunction(()=>window.returned)
   const items=page.locator('.kit-samples[data-section=accessory] button')

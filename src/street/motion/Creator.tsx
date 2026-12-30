@@ -1,11 +1,11 @@
-import { randomIndex } from '../../lib/randomIndex';
+import { creatorModel, creatorOptions, editCreator, mixCreator, type CreatorDraft } from './creatorChoices';
 import {collection} from './studio/collection';
 import { cityMode } from '../city/mode';
 import { type CSSProperties, type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Columns2, Sparkles, Cloud, GraduationCap, X, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors, TriangleAlert,
   Rotate3D, Shirt, Shuffle, Smile, Undo2, Hand, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { choices, profileLook, teamLook, hasVisor, parseLook, saveLook, switchModel, type Identity, type Look } from './settings';
+import { choices, profileLook, teamLook, hasVisor, parseLook, saveLook, type Identity, type Look } from './settings';
 import {type Frame} from './Runner';
 import './motion.css';
 import './creator.css';
@@ -61,7 +61,7 @@ const colors: Partial<Record<keyof Look, string[]>> = {
 // Keep the active item in view when the rail shrinks after rotation.
 // Reposition only the rail itself. Scrolling the document would move Save
 // behind the dock, and re-centering on every render would fight a swipe.
-function useRailSelection(rail:React.RefObject<HTMLDivElement>,index:number,field?:Option) {
+function useRailSelection(rail:React.RefObject<HTMLDivElement>,index:number,field?:Option,model?:number) {
   useLayoutEffect(()=>{
     const host=rail.current;
     const node=host?.children[index];
@@ -94,7 +94,7 @@ function useRailSelection(rail:React.RefObject<HTMLDivElement>,index:number,fiel
     observer.observe(slot??host);
     observer.observe(node);
     return ()=>observer.disconnect();
-  },[rail,index,field]);
+  },[rail,index,field,model]);
 }
 
 export type OutfitBackup = {
@@ -125,11 +125,12 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
   const [covered,cover]=useState(false);
   const [canTurn,enable]=useState(false);
   const [teamLoading,setTeamLoading]=useState(false);
-  const [look, set] = useState(initial);
+  const [draft,set]=useState<CreatorDraft>({look:initial});
+  const {look}=draft;
   // Match the gallery entry. The first swatch changes the team palette
   // without replacing the athlete with a different garment's modular rig.
   const [field, select] = useState<keyof Look>(() => teamModel(look)===undefined?'top':'accent');
-  const [history,remember] = useState<Look[]>([]);
+  const [history,remember] = useState<CreatorDraft[]>([]);
   const [notice, notify] = useState<{kind:'preview'|'saved'|'error';text:string}>();
   const [backupNotice,report]=useState('');
   const [syncing,lock]=useState(false);
@@ -213,7 +214,8 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
   const faceTool=!styling&&detail&&(field==='face'||field==='skin');
   const inspectFace=faceTool&&(hasVisor(look.accessory)||look.accessory===5);
   const section = sections.find(item=>item.fields.includes(field))!;
-  const options = choices[field];
+  const options=creatorOptions(look.model,field);
+  const selected=options.indexOf(look[field]);
   const canPose=!styling&&field==='build'&&look.top===3;
   const frame = canPose&&posing ? 'welcome' : styling ? view : detail ? closeup[field] : 'body';
   const swatch = colors[field];
@@ -221,7 +223,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
   const samples=useCatalogue(field,look,canTurn&&!styling,strip,studio,covered);
   const categories=useRef<HTMLDivElement>(null);
   useRailSelection(categories,sections.indexOf(section));
-  useRailSelection(strip,look[field],field);
+  useRailSelection(strip,Math.max(0,selected),field,look.model);
   function openPart(key: Option) {
     pose(false);
     if(key!=='face'&&key!=='skin')setOptics(false);
@@ -230,8 +232,8 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
   }
   function update(next: Look) {
     pose(false);
-    remember(old=>[...old.slice(-19), look]);
-    set(next);
+    remember(old=>[...old.slice(-19),draft]);
+    set(editCreator(draft,next));
     notify(undefined);
   }
   function undo() {
@@ -242,14 +244,11 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
     notify(undefined);
   }
   function pick(index:number){
-    const value=(index+options.length)%options.length;
+    const value=options[(index+options.length)%options.length];
     if(look[field] !== value) update({...look,[field]:value});
   }
   function randomize(newRunner:boolean) {
-    const next = { ...look };
-    const keys=newRunner?parts.map(([k])=>k):Object.keys(collection[0].outfit) as Option[];
-    for(const key of keys)next[key]=randomIndex(choices[key].length);
-    tryOn({index:-1,look:next,newRunner});
+    tryOn({index:-1,look:mixCreator(look,newRunner),newRunner});
     compare(false);
   }
   const status=fitting?'preview':notice?.kind;
@@ -273,7 +272,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
             <div className="kit-models" role="group" aria-label="Modell">
               {choices.model.map((model,id)=><button key={model}
                 aria-pressed={look.model===id}
-                onClick={()=>{if(look.model!==id)update(switchModel(look,id))}}>{model}</button>)}
+                onClick={()=>{if(look.model!==id)update(creatorModel(draft,id))}}>{model}</button>)}
             </div></>}
           </div>
           {styling?<button className="kit-glass kit-collection" aria-label="Kleidung mischen" onClick={()=>randomize(false)}><Shuffle size={18}/>Mix</button>:
@@ -311,10 +310,10 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
             onClick={()=>zoom(!detail)}>{detail?<ZoomOut/>:<ZoomIn/>}</button>}
           <div className="kit-sample-window" data-shirts={field==='top'&&!styling||undefined}>
             <div ref={strip} className="kit-samples" data-section={field} role="group" aria-label={labels[field]}>
-              {options.map((value,i)=>{
-                const active=look[field]===i;
+              {options.map((id,i)=>{
+                const value=choices[field][id],active=selected===i;
                 return <button key={value} aria-pressed={active} onClick={()=>pick(i)}
-                  className={swatch?'kit-colour':field==='face'?'kit-piece kit-face':'kit-piece'} aria-label={swatch?.[i]??value}>
+                  className={swatch?'kit-colour':field==='face'?'kit-piece kit-face':'kit-piece'} aria-label={swatch?.[id]??value}>
                   {swatch?<span aria-hidden style={{backgroundColor:value}}/>:
                     <span aria-hidden>{samples[i]?<img src={samples[i]} alt=""/>:<i className="kit-index">{String(i+1).padStart(2,'0')}</i>}
                       {field==='face'&&<b>{value}</b>}</span>}
@@ -340,12 +339,14 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
               onClick={()=>openPart(key)}>{labels[key]}</button>) : <span>{labels[field]} · {look[field]+1}/{options.length}</span>}
           </div>
           <div className="kit-current">
-            <button aria-label="Vorige Variante" onClick={()=>pick(look[field]-1)}><ChevronLeft/></button>
+            <button aria-label="Vorige Variante" onClick={()=>pick(Math.max(0,selected)-1)}><ChevronLeft/></button>
             <strong aria-live="polite">
-              {swatch?.[look[field]]??options[look[field]]}
-              {(field==='face'||field==='hair')&&<small className="kit-choice-number">{look[field]+1} / {options.length}</small>}
+              {swatch?.[look[field]]??choices[field][look[field]]}
+              {(field==='face'||field==='hair')&&<small className="kit-choice-number">
+                {selected<0?'Bisheriger Look':(selected+1)+' / '+options.length}
+              </small>}
             </strong>
-            <button aria-label="Nächste Variante" onClick={()=>pick(look[field]+1)}><ChevronRight/></button>
+            <button aria-label="Nächste Variante" onClick={()=>pick(selected+1)}><ChevronRight/></button>
           </div>
         </div>}
       </section>
