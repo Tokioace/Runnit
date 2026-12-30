@@ -122,6 +122,16 @@ export function clearChatCorner(point:ChatPoint,corner?:ChatCorner):ChatPoint {
     const above=Math.max(area.top,(panel?.top??y+diameter+12)-diameter-12);
     for(const edge of point.x<.5?[area.left,right]:[right,area.left])
       if(clear(edge,above))return {x:edge===right?1:0,y:unit((above-area.top)/area.height)};
+    // In landscape the Ghost actions can fill the right column, while the
+    // distance picker on the left overlaps the same height. Try the gaps
+    // between controls on the opposite edge before keeping an overlap.
+    if(!panel && !course){
+      const opposite=point.x<.5?right:area.left;
+      const slots=[area.top,...mapTools.flatMap(box=>[box.bottom+10,box.top-diameter-8])];
+      for(const top of slots.sort((a,b)=>Math.abs(a-y)-Math.abs(b-y)))
+        if(top>=area.top && top<=area.top+area.height && clear(opposite,top))
+          return moveChat(point,opposite-x,top-y,area);
+    }
   }
   // Keep the entire swatch strip and collection button usable. This slot
   // is under the model switch and next to the gallery, above the portrait.

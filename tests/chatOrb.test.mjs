@@ -39,6 +39,14 @@ test('landscape race controls, including Ghost removal, stay clear of the restin
   const point=positions.clearChatCorner(positions.chatSpawn,{area,diameter:56,mapTools})
   assert.equal(point.x,0)
   assert.equal(point.y,positions.chatSpawn.y)
+  // The actual 125% layout has a Back button and a distance picker on
+  // the other side. Only the gap above the picker is available.
+  mapTools.push({left:12,right:56,top:9,bottom:53},{left:22,right:104,top:157,bottom:201})
+  const narrow=positions.clearChatCorner(positions.chatSpawn,{area,diameter:56,mapTools})
+  assert.equal(narrow.x,0)
+  const top=area.top+narrow.y*area.height
+  assert.ok(top-6>=53 && top+56+4<=157)
+  assert.deepEqual(positions.clearChatCorner(narrow,{area,diameter:56,mapTools}),narrow)
   assert.equal(positions.clearChatCorner(positions.chatSpawn,{area,diameter:56}),positions.chatSpawn)
 })
 
