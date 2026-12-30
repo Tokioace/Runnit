@@ -1,8 +1,10 @@
+import { rankingMovement } from '../lib/rankingMovement';
+import { RankingPodium, RankChange } from './RankingPodium.tsx';
 import { rankingSelection, selectedRival } from '../lib/rankingSelection';
 import { rankingPrivacy } from '../lib/rankingPrivacy';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { CalendarDays, ChevronRight, Flag, Ghost, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy, UserRound } from 'lucide-react';
+import { ArrowDownToLine, CalendarDays, ChevronRight, Flag, Ghost, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy, UserRound } from 'lucide-react';
 import { createAccountRankingsLoader, rankedOpponent, type PublicStandings } from '../db/homeStandings';
 import { duelMapEntry, requestedSprint, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance';
 import { useSprintCheck } from '../hooks/useSprintCheck';
@@ -88,6 +90,7 @@ function Results({viewer,sessionSignal,distance,selected,remember}:{
   viewer?:string;sessionSignal?:AbortSignal;distance:SprintDistance;selected?:string|null;remember:(id:string)=>string|undefined;
 }) {
   const [board,setBoard] = useState<PublicStandings|null>();
+  const [changes,setChanges] = useState<ReadonlyMap<string,number>>();
   const [attempt,retry] = useState(0);
   const {state} = useLocation();
   const focusTicket = useRef<string|undefined>(undefined);
@@ -98,7 +101,9 @@ function Results({viewer,sessionSignal,distance,selected,remember}:{
     const close = subscribeVisibleRefresh(refresh,window,document);
     const loadRankings = createAccountRankingsLoader(supabase);
     loadRankings(viewer,distance,controller.signal,sessionSignal).then(result=>{
-      if (!controller.signal.aborted) setBoard(result);
+      if (controller.signal.aborted || (viewer && sessionSignal?.aborted)) return;
+      setChanges(rankingMovement(result,distance,viewer,sessionSignal,legacySprint60(60)));
+      setBoard(result);
     },()=>{
       if (!controller.signal.aborted) setBoard(null);
     });
@@ -128,26 +133,35 @@ function Results({viewer,sessionSignal,distance,selected,remember}:{
         </button>
       </div>}
     </section> :
-      <RankedResults signedIn={!!viewer} board={board} distance={distance} chosen={selected}
+      <RankedResults signedIn={!!viewer} board={board} changes={changes} distance={distance} chosen={selected}
         compare={id=>{focusTicket.current=remember(id);}}/>}
   </div>;
 }
 
 // Both sides must be listed together in this exact response. Home supplies an
 // optional ID, never a time, rank or fallback when an opt-in has disappeared.
-export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mine}:{
+export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mine,changes,region}:{
+  changes?:ReadonlyMap<string,number>;region?:string;
   signedIn?:boolean;board:PublicStandings;distance:SprintDistance;chosen?:string|null;compare:(id:string)=>void;
 }) {
   const {mine,scores} = board;
-  const rival = chosen===null ? undefined : rankedOpponent(board,chosen);
+  const ownRow=useRef<HTMLDivElement>(null);
   const clock = boardClock(scores);
   const legacy = legacySprint60(60);
   const ties = tiedTimes(legacy ? scores.map(s=>s.ms) : []);
   // The RPC is capped at 100. A runner just outside the response could
   // share the final time, so neither a unique place nor a tie is certain.
-  const cutoff = legacy && scores.length===100 && !ties.has(scores[99].ms) ? scores[99] : undefined;
+  const cutoff = legacy && board.total===undefined && scores.length===100 && !ties.has(scores[99].ms) ? scores[99] : undefined;
+  // Never pick a medallist from a group with an ambiguous position.
+  const boundary=scores.slice(0,3).findIndex(s=>ties.has(s.ms));
+  const leaders=scores.slice(0,boundary<0?3:boundary);
+  const ahead=mine && mine.rank>3 && mine!==cutoff && !ties.has(mine.ms)
+    ? scores.find(s=>s.rank===mine.rank-1 && !ties.has(s.ms)) : undefined;
+  const rival=chosen===null ? undefined : rankedOpponent(board,chosen??ahead?.id);
   const delta = mine && rival ? mine.ms-rival.ms : 0;
   const gap = Math.abs(delta);
+  const time=(s:PublicStandings['scores'][number])=>clock(s.ms,s===mine||s===rival?gap:0);
+  const placement=mine && (ties.has(mine.ms)?'Du · Zeitgleich':mine===cutoff?'Du · Top 100':<>Dein Rang <strong>#{mine.rank}</strong></>);
   const map = duelMapEntry(distance,signedIn);
   return <>
     {chosen!==undefined && !rival && <p role="status">Dieser Vergleich ist nicht mehr verfügbar.</p>}
@@ -156,7 +170,7 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
         <Link to="/profile"><Runner userId={mine.id} head className="soc-badge"/>
           <span>Du<strong>{clock(mine.ms,gap)}</strong></span></Link>
         <b aria-hidden>VS</b>
-        <div className="ranking-rival"><span><bdi className="soc-duo-name">{rival.name}</bdi>
+        <div className="ranking-rival"><span>{ahead===rival && <small className="ranking-target">Ziel #{rival.rank}</small>}<bdi className="soc-duo-name">{rival.name}</bdi>
           <strong>{clock(rival.ms,gap)}</strong></span>
           <RaceCrest name={rival.name} className="soc-badge"/>
         </div>
@@ -166,16 +180,22 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
         <Link to={map} className="aero-cta"><Flag size={19} aria-hidden/>Duell finden</Link>
       </div>
     </section>}
-    <section className="aero-glass soc-league">
+    <section className={'aero-glass soc-league'+(scores.length?' ranking-board':'')}>
       <header>
-        <h2><Globe2 size={20} aria-hidden/> Global · {distance} m</h2>
-        {mine && <span className="soc-standing">{ties.has(mine.ms) ? 'Du · Zeitgleich' : mine===cutoff ? 'Du · Top 100' : <>Dein Rang <strong>#{mine.rank}</strong></>}</span>}
+        <h2><Globe2 size={20} aria-hidden/> {region||'Global'} · {distance} m</h2>
+        {mine && (mine.rank>3 ? <button className="soc-standing" type="button" onClick={()=>{
+          ownRow.current?.focus({preventScroll:true});
+          ownRow.current?.scrollIntoView({block:'center'});
+        }}>{placement}<RankChange delta={changes?.get(mine.id)}/><ArrowDownToLine size={17} aria-hidden/></button> :
+          <span className="soc-standing">{placement}</span>)}
       </header>
       {!scores.length && <div className="soc-unclaimed">
         <div className="soc-open-cup"><strong>Dein 1v1</strong><p>Noch keine öffentliche Zeit über {distance} m.</p></div>
         <Link to={map} className="aero-cta"><Flag size={19} aria-hidden/>{distance} m · {signedIn?'Duell finden':'Zum 1v1 anmelden'}</Link>
       </div>}
-      {scores.map(s=><div key={s.id} className={'soc-row'+(s===mine?' soc-earned':'')}>
+      {leaders.length>0 && <RankingPodium leaders={leaders} mine={mine} rival={rival} changes={changes} time={time} compare={compare}/>}
+      {scores.slice(leaders.length).map(s=><div key={s.id} ref={s===mine?ownRow:undefined} tabIndex={s===mine?-1:undefined}
+        className={'soc-row'+(s===mine?' soc-earned':'')}>
         <div className="soc-line" data-rank={s===cutoff?'cutoff':ties.has(s.ms)?'tie':s.rank}>
           {s===cutoff ? <span className="soc-rank" role="img" aria-label="Top 100">–</span> :
             <BoardRank rank={s.rank} tied={ties.has(s.ms)}/>}
@@ -184,7 +204,8 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
           <div className="soc-grow"><b><bdi>{s.name}</bdi></b>
             {ties.has(s.ms)&&<small aria-hidden="true">Zeitgleich</small>}
           </div>
-          <strong>{clock(s.ms,s===mine||s===rival?gap:0)}</strong>
+          <RankChange delta={changes?.get(s.id)}/>
+          <strong>{time(s)}</strong>
         </div>
         {mine && s!==mine && <button type="button" className="soc-versus" aria-label={'Mit '+s.name+' vergleichen'}
           aria-pressed={s===rival} onClick={()=>compare(s.id)}><Swords size={19} aria-hidden/></button>}
@@ -195,6 +216,7 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
       <LockKeyhole size={21} aria-hidden/>
       <span>Deine Sichtbarkeit<small>Freigaben prüfen</small></span><ChevronRight size={20} aria-hidden/>
     </Link>}
-    <p className="soc-note">Top 100 · Beste freigegebene 1v1-Zeit je Distanz. Solo und Ghost bleiben privat. Beta · Noch nicht manipulationssicher.</p>
+    <p className="soc-note">{changes?.size ? 'Pfeile seit dem letzten Abruf. ' : ''}
+      {board.total===undefined?'Top 100':board.total+' Runner'} · Beste freigegebene 1v1-Zeit je Distanz. Solo und Ghost bleiben privat. Beta · Noch nicht manipulationssicher.</p>
   </>;
 }

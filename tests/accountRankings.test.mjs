@@ -6,6 +6,8 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { StaticRouter } from 'react-router-dom'
 import ts from 'typescript'
+import { rankingMovement } from '../src/lib/rankingMovement.ts'
+import { teamLook } from '../src/street/motion/settings.ts'
 
 // Render the production UI without browser portrait storage or live network.
 const root=new URL('../src/',import.meta.url)
@@ -19,7 +21,13 @@ const hooks=registerHooks({
     if(!url.startsWith(root.href))return next(url,context)
     const module=source=>({format:'module',source,shortCircuit:true})
     if(url.endsWith('lib/supabaseClient.ts'))return module('export const supabase={}')
-    if(url.endsWith('street/motion/Runner.tsx'))return module('export default function Runner(){return null}')
+    if(url.endsWith('street/motion/Runner.tsx'))return module(`
+      import {createElement as h} from 'react'
+      export function useSavedOutfit(){return {}}
+      export default function Runner({look,userId}){
+        if(look && userId)throw Error('Shared looks must not access another profile')
+        return h('i',{'data-source':look?'public':userId?'local':'unknown'})
+      }`)
     if(/\/street\/(api|localClient)\.ts$/.test(url))throw Error('Isolated client imported into account ranking')
     if(url.endsWith('.css'))return module('')
     if(url.endsWith('.tsx'))return module(ts.transpileModule(readFileSync(new URL(url),'utf8'),{
@@ -139,4 +147,61 @@ test('951 at the maximum response limit claims neither an unseen tie nor an outr
   assert.match(show(),/Du · Zeitgleich.*data-rank="tie".*data-rank="tie"/)
   globalThis.__RUNNIT_LEGACY_951__=false
   assert.match(show(),/Dein Rang <strong>#100.*data-rank="100"/)
+})
+
+test('the podium awards only listed places with a public look or the signed-in outfit',()=>{
+  const rows=scores.map((s,i)=>({...s,look:teamLook(i%2,false)}))
+  const show=(n,own)=>render(h(RankedResults,{board:{scores:rows.slice(0,n),mine:own},distance:100,compare:()=>{}}))
+  assert.doesNotMatch(show(0),/Siegerehrung|Siegerpokal|medaille/)
+  assert.match(show(1),/Siegerpokal/)
+  assert.doesNotMatch(show(1),/medaille|Second|Third/)
+  assert.match(show(2),/Siegerpokal.*Silbermedaille/)
+  assert.doesNotMatch(show(2),/Bronzemedaille|Third/)
+  assert.equal(show(3).match(/data-source="public"/g)?.length,3)
+  delete rows[1].look
+  const html=show(3,rows[2])
+  assert.match(html,/Siegerpokal.*First.*Silbermedaille.*Second.*Bronzemedaille.*Third/)
+  assert.equal(html.match(/data-source="public"/g)?.length,1)
+  assert.match(html,/data-place="2".*sr-crest podium-crest/)
+  assert.match(html,/data-place="3".*data-source="local"/)
+  assert.doesNotMatch(html,/private-|data-source="unknown"/)
+  assert.doesNotMatch(results(undefined),/data-source=/)
+})
+
+test('the complete board keeps the 280th place, the exact next target and all rows reachable',()=>{
+  const rows=Array.from({length:281},(_,i)=>({id:'private-'+i,name:'Run'+i,rank:i+1,ms:7000+i*10}))
+  rows[280].ms=rows[279].ms+1 // The closest time is behind me, not my next target.
+  const show=chosen=>render(h(RankedResults,{
+    board:{scores:rows,mine:rows[279],total:281},distance:60,compare:()=>{},chosen,
+    changes:new Map([[rows[279].id,3],[rows[278].id,-1]]),
+  }))
+  const html=show()
+  assert.match(html,/Ziel #279.*Run278.*Dein Rang <strong>#280<\/strong>/)
+  assert.match(html,/3 Plätze gestiegen seit dem letzten Abruf/)
+  assert.match(html,/1 Platz gefallen seit dem letzten Abruf/)
+  assert.equal(html.match(/data-rank="/g)?.length,281)
+  assert.match(html,/data-rank="281".*281 Runner/)
+  assert.doesNotMatch(html,/Top 100|private-/)
+  assert.match(show(rows[280].id),/1 ms vorn/)
+  assert.doesNotMatch(show('expired'),/Ziel #279|Direkter Zeitvergleich/)
+})
+
+test('only consecutive confirmed placements from the same distance and sign-in can move',()=>{
+  const auth=new AbortController()
+  const moved=scores.map((s,i)=>({...s,rank:[2,1,3][i]}))
+  const compare=(rows,distance=60,viewer='viewer',legacy=false)=>
+    [...rankingMovement({scores:rows},distance,viewer,auth.signal,legacy)]
+  assert.deepEqual(compare(scores),[])
+  assert.deepEqual(compare(moved,50),[])
+  assert.deepEqual(compare(moved),[['private-first',-1],['private-second',1]])
+  assert.deepEqual(compare(moved),[])
+  assert.deepEqual(compare([]),[])
+  assert.deepEqual(compare(scores),[])
+  assert.deepEqual(compare(moved,60,'other'),[])
+  assert.deepEqual(compare(scores,60,'other',true),[])
+  assert.deepEqual(compare(scores,60,'other'),[])
+  assert.deepEqual([...rankingMovement({scores:moved},60,'other',new AbortController().signal)],[])
+  auth.abort()
+  assert.deepEqual(compare(moved,60,'other'),[])
+  assert.deepEqual([...rankingMovement({scores:moved},60)],[])
 })
