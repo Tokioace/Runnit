@@ -1,4 +1,4 @@
-// node scripts/qa-runner-switch.mjs dist screenshots [--finish]
+// node scripts/qa-runner-switch.mjs dist screenshots [--finish | --inbox]
 // Regular offline preview build. No live sign-in, backend or location access.
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -9,10 +9,13 @@ import { collection } from '../src/street/motion/studio/collection.ts'
 import { teamColors } from '../src/street/motion/studio/teamLook.ts'
 import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { syntheticGPS } from './qa-sprint-gps.mjs'
+import { chatSwitch } from './qa-chat-switch.mjs'
 import { decodeGhost, ghostKey } from '../src/lib/sprintGhost.ts'
 
 const [dist,output]=process.argv.slice(2)
 const finish=process.argv.includes('--finish')
+const inbox=process.argv.includes('--inbox')
+assert.ok(!(finish && inbox),'Run one switch scenario at a time')
 assert.ok(dist&&output,'Expected offline preview dist and screenshot directory')
 await mkdir(output,{recursive:true})
 const root=resolve(dist)
@@ -46,6 +49,7 @@ try{
   const page=await context.newPage()
   page.setDefaultTimeout(60000)
   const errors=[]
+  const chats=inbox && chatSwitch({page,first,renewed,second,errors})
   const summaries=[]
   let pendingRun
   if(finish)await page.addInitScript(syntheticGPS)
@@ -80,6 +84,8 @@ try{
       if(req.method()==='POST'&&path==='/rest/v1/rpc/list_beta_runnit_records'&&
         [50,60,100].includes(req.postDataJSON().p_distance_m))return route.fulfill({json:[]})
       const owner=[first,renewed,second].find(a=>req.headers().authorization==='Bearer '+a.access_token)
+      if(chats && owner && req.method()==='POST' && path.startsWith('/rest/v1/rpc/rival_'))
+        return chats.respond(route,owner,path.slice('/rest/v1/rpc/rival_'.length))
       if(owner&&isInboxRPC(path))return unavailableInbox(route,owner,'summary',errors)
       if(owner && pendingRun?.account===owner && req.method()==='POST' && path==='/rest/v1/ghost_run_sessions'){
         const run=req.postDataJSON()
@@ -265,7 +271,8 @@ try{
       console.log('Ghost replay retired',name)
     }
   }
-  if(finish)await checkFinish()
+  if(chats)await chats.run(start,change,capture)
+  else if(finish)await checkFinish()
   else await checkStored()
   assert.deepEqual(errors,[])
 }finally{

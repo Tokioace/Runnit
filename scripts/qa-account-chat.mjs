@@ -284,7 +284,7 @@ async function run(){
     }
     page.on('request',req=>{
       const type=kind(req)
-      if(type)marks.push({type,at:performance.now(),ids:type==='read'?
+      if(type)marks.push({type,at:Date.now(),ids:type==='read'?
         req.postDataJSON().p_read:[req.postDataJSON().p_through]})
     })
     reporting=true
@@ -324,11 +324,13 @@ async function run(){
     assert.ok(receipts.length && receipts.every(call=>!call.read.length))
     assert.deepEqual(marks,[],'Timestamp alone advanced a receipt or the private inbox cursor')
     await page.screenshot({path:resolve(output,'chat-clipped-time-'+width+'.png')})
-    const start=performance.now()
+    // Cover the last line briefly without a scroll, focus or layout event.
+    // A check only at 0 and 1200 ms would count time behind the overlay.
+    let start
     const [read,seen]=await Promise.all([
-      page.waitForResponse(res=>kind(res.request())==='read'),
-      page.waitForResponse(res=>kind(res.request())==='seen'),
-      incoming.evaluate(el=>{
+      page.waitForResponse(res=>kind(res.request())==='read',{timeout:4400}),
+      page.waitForResponse(res=>kind(res.request())==='seen',{timeout:4400}),
+      incoming.evaluate(async el=>{
         el.scrollIntoView({block:'center',behavior:'instant'})
         const body=el.querySelector('.chat-body')
         const log=el.closest('.soc-log').getBoundingClientRect()
@@ -337,14 +339,30 @@ async function run(){
           ![...body.getClientRects()].some(r=>r.width>0 &&
             body.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))))
           throw Error('Incoming text was not revealed')
-      })
-    ])
+        const last=[...body.getClientRects()].filter(r=>r.width>0 && r.height>0).at(-1)
+        const hit=()=>body.contains(document.elementFromPoint(last.left+last.width/2,last.top+last.height/2))
+        await new Promise(resolve=>setTimeout(resolve,350))
+        if(!hit())throw Error('Expected visible text before cover')
+        const cover=document.createElement('div')
+        cover.style.cssText='position:fixed;inset:0;background:#075488;z-index:2147483647'
+        document.body.appendChild(cover)
+        await new Promise(resolve=>setTimeout(resolve,350))
+        if(hit()||!document.hasFocus())throw Error('Temporary cover must obscure the text without taking focus')
+        const revealedAt=Date.now()
+        cover.remove()
+        if(!hit())throw Error('Expected visible text after cover')
+        return revealedAt
+      }).then(at=>{start=at})
+    ]).catch(error=>{
+      console.error('Marks after uncovering the message',marks.map(m=>[m.type,m.at-start]))
+      throw error
+    })
     assert.equal(read.status(),200)
     assert.equal(seen.status(),404) // Existing legacy inbox fixture validates the request.
     assert.deepEqual(marks.map(mark=>mark.type).sort(),['read','seen'])
     for(const mark of marks){
       assert.deepEqual(mark.ids,[history[0].id])
-      assert.ok(mark.at-start>=1200,mark.type+' counted time before the text was visible')
+      assert.ok(mark.at-start>=1200,mark.type+' counted time while covered. Visible for '+Math.round(mark.at-start)+' ms')
     }
     await page.screenshot({path:resolve(output,'chat-revealed-text-'+width+'.png')})
     await context.close()

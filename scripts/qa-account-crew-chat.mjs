@@ -74,7 +74,7 @@ const conversations=new Map([
     sent_at:new Date(Date.UTC(2026,10,index?10:8,16,index)).toISOString()
   }))]
 ])
-let chosen,receiving,reading,polling
+let chosen,receiving,reading,polling,failRead
 const unread=new Map(),receipts=[]
 const incoming=crew=>conversations.get(crew).findLast(post=>post.sender_id!==me.id)
 
@@ -126,6 +126,11 @@ async function chatReceipts(route,args,p_user_id){
     // Allow a single frame of observation lag in the measured ages.
     assert.ok(ages.every(age=>age>=1200-17),'Early or hidden crew receipt: '+ages+' ms')
     assert.equal(unread.get(crew),p_read.length)
+    if(failRead){
+      failRead=false
+      calls.push('crew-read-failed')
+      return route.fulfill({status:503,json:{message:'Temporary receipt failure'}})
+    }
     unread.delete(crew)
     reading=undefined
     receipts.push({crew,ages:ages.map(Math.round)})
@@ -350,14 +355,20 @@ async function exerciseLobby(page){
   const read=async crew=>{
     await enter(crew)
     reading=crew
+    const retry=failRead=crew===neon
+    const sent=calls.length
+    const match=res=>res.url()===backend+receiptRPC && res.request().postDataJSON().p_read.length>0
     const [receipt]=await Promise.all([
-      page.waitForResponse(res=>res.url()===backend+receiptRPC && res.request().postDataJSON().p_read.length>0),
+      page.waitForResponse(res=>match(res)&&res.status()===200,{timeout:4600}),
       posts.last().scrollIntoViewIfNeeded()
     ])
     assert.equal(receipt.status(),200)
     await receipt.finished()
     assert.equal(receipts.at(-1)?.crew,crew)
     assert.equal(reading,undefined)
+    assert.deepEqual(calls.slice(sent).filter(event=>event!=='crew-counts'&&event!=='crews'),
+      retry?['crew-read-failed','crew-read']:['crew-read'])
+    if(retry)assert.ok(receipts.at(-1).ages.every(age=>age>=2400-17),'Expected another full reading delay')
     await check()
   }
   for(const [width,height] of [[390,844],[320,568]]){
