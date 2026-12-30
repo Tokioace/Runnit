@@ -118,8 +118,8 @@ test('Legends ranking and consent effects bound reads and abort retired transpor
    const hold=Promise.withResolvers();
    const pending=userId?undefined:withConsentWrite(session.signal,()=>hold.promise);
    if(!userId)session.abort();
-   new Function('skipBoard','pendingConsentWrite','sessionSignal','useEffect','tab','eloEnabled','regional','regionArgs','supabase','withRequestDeadline','userId','boardKey','consentKey','metric','distance','setBoard','setConsentResult','assertLeaderboardRows','legacyTotals',body)(
-    false,pendingConsentWrite,session.signal,fn=>cleanups.push(fn()),tab,eloEnabled,regional,{p_scope:'global'},supabase,bounded,userId,'board','consent','times',50,v=>boards.push(v),v=>consents.push(v),assertLeaderboardRows,false);
+   new Function('skipBoard','pendingConsentWrite','sessionSignal','useEffect','tab','eloEnabled','regional','regionArgs','supabase','withRequestDeadline','userId','boardKey','consentKey','metric','distance','setBoard','setConsentResult','assertLeaderboardRows','legacyTotals','podiumEnabled',body)(
+    false,pendingConsentWrite,session.signal,fn=>cleanups.push(fn()),tab,eloEnabled,regional,{p_scope:'global'},supabase,bounded,userId,'board','consent','times',50,v=>boards.push(v),v=>consents.push(v),assertLeaderboardRows,false,false);
    assert.equal(calls.length,Number(tab!=='rivals')+Number(Boolean(userId)));
    hold.resolve();await pending;
    if(outcome==='retired')for(const cleanup of cleanups)cleanup?.();

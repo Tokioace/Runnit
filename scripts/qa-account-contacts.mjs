@@ -48,7 +48,7 @@ try {
   await context.routeWebSocket('**/*', socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
-    if (path===inboxRPC) return unavailableInbox(route, unavailable ? undefined : viewer, 'list', errors)
+    if (path===inboxRPC) return unavailableInbox(route, viewer, unavailable ? 'summary' : 'list', errors)
     if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
@@ -144,6 +144,9 @@ try {
   await screen.getByText(/noch nicht verfügbar/i).waitFor()
   assert.equal(await rows.count(),0)
   assert.equal(new URL(page.url()).searchParams.get('tab'),'contacts')
+  // An older server must not strand the chat shortcut or leave an old count.
+  await page.getByRole('button',{name:'Chats öffnen',exact:true}).waitFor()
+  assert.equal(await page.locator('.chat-orb strong, .chat-orb-hint').count(),0)
   await capture('contacts-unavailable')
 
   unavailable=false
@@ -197,6 +200,7 @@ try {
   // response before replacing the mock's single active account on navigation.
   const resumedInbox=page.waitForResponse(response=>
     response.url()==='https://runnit-preview.invalid'+inboxRPC &&
+    response.request().postDataJSON().p_action==='list' &&
     response.request().headers().authorization==='Bearer '+owner.access_token &&
     response.request().postDataJSON().p_user_id===owner.user.id && response.status()===404)
   await page.evaluate(()=>{

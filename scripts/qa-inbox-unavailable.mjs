@@ -11,6 +11,9 @@ export async function unavailableInbox(route, session, mode, errors, visibleInco
         req.headers().authorization!=='Bearer '+session.access_token) throw Error()
     const args = req.postDataJSON()
     const expected = {p_user_id:session.user.id,p_action:mode,p_peer_id:null,p_version:null,p_through:null}
+    // The global bubble can request counts alongside the contacts list.
+    // It may not fetch previews, message content or a read receipt here.
+    if (mode==='list' && args.p_action==='summary') expected.p_action='summary'
     if (args.p_action==='seen' && mode==='list' && visibleIncoming) {
       const {peer,through} = await visibleIncoming(req.frame())
       Object.assign(expected,{p_action:'seen',p_peer_id:peer.id,p_version:peer.version,p_through:through})

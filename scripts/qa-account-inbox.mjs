@@ -112,7 +112,10 @@ async function exercise(width,height){
               calls.push('chat:seen')
               return send({ok:true})
             }
-            const action=stage==='home'||stage==='updated'?summary:'list'
+            // The movable bubble polls the short projection even on the
+            // contacts screen, independently of the validated list below.
+            const menu=(stage==='contacts'||stage==='back') && args.p_action===summary
+            const action=stage==='home'||stage==='updated'||menu?summary:'list'
             assert.notEqual(stage,'chat')
             assert.deepEqual(args,{p_user_id:identity,p_action:action,p_peer_id:null,p_version:null,p_through:null})
             if(action==='list')assert.ok(calls.includes(stage+':contacts'))
@@ -227,9 +230,39 @@ async function exercise(width,height){
     }),'Reaktionsstart must remain reachable')
     if(bubble) {
       assert.equal(await orb.locator('bdi').textContent(),messages[0].text)
+      if(width===390) {
+        const cdp=await context.newCDPSession(page)
+        const move=async(x,y)=>{
+          const b=await orb.boundingBox()
+          const start={x:b.x+b.width/2,y:b.y+b.height/2}
+          const touch=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
+          await touch('touchStart',[start])
+          for(let n=1;n<=19;n++){
+            await page.waitForTimeout(30)
+            await touch('touchMove',[{x:start.x+(x-start.x)*n/19,y:start.y+(y-start.y)*n/19}])
+          }
+          await touch('touchEnd',[])
+          await page.waitForTimeout(500)
+          const after=await orb.boundingBox()
+          assert.ok(Math.abs(after.x+after.width/2-x)<3 && Math.abs(after.y+after.height/2-y)<3)
+        }
+        await move(165,359)
+        assert.equal(page.url(),origin+home)
+        await move(336,111)
+        await page.locator('.aero-dock a[aria-label="Profil"]').tap()
+        await page.waitForURL(origin+'/profile')
+        await page.locator('.st-identity').waitFor({timeout:25000})
+        await orb.locator('strong').waitFor()
+        const saved=await orb.boundingBox()
+        assert.ok(Math.abs(saved.x+saved.width/2-336)<3 && Math.abs(saved.y+saved.height/2-111)<3)
+        assert.equal(await orb.locator('bdi').count(),0)
+        await move(60,273)
+        assert.equal(new URL(page.url()).pathname,'/profile')
+        await page.screenshot({path:resolve(output,'profile-'+width+'.png'),animations:'disabled'})
+      }
       assert.ok(!acknowledged)
       stage='contacts'
-      await orb.click()
+      await orb.tap()
       await thread.locator('.soc-message').filter({hasText:messages[0].text}).waitFor()
       assert.equal(page.url(),origin+contacts+'&chat=1')
       assert.equal(await orb.count(),0)
