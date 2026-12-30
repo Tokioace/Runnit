@@ -1,13 +1,50 @@
 .account-chat .ar-author {
-  display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;
-  font-size:.91rem;min-height:25px;color:#b4edff;
+  font-size:.91rem;line-height:1.35;color:#b4edff;margin-bottom:3px;
+  font-style:italic;font-weight:850;overflow-wrap:anywhere;text-shadow:0 1px 3px #00234d;
 }
-.account-chat .ar-author bdi {font-style:italic;font-weight:850;overflow-wrap:anywhere}
-.account-chat .own .ar-author {justify-content:end;color:#dbff83}
+.account-chat .own .ar-author {text-align:right;color:#dbff83}
 .account-chat .soc-message {overflow-wrap:anywhere;unicode-bidi:plaintext}
 .account-chat .ar-retry {display:flex;flex-wrap:wrap;gap:6px}
 .account-chat .ar-retry p {width:100%}
 .account-chat .ar-retry button {min-height:44px;flex:1 1 auto}
 .account-chat .soc-compact input {font-size:16px;min-width:0}
-.account-chat .soc-post:has(.soc-report) .ar-author {padding-right:42px}
 .account-chat .soc-report:focus-visible {outline:3px solid var(--aero-lime);border-radius:50%}
+
+.account-chat .soc-log {
+  --time-width:3.25rem;
+  --shift:min(var(--time-pull,0px),var(--time-width));
+  touch-action:pan-y pinch-zoom;
+  overflow-x:hidden;
+}
+.account-chat .soc-log .soc-post {width:100%;padding:0;display:block}
+/* Keep enough space next to each participant, even on a small screen.
+   Sliding must not rewrap the text or clip the start of a long line. */
+.account-chat .chat-line {
+  display:flex;align-items:flex-end;gap:6px;width:fit-content;
+  max-width:calc(100% - var(--time-width));
+}
+.account-chat .own .chat-line {
+  margin-left:auto;
+  transform:translateX(calc(-1 * var(--shift)));
+}
+.account-chat .chat-copy {min-width:0}
+.account-chat .soc-post .soc-badge {position:static;flex:none;width:33px;height:37px}
+.account-chat .soc-post .soc-report {position:static;flex:none;align-self:flex-end}
+.account-chat .chat-receipt {
+  display:grid;place-items:center;flex:none;pointer-events:none;
+  width:20px;height:36px;color:#c1d9e7;filter:drop-shadow(0 1px 2px #001c3d);
+}
+.account-chat .chat-receipt[data-state=read] {color:#45caff}
+.account-chat .chat-receipt[data-state=pending] svg {width:16px;height:16px}
+.account-chat .soc-post time {
+  position:absolute;bottom:0;right:0;display:grid;place-items:center;
+  height:36px;width:var(--time-width);color:#e2f6ff;font-size:.82rem;
+  font-variant-numeric:tabular-nums;font-weight:650;pointer-events:none;
+  text-shadow:0 1px 4px #001c3d;
+  clip-path:inset(0 0 0 calc(100% - var(--shift)));
+}
+.account-chat .soc-log[data-peeking] {user-select:none;-webkit-user-select:none}
+@media (prefers-reduced-motion:no-preference) {
+  .account-chat .soc-log:not([data-peeking]) .chat-line {transition:transform .21s cubic-bezier(.2,.8,.25,1)}
+  .account-chat .soc-log:not([data-peeking]) .soc-post time {transition:clip-path .21s cubic-bezier(.2,.8,.25,1)}
+}

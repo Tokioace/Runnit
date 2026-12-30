@@ -127,7 +127,7 @@ export default function AccountContacts({userId,session}:Props) {
   // the previous menu's badges before its own list has been confirmed.
   const [directory, display] = useState<{rows:RivalContact[]; lobby:boolean; owner:AbortSignal}>();
   const rows=directory?.owner===session && directory.lobby===lobby ? directory.rows : undefined;
-  const inbox=useRivalInbox(userId,session,'list',chat?undefined:rows);
+  const inbox=useRivalInbox(userId,session,'list',chat?undefined:rows,lobby);
   const [error, warn] = useState('');
   const [confirmation, choose] = useState<Confirmation>();
   const load = useCallback(async (pending?:Confirmation)=>{
@@ -180,12 +180,19 @@ export default function AccountContacts({userId,session}:Props) {
     };
     lifecycle.current = subscribeContactRefresh(()=>void load(),hide,window,document);
     lifecycle.current.refresh();
+    const timer=lobby?window.setInterval(()=>lifecycle.current?.refresh(),30000):undefined;
     return ()=>{
+      clearInterval(timer);
       retire();
       lifecycle.current?.dispose();
       lifecycle.current = undefined;
     };
   },[load,chat]);
+  useEffect(()=>{
+    if(!lobby || !error || session.aborted)return;
+    const retry=window.setTimeout(()=>lifecycle.current?.refresh(),4000);
+    return ()=>clearTimeout(retry);
+  },[lobby,error,session]);
   const openChat=(peer:RivalContact)=>{
     if (busy || session.aborted || !lifecycle.current?.available() || confirmation || flight.current ||
       rows!==currentRows.current || !rows?.includes(peer) || peer.state!=='accepted' || !peer.version) return;
@@ -196,8 +203,8 @@ export default function AccountContacts({userId,session}:Props) {
   if (session.aborted) return null;
   if (chat && planning) return <AccountPlans key={chat.version} userId={userId} session={session} peer={chat}/>;
   if (chat) return <AccountChat key={chat.version} userId={userId} session={session} peer={chat} fromLobby={selected?.fromLobby}/>;
-  if (lobby) return <ChatLobby userId={userId} contacts={rows} inbox={inbox} busy={busy} error={error}
-    refresh={()=>lifecycle.current?.refresh()} openChat={openChat}/>;
+  if (lobby) return <ChatLobby session={session} userId={userId} contacts={rows} inbox={inbox} busy={busy && !rows} error={error}
+    openChat={openChat}/>;
   return <AccountSocial tab="contacts">
     <div className="soc-tools">
       <Link className="aero-cta" to="/rivals?tab=contacts&open=inbox">

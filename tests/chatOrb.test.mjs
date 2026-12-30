@@ -200,7 +200,7 @@ function mount(t,inbox){
       assert.deepEqual(options,{state:{fromChatOrb:true}})
       routes.push(route)
     },useLocation:()=>location},
-    '../lib/chatPosition':positions,'../lib/chatEntry':entry,'../street/motion/Runner':{default:()=>null},
+    '../hooks/useChatReceipts':{useCrewInbox:()=>undefined},'../lib/chatPosition':positions,'../lib/chatEntry':entry,'../street/motion/Runner':{default:()=>null},
     '../lib/chatTransition':{openBubble:(_el,_session,open)=>open()},
     '../street/motion/bubbleSound':{playBubbleSound(effect,signal){
       assert.equal(signal,session.signal)

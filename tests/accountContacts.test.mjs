@@ -152,7 +152,8 @@ test('private messages render oldest first as plain text without sender ids or n
   const first={sender_id:peer.id,sent_at:'2026-03-15T06:00:00.000Z',text:'<img src=x>hello',client_id:'private-nonce',id:1}
   const last={...first,sender_id:'private-owner',id:2,text:'Bis morgen 🏁'}
   const html=renderToStaticMarkup(h(ChatLog,{userId:'private-owner',peer,messages:[last,first]}))
-  assert.match(html,/Twilight/)
+  assert.doesNotMatch(html,/Twilight|>Du<|ar-author/)
+  assert.equal(html.match(/<time dateTime="[^"]+">\d{2}:\d{2}</gi)?.length,2)
   assert.match(html,/soc-post own/)
   assert.match(html,/&lt;img src=x&gt;hello/)
   assert.ok(html.indexOf('hello')<html.indexOf('🏁'))
@@ -307,4 +308,19 @@ test('inbox filters and appointment shortcut use only revision-matched contacts,
   assert.match(pending,/disabled="" aria-pressed="false">Anfragen</)
   assert.match(pending,/disabled="" aria-pressed="false">Ungelesen</)
   assert.equal(pending.match(/Bestätigen/g)?.length,1)
+})
+
+test('private and Crew status is a plain icon beside the message, with no control or detail view',()=>{
+  const peer={...available,state:'accepted',version:'private-revision'}
+  const crew={members:[peer]}
+  const sent={sender_id:'private-owner',sent_at:'2026-03-15T06:00:00.000Z',text:'Hi',client_id:'private-sent',id:1}
+  for(const thread of [{peer},{crew}]){
+    const html=renderToStaticMarkup(h(ChatLog,{...thread,userId:'private-owner',messages:[sent],
+      pending:{clientId:'private-queued',text:'Bis morgen'}}))
+    assert.match(html,/class="soc-text soc-message"[^>]*>Hi<\/div><\/div><span class="chat-receipt" data-state="sent" role="img" aria-label="Gesendet"/)
+    assert.match(html,/Bis morgen<\/div><\/div><span class="chat-receipt" data-state="pending" role="img" aria-label="Wird gesendet"/)
+    assert.equal(html.includes('class="ar-author"'),!!thread.crew)
+    assert.equal(html.match(/<time /g)?.length,1)
+    assert.doesNotMatch(html,/<dialog|<button|tabindex|aria-haspopup|private-/i)
+  }
 })

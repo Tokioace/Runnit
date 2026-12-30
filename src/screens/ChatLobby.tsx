@@ -1,6 +1,7 @@
+import {useCrewInbox} from '../hooks/useChatReceipts';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Crown, LockKeyhole, MessageCircleMore, RefreshCw, UsersRound } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Crown, LockKeyhole, MessageCircleMore, UsersRound } from 'lucide-react';
 import type { RivalContact } from '../db/rivalContacts';
 import type { RivalInbox } from '../db/rivalInbox';
 import type { RivalCrew } from '../db/rivalCrews';
@@ -9,7 +10,7 @@ import Runner from '../street/motion/Runner';
 import RaceCrest from '../street/ui/RaceCrest';
 import '../styles/chatLobby.css';
 
-type Common={userId:string;error:string;busy:boolean;refresh:()=>void};
+type Common={userId:string;session?:AbortSignal;error:string;busy:boolean};
 type Props=Common & {
   contacts?:readonly RivalContact[];
   inbox?:RivalInbox;
@@ -23,8 +24,8 @@ const directory='/rivals?tab=contacts';
 const management='/rivals?tab=crew';
 const badge=(n:number)=>n>99?'99+':n;
 
-function LobbyFrame({userId,error,busy,refresh,ready,crew,children}:Common & {
-  ready:boolean;crew?:boolean;children:ReactNode;
+function LobbyFrame({userId,error,ready,crew,children,unread}:Common & {
+  ready:boolean;unread:number;crew?:boolean;children:ReactNode;
 }){
   const navigate=useNavigate();
   const {state}=useLocation();
@@ -46,23 +47,20 @@ function LobbyFrame({userId,error,busy,refresh,ready,crew,children}:Common & {
       <section className="aero-glass lobby-panel" aria-labelledby="lobby-title">
         <div className="lobby-title">
           <h1 className="aero-title" id="lobby-title">Chat-Lobby</h1>
-          <button type="button" aria-label="Aktualisieren" disabled={busy} onClick={refresh}>
-            <RefreshCw size={19} aria-hidden/>
-          </button>
         </div>
         <nav className="lobby-tabs" aria-label="Chat-Bereiche">
           <Link replace state={source} to={directory+'&open=inbox'} aria-current={!crew?'page':undefined}>
             <MessageCircleMore size={18} aria-hidden/>Privat</Link>
           <Link replace state={source} to={management+'&open=inbox'} aria-current={crew?'page':undefined}>
-            <UsersRound size={19} aria-hidden/>Crews</Link>
+            <UsersRound size={19} aria-hidden/>Crews{!!unread && <strong aria-label={unread+' neue Crew-Nachrichten'}>{badge(unread)}</strong>}</Link>
         </nav>
         {error ? <div className="lobby-state">
           <p role="alert">{error}</p>
-          <button type="button" className="aero-button" disabled={busy} onClick={refresh}>Neu laden</button>
+          <small>Wir prüfen die Verbindung automatisch.</small>
         </div> : children}
         <p className="lobby-privacy"><LockKeyhole size={16} aria-hidden/>
-          {crew?'Erst beim Öffnen eines Crew-Chats werden Beiträge geladen.':
-            'Nachrichten bleiben ungelesen, bis du sie im Chat ansiehst.'}</p>
+          {crew?'Erst im Crew-Chat werden sichtbare Beiträge als gelesen bestätigt.':
+            'Erst wenn du eine Nachricht im Chat ansiehst, erhält der Absender die Lesebestätigung.'}</p>
       </section>
       <Link to={exit} className="aero-glass lobby-contacts"><UsersRound size={20} aria-hidden/>
         {crew?'Crews verwalten':'Kontakte'} <ChevronRight size={19} aria-hidden/></Link>
@@ -70,13 +68,14 @@ function LobbyFrame({userId,error,busy,refresh,ready,crew,children}:Common & {
   </main>;
 }
 
-export default function ChatLobby({userId,contacts,inbox,error,busy,refresh,openChat}:Props){
+export default function ChatLobby({userId,session,contacts,inbox,error,busy,openChat}:Props){
+  const counts=useCrewInbox(userId,session);
   const [unreadOnly,filter]=useState(false);
   const rows=chatLobbyRows(contacts??[],inbox);
   const unread=rows.filter(row=>row.unread>0);
   const visible=unreadOnly?unread:rows;
   const ready=!!error || (!!contacts && !busy && (!!inbox || !rows.length));
-  return <LobbyFrame userId={userId} busy={busy} error={error} refresh={refresh} ready={ready}>
+  return <LobbyFrame unread={Array.from(counts?.values()??[]).reduce((sum,c)=>sum+c.unread,0)} userId={userId} busy={busy} error={error} ready={ready}>
     <div className="lobby-filters" role="group" aria-label="Chats filtern">
       <button type="button" aria-pressed={!unreadOnly} onClick={()=>filter(false)}>Alle</button>
       <button type="button" aria-pressed={unreadOnly} onClick={()=>filter(true)}>
@@ -102,11 +101,16 @@ export default function ChatLobby({userId,contacts,inbox,error,busy,refresh,open
   </LobbyFrame>;
 }
 
-export function CrewLobby({userId,crews,error,busy,refresh,openChat}:CrewProps){
+export function CrewLobby({userId,session,crews,error,busy,openChat}:CrewProps){
+  const counts=useCrewInbox(userId,session);
+  const unread=(crew:RivalCrew)=>{
+    const row=counts?.get(crew.id);
+    return row && row.revision===crew.revision?row.unread:0;
+  };
   const active=crews?.filter(crew=>crew.role!=='invited' &&
     crew.members.some(m=>m.id===userId && m.state===crew.role) &&
     crew.members.some(m=>m.id!==userId && m.state!=='invited'));
-  return <LobbyFrame crew userId={userId} busy={busy} error={error} refresh={refresh}
+  return <LobbyFrame crew unread={active?.reduce((sum,c)=>sum+unread(c),0)??0} userId={userId} busy={busy} error={error}
     ready={!!error || (!!crews && !busy)}>
     {!active ? <p className="lobby-state" role="status">Crews werden geladen …</p> :
       !active.length ? <div className="lobby-state" role="status">
@@ -126,6 +130,7 @@ export function CrewLobby({userId,crews,error,busy,refresh,openChat}:CrewProps){
                 <><Crown size={14} aria-hidden/>Du leitest</>:
                 owner && <> · Leitung <bdi>{owner.name}</bdi></>}</small>
             </span>
+            {!!unread(crew) && <strong>{badge(unread(crew))} neu</strong>}
             <ChevronRight size={19} aria-hidden/>
           </button>;
         })}

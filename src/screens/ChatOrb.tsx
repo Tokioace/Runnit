@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { MessageCircleMore, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { dismissChat, isChatDismissed, newChatPreview } from '../lib/chatEntry';
+import { dismissChat, isChatDismissed, newChatPreview, newCrewArrival } from '../lib/chatEntry';
 import { openBubble } from '../lib/chatTransition';
 import { playBubbleSound } from '../street/motion/bubbleSound';
 import { chatPosition, chatSpawn, clearChatCorner, holdToDismissMs, insideChatTarget, moveChat, saveChatPosition, type ChatCorner, type ChatPoint } from '../lib/chatPosition';
+import {useCrewInbox} from '../hooks/useChatReceipts';
 import type { RivalInbox } from '../db/rivalInbox';
 import { useRivalInbox } from '../hooks/useRivalInbox';
 import Runner from '../street/motion/Runner';
@@ -50,7 +51,9 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
   const [expired,expire]=useState(false);
   const [hint,show]=useState(false);
   const [arrived,bob]=useState(false);
-  const unread=inbox?.unread??0;
+  const counts=useCrewInbox(userId,inbox?session:undefined);
+  const unread=(inbox?.unread??0)+Array.from(counts?.values()??[]).reduce((n,c)=>n+c.unread,0);
+  const latest=counts && Math.max(0,...Array.from(counts.values(),c=>c.latest_us));
   const gesture=useRef<Gesture>();
   const suppress=useRef(false);
   const cancelGesture=()=>{
@@ -111,23 +114,30 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
       document.removeEventListener('resume',cancelGesture);
     };
   },[session]);
+  const notifyArrival=()=>{
+    if(hidden){
+      move(chatSpawn);
+      hide(false);
+      setTarget(undefined);
+      suppress.current=false;
+    }
+    if(document.hidden||document.querySelector('.orb-passage')||!area.current?.getClientRects().length)return;
+    playBubbleSound('incoming',session);
+    bob(true);
+  };
   useEffect(()=>{
-    const changed=newChatPreview(session,inbox,()=>{
-      if(hidden){
-        move(chatSpawn);
-        hide(false);
-        setTarget(undefined);
-        suppress.current=false;
-      }
-      if(document.hidden||document.querySelector('.orb-passage')||!area.current?.getClientRects().length)return;
-      playBubbleSound('incoming',session);
-      bob(true);
-    });
+    const changed=newChatPreview(session,inbox,notifyArrival);
     show(changed);
     if(!changed)return;
     const timeout=setTimeout(()=>show(false),4500);
     return ()=>clearTimeout(timeout);
   },[session,inbox]);
+  useEffect(()=>{
+    // A routine refresh of the crew total must not dismiss a private preview.
+    if(!newCrewArrival(session,latest))return;
+    show(false);
+    notifyArrival();
+  },[session,latest]);
   if(expired || session.aborted)return null;
   const label=unread===1?'1 neue Nachricht':unread+' neue Nachrichten';
   const displayed=gesture.current?.drag ? point : clearChatCorner(point,corner);

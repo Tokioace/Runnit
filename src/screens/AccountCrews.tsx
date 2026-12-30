@@ -153,7 +153,7 @@ export default function AccountCrews({userId,session,lobby=false}:Props & {lobby
     report(false);
     done(false);
     ask(undefined);
-    show(undefined);
+    if(!lobby || command)show(undefined);
     select(undefined);
     try{
       const scope={userId,session,signal:task.signal};
@@ -168,13 +168,14 @@ export default function AccountCrews({userId,session,lobby=false}:Props & {lobby
       show(next);
       if(command && command.action!=='create')select(next.find(c=>c.id===command.crew.id));
     }catch(reason){
+      if(current())show(undefined);
       if(current())warn(command?.action==='report'?'Meldung und Sperre nicht bestätigt. Prüfe die aktuelle Liste.':
         reason instanceof RivalCrewsUnavailable || reason instanceof RivalCrewsDenied
         ?reason.message:command?'Änderung nicht bestätigt. Lade zuerst die aktuelle Liste.':'Crews konnten nicht geladen werden.');
     }finally{
       if(flight.current===task)flight.current=undefined;
     }
-  },[session,userId]);
+  },[session,userId,lobby]);
   useLayoutEffect(()=>{
     let away=false;
     const clear=()=>{
@@ -208,7 +209,11 @@ export default function AccountCrews({userId,session,lobby=false}:Props & {lobby
     window.addEventListener('pageshow',restore);
     session.addEventListener('abort',clear);
     void submit();
+    const timer=lobby?window.setInterval(()=>{
+      if(!away && !checkChat.current && off.canPoll() && navigator.onLine!==false)void submit();
+    },30000):undefined;
     return ()=>{
+      clearInterval(timer);
       off();
       document.removeEventListener('visibilitychange',visibility);
       window.removeEventListener('pagehide',hide);
@@ -217,7 +222,12 @@ export default function AccountCrews({userId,session,lobby=false}:Props & {lobby
       flight.current?.abort();
       flight.current=undefined;
     };
-  },[session,submit]);
+  },[session,submit,lobby]);
+  useLayoutEffect(()=>{
+    if(!lobby || !error || session.aborted || navigator.onLine===false)return;
+    const retry=window.setTimeout(()=>void submit(),4000);
+    return ()=>clearTimeout(retry);
+  },[error,lobby,session,submit]);
   // Going back consumes the in-memory selection. A history entry alone
   // cannot open a crew conversation, even after a subsequent Forward.
   useLayoutEffect(()=>{
@@ -231,8 +241,8 @@ export default function AccountCrews({userId,session,lobby=false}:Props & {lobby
   if(chat && selected && selected.role!=='invited' && (!lobby || inThread))
     return <AccountCrewChat crew={selected} userId={userId} fromLobby={lobby}
       session={session} checkChat={checkChat} back={()=>lobby?navigate(-1):void submit()}/>;
-  if(lobby)return <CrewLobby userId={userId} crews={crews} error={error} busy={!crews && !error}
-    refresh={()=>void submit()} openChat={crew=>{
+  if(lobby)return <CrewLobby session={session} userId={userId} crews={crews} error={error} busy={!crews && !error}
+    openChat={crew=>{
       if(session.aborted || flight.current || !crews?.includes(crew) || crew.role==='invited' ||
         document.visibilityState!=='visible' || !crew.members.some(m=>m.id!==userId && m.state!=='invited'))return;
       select(crew);

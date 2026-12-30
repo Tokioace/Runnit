@@ -179,6 +179,15 @@ async function exercise(width,height){
       if(req.method()==='POST' && !url.search){
         try {
           const args=req.postDataJSON()
+          if(path==='/rest/v1/rpc/rival_crew_inbox'){
+            assert.deepEqual(args,{p_user_id:identity,p_action:'list',p_delivery:[]})
+            return send({ok:true,crews:[],delivery:[]})
+          }
+          if(path==='/rest/v1/rpc/rival_chat_receipts'){
+            assert.equal(args.p_user_id,identity)
+            assert.ok(['chosen-group','chat'].includes(stage))
+            return route.fulfill({status:404,json:{code:'PGRST202',message:'Missing rival_chat_receipts'}})
+          }
           if(crews && path==='/rest/v1/rpc/rival_crews'){
             assert.equal(stage,'groups')
             assert.deepEqual(args,{p_user_id:identity,p_action:'list',p_crew_id:null,p_revision:null,
@@ -554,10 +563,11 @@ async function exercise(width,height){
       await orb.locator('strong').waitFor()
       stage='contacts'
       await orb.tap()
-      await page.getByRole('button',{name:'Neu laden'}).waitFor()
+      await page.locator('.chat-lobby').getByRole('alert').waitFor()
       await page.waitForURL(inboxURL)
       await page.locator('.orb-passage').waitFor({state:'detached'})
-      await page.getByRole('button',{name:'Neu laden'}).click()
+      assert.equal(await page.locator('.chat-lobby').getByRole('button',{name:/Neu laden|Aktualisieren/}).count(),0)
+      await byName(peer).locator('strong').waitFor()
       await checkLobby('lobby-recovery',2)
       console.log('Recovery',width,'pause and retry stayed out of private chat')
       return

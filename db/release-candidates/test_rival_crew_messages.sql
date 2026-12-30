@@ -127,6 +127,7 @@ SET LOCAL ROLE authenticated;
 SELECT crew_chat_fixture.denied();
 RESET ROLE;
 SELECT runnit_private.purge_expired_rival_crew_message_reports();
+\ir test_rival_chat_receipts.sql
 SAVEPOINT no_cleanup;
 ALTER FUNCTION runnit_private.purge_expired_rival_crew_message_reports() RENAME TO unavailable_cleanup;
 SET LOCAL ROLE authenticated;

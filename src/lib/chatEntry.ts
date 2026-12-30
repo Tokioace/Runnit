@@ -40,3 +40,15 @@ export function chatLobbyRows(contacts:readonly RivalContact[],inbox?:RivalInbox
     return {peer,unread:thread && thread.version===peer.version ? thread.unread : 0};
   }).sort((a,b)=>Number(b.unread>0)-Number(a.unread>0));
 }
+
+// Crew notifications have their own watermark. An old private preview must
+// never surface alongside the sound for a new group post.
+const lastCrew=new WeakMap<AbortSignal,number>();
+export function newCrewArrival(session:AbortSignal,latest:number|undefined) {
+  if(session.aborted || latest===undefined)return false;
+  const previous=lastCrew.get(session);
+  lastCrew.set(session,Math.max(latest,previous??0));
+  if(previous===undefined || latest<=previous)return false;
+  dismissed.delete(session);
+  return true;
+}

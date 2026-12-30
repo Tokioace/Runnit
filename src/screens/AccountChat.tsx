@@ -1,9 +1,12 @@
+import {useChatTimes} from '../hooks/useChatTimes';
+import {useChatReceipts} from '../hooks/useChatReceipts';
+import {receiptState,type Receipt} from '../db/chatReceipts';
 import AccountReport from './AccountReport';
 import { markRivalSeen, RivalInboxUnavailable } from '../db/rivalInbox';
 import { playBubbleSound } from '../street/motion/bubbleSound';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, Flag, LockKeyhole, MessageSquare, Send } from 'lucide-react';
+import { ArrowDown, Clock3, Check, CheckCheck, Flag, LockKeyhole, MessageSquare, Send } from 'lucide-react';
 import type { RivalCrew } from '../db/rivalCrews';
 import type { RivalContact } from '../db/rivalContacts';
 import { rivalMessages, RivalMessageLimit, RivalMessagesDenied, RivalMessagesUnavailable, validRivalText, type RivalMessage } from '../db/rivalMessages';
@@ -19,7 +22,7 @@ type Props = {userId:string; session:AbortSignal; peer:RivalContact; fromLobby?:
 type Outbound = Readonly<{clientId:string; text:string}>;
 type Page = {messages:RivalMessage[]; more:boolean};
 type View = 'loading'|'ready'|'offline'|'uncertain'|'lost'|'missing'|'hidden'|'report'|'sendingReport'|'reported'|'reportUnknown';
-const stamp = new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const stamp = new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit'});
 
 type Target=Pick<RivalMessage,'sender_id'|'client_id'>;
 type Submission={target:Target; reason:RivalReportReason};
@@ -28,34 +31,60 @@ export function ReportForm({message,cancel,submit}:ReportFormProps) {
   return <AccountReport text={message.text} cancel={cancel} submit={submit}/>;
 }
 
-type Conversation={messages:readonly RivalMessage[];userId:string;report?:(message:RivalMessage)=>void}
+function DeliveryMark({waiting,counts,group}:{waiting:boolean;counts?:Receipt;group:boolean}){
+  const state=waiting?'pending':receiptState(counts);
+  const Icon=waiting?Clock3:state==='sent'?Check:CheckCheck;
+  const label={pending:'Wird gesendet',sent:'Gesendet',delivered:group?'Allen zugestellt':'Zugestellt',
+    read:group?'Von allen gelesen':'Gelesen'}[state];
+  return <span className="chat-receipt" data-state={state} role="img" aria-label={label}>
+    <Icon aria-hidden size={19} strokeWidth={state==='read'?3:2.55}/>
+  </span>;
+}
+
+type Conversation={messages:readonly RivalMessage[];userId:string;session?:AbortSignal;pending?:Outbound;report?:(message:RivalMessage)=>void}
   & ({peer:RivalContact;crew?:never}|{peer?:never;crew:RivalCrew});
-export function ChatLog({messages,userId,peer,crew,report}:Conversation) {
-  const portrait = useId();
-  if (!messages.length) return <div className="soc-hello">
+export function ChatLog(props:Conversation) {
+  const {messages,userId,peer,crew,report,session,pending}=props;
+  const portrait=useId();
+  const root=useRef<HTMLDivElement>(null);
+  const statuses=useChatReceipts(userId,session,props,messages,root);
+  const queued=pending && !messages.some(m=>m.sender_id===userId&&m.client_id===pending.clientId)?pending:undefined;
+  useLayoutEffect(()=>{
+    const list=root.current?.closest('.soc-log');
+    if(queued && list)list.scrollTop=list.scrollHeight;
+  },[queued]);
+  useChatTimes(root,!!messages.length || !!queued);
+  if(!messages.length && !queued)return <div className="soc-hello">
     <MessageSquare size={34} aria-hidden/><b>Noch keine Nachrichten.</b>
   </div>;
-  return <>
+  const posts:(RivalMessage|Outbound)[]=messages.slice().reverse();
+  if(queued)posts.push(queued);
+  return <div ref={root} className="chat-posts">
     <svg width="0" height="0" aria-hidden className="soc-symbols">
       <defs><symbol id={portrait} viewBox="0 0 40 40"><Runner userId={userId} head/></symbol></defs>
     </svg>
-    {messages.slice().reverse().map(message=>{
-      const mine = message.sender_id===userId;
-      const author=peer ?? crew.members.find(m=>m.id===message.sender_id && m.state!=='invited');
+    {posts.map(message=>{
+      const waiting='clientId' in message;
+      const mine=waiting || message.sender_id===userId;
+      const author=peer ?? (!waiting && crew.members.find(m=>m.id===message.sender_id && m.state!=='invited') || undefined);
       if(!mine && author?.id!==message.sender_id)return null;
-      return <article className={mine?'soc-post own':'soc-post'} key={message.id}>
-        <div className="ar-author">
-          {mine?<svg className="soc-badge" aria-hidden viewBox="0 0 40 40"><use href={'#'+portrait}/></svg>:
-            <RaceCrest className="soc-badge" name={author?.name ?? 'Runner'}/>}
-          <bdi>{mine?'Du':author?.name}</bdi>
-          <time dateTime={message.sent_at}>{stamp.format(new Date(message.sent_at))}</time>
+      const key=waiting?message.clientId:mine?message.client_id:message.id;
+      return <article className={mine?'soc-post own':'soc-post'} key={key}>
+        <div className="chat-line">
+          {!mine && <RaceCrest className="soc-badge" name={author?.name ?? 'Runner'}/>}
+          <div className="chat-copy">
+            {crew && <div className="ar-author"><bdi>{mine?'Du':author?.name}</bdi></div>}
+            <div className="soc-text soc-message" dir="auto">{message.text}</div>
+          </div>
+          {mine && <DeliveryMark group={!!crew} waiting={waiting} counts={waiting?undefined:statuses?.get(message.id)}/>}
+          {mine && <svg className="soc-badge" aria-hidden viewBox="0 0 40 40"><use href={'#'+portrait}/></svg>}
+          {!mine && report && <button type="button" className="soc-report"
+            aria-label="Nachricht melden" onClick={()=>report(message)}><Flag size={17} aria-hidden/></button>}
         </div>
-        {!mine && report && <button type="button" className="soc-report"
-          aria-label="Nachricht melden" onClick={()=>report(message)}><Flag size={17} aria-hidden/></button>}
-        <div className="soc-text soc-message" dir="auto">{message.text}</div>
+        {!waiting && <time dateTime={message.sent_at}>{stamp.format(new Date(message.sent_at))}</time>}
       </article>;
     })}
-  </>;
+  </div>;
 }
 
 export default function AccountChat({userId,session,peer,fromLobby}:Props) {
@@ -100,12 +129,17 @@ export default function AccountChat({userId,session,peer,fromLobby}:Props) {
         // The same frozen payload and nonce survive a lost acknowledgement.
         warn('');
         pending.current = outbound;
-        await rivalMessages(supabase,scope,peer,outbound);
+        const ack=await rivalMessages(supabase,scope,peer,outbound);
         if (!current()) return;
         pending.current = undefined;
         edit('');
         follow.current = true;
         before.current = undefined;
+        const confirmed=ack.messages[0];
+        display(old=>old && !old.messages.some(m=>m.id===confirmed.id)?
+          {messages:[confirmed,...old.messages],more:old.more}:old);
+        automatic.current=request;
+        setBusy(false);
       }
       const result = await rivalMessages(supabase,scope,peer,before.current ? {before:before.current} : undefined);
       if (!current()) return;
@@ -179,7 +213,7 @@ export default function AccountChat({userId,session,peer,fromLobby}:Props) {
     // connection, then recheck access and read only, even after a lost send.
     const observer = lifecycle.current = subscribeContactRefresh(()=>{
       setDisconnected(false);
-      void reload();
+      void reload(undefined,gate.current);
     },hide,window,document);
     observer.refresh();
     session.addEventListener('abort',retire);
@@ -191,9 +225,9 @@ export default function AccountChat({userId,session,peer,fromLobby}:Props) {
     };
   },[reload,session]);
   useEffect(()=>{
-    if ((view!=='ready' && view!=='report') || busy) return;
+    if (!['ready','report','uncertain','offline'].includes(view) || busy) return;
     // The private table is not published. Recheck access on each visible read.
-    const timer = window.setInterval(()=>void reload(undefined,true),10000);
+    const timer = window.setInterval(()=>void reload(undefined,true),5000);
     return ()=>window.clearInterval(timer);
   },[view,busy,reload]);
   useLayoutEffect(()=>{
@@ -371,7 +405,7 @@ export default function AccountChat({userId,session,peer,fromLobby}:Props) {
       <button className="aero-button" disabled={busy} onClick={()=>void reload()}>{view==='uncertain'?'Status neu prüfen':'Neu laden'}</button>
     </section>}
     {view==='ready' && page && <section className="aero-glass soc-conversation">
-      <div ref={log} className="soc-log" role="log" aria-label="Nachrichten" onScroll={event=>{
+      <div ref={log} className="soc-log" role="log" tabIndex={0} aria-keyshortcuts="ArrowLeft" aria-label="Nachrichten" onScroll={event=>{
         const el=event.currentTarget;
         follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<24;
         if(follow.current) mark(false);
@@ -379,13 +413,12 @@ export default function AccountChat({userId,session,peer,fromLobby}:Props) {
         <div className="soc-window">
           {page.more && !pending.current && <button className="aero-button" disabled={busy}
             onClick={()=>changePage(page.messages[page.messages.length-1]?.id)}>Frühere Nachrichten</button>}
-          <ChatLog messages={page.messages} userId={userId} peer={peer} report={busy?undefined:chooseReport}/>
+          <ChatLog messages={page.messages} userId={userId} session={session} pending={busy?pending.current:undefined} peer={peer} report={chooseReport}/>
         </div>
       </div>
       {limit && <p role="status">{limit}</p>}
       {before.current ? <button className="aero-button" disabled={busy} onClick={()=>changePage()}>Zum aktuellen Chat</button>
-        : pending.current && busy ? <p role="status">Nachrichten werden abgeglichen …</p>
-        : pending.current ? <div className="ar-retry">
+        : pending.current && !busy ? <div className="ar-retry">
           <p role="status">Noch keine Bestätigung in den letzten Nachrichten.</p>
           <button className="aero-button" disabled={busy} onClick={()=>{interruptPoll();void reload();}}>Status neu prüfen</button>
           <button className="aero-cta" disabled={busy} onClick={()=>{interruptPoll();void reload(pending.current);}}>Erneut senden</button>
@@ -393,10 +426,11 @@ export default function AccountChat({userId,session,peer,fromLobby}:Props) {
           event.preventDefault();
           interruptPoll();
           if (busy || !allowed || pending.current || flight.current) return;
+          follow.current=true;
           void reload(Object.freeze({text,clientId:crypto.randomUUID()}));
         }}>
           {unread && <button type="button" className="soc-new" aria-label="Neue Nachrichten" onClick={jump}><ArrowDown size={18}/>Neu</button>}
-          <input value={draft} disabled={busy} onChange={event=>edit([...event.target.value].slice(0,1000).join(''))}
+          <input value={pending.current?'':draft} disabled={busy} onChange={event=>edit([...event.target.value].slice(0,1000).join(''))}
             maxLength={2000} name="message" autoComplete="off" aria-label="Nachricht" placeholder="Nachricht schreiben …"/>
           <button type="submit" className="aero-cta" disabled={busy || !allowed} aria-label="Senden"><Send size={20}/></button>
         </form>}

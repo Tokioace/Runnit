@@ -1,4 +1,5 @@
-// node scripts/qa-account-chat.mjs dist /tmp/account-chat [--audio]
+import {checkChatTimes} from './qa-chat-times.mjs'
+// node scripts/qa-account-chat.mjs dist /tmp/account-chat [--audio|--receipts]
 // Production entry, synthetic sessions, intercepted HTTP only. No live services.
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
@@ -9,6 +10,8 @@ import { resolve, sep } from 'node:path'
 const { chromium } = createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
 const [dist, output] = process.argv.slice(2)
 const audioOnly=process.argv.includes('--audio')
+const receiptsOnly=process.argv.includes('--receipts')
+assert.ok(!(audioOnly&&receiptsOnly),'Choose one chat scenario')
 assert.ok(dist && output, 'Expected offline preview dist and screenshot directory')
 await mkdir(output, {recursive:true})
 const root = resolve(dist)
@@ -29,6 +32,9 @@ const peer={id:uuid(1),name:'Skyline',version:uuid(2),state:'accepted'}
 const pending={id:uuid(3),name:'NeonRush',version:uuid(4),state:'incoming'}
 const me=owner.user.id
 const rpc='/rest/v1/rpc/rival_messages'
+const receiptRPC='/rest/v1/rpc/rival_chat_receipts'
+const receipts=[]
+let openedAt,confirm='sent',holdReceipt
 const sends=[],reads=[],history=[],reports=[]
 const first='Freitag am Stadion?'
 const latest='Treffen wir uns vor dem Nordtor?'
@@ -41,11 +47,22 @@ function append(text,sender_id=peer.id,client_id=uuid(100+history.length)){
   return item
 }
 append(first)
-append('Gerne, ich bringe Wasser mit.',me)
-for(let i=1;i<=26;i++)append('Training '+i+' geschafft!',i%2?peer.id:me)
-append('Eine Runde zum Aufwärmen?')
-append('Gute Idee!',me)
-append('Danach starten wir mit 60 m.',me)
+if(receiptsOnly){
+  // The first incoming row is loaded but offscreen. Two recent ones
+  // are fully readable so a single "through" cursor is insufficient.
+  for(let i=1;i<=8;i++)append('Training '+i+' geschafft!',me)
+  append('Hab gerade meine Bestzeit geknackt!',me)
+  append('8,09 s auf 60 m 🔥',me)
+  append('Lust auf eine Revanche?',me)
+  append('Freitag hätte ich Zeit.',me)
+  append('Wie wäre es um 18 Uhr?')
+}else{
+  append('Gerne, ich bringe Wasser mit.',me)
+  for(let i=1;i<=26;i++)append('Training '+i+' geschafft!',i%2?peer.id:me)
+  append('Eine Runde zum Aufwärmen?')
+  append('Gute Idee!',me)
+  append('Danach starten wir mit 60 m.',me)
+}
 append(latest)
 
 let fault,hold,holdSend,denied=false,reporting=false,gateReady,expectedReport
@@ -77,6 +94,7 @@ async function chat(route,args){
     assert.deepEqual(args,{...pair,p_action:'list',p_text:null,p_client_id:null,p_before:before})
     assert.ok(before===null || Number.isSafeInteger(before)&&before>0)
     reads.push(before)
+    openedAt??=performance.now()
     if(hold)await hold.promise
     if(denied)return route.fulfill({json:{ok:false,messages:[],more:false}})
     const items=history.filter(row=>before===null||row.id<before).reverse()
@@ -94,6 +112,24 @@ async function chat(route,args){
   const row=history.find(item=>item.client_id===client)??append(text,me,client)
   if(lost==='after')return route.abort('connectionreset')
   return route.fulfill({json:{ok:true,messages:[row],more:false}})
+}
+async function chatReceipts(route,args){
+  const {p_sent,p_received,p_read}=args
+  assert.equal(gateReady,true,'Receipts before chat authorization')
+  assert.deepEqual(args,{p_user_id:me,p_peer_id:peer.id,p_revision:peer.version,p_crew_id:null,p_sent,p_received,p_read})
+  if(!receiptsOnly)return route.fulfill({status:404,json:{code:'PGRST202',message:'Missing rival_chat_receipts'}})
+  const sorted=ids=>[...ids].sort((a,b)=>a-b)
+  const idsFor=user=>history.filter(row=>row.sender_id===user).map(row=>row.id)
+  assert.deepEqual(sorted(p_sent),idsFor(me))
+  assert.deepEqual(sorted(p_received),idsFor(peer.id))
+  assert.ok(p_read.every(id=>id!==history[0].id&&p_received.includes(id)),'Marked a hidden or outgoing message as read')
+  receipts.push({read:sorted(p_read),ms:performance.now()-openedAt,state:confirm})
+  const statuses=p_sent.map(id=>{
+    const state=id===history.at(-1).id?confirm:'read'
+    return {id,total:1,delivered:Number(state!=='sent'),read:Number(state==='read')}
+  })
+  if(holdReceipt&&reads.length>holdReceipt.after)await holdReceipt.promise
+  return route.fulfill({json:{ok:true,statuses}})
 }
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 async function run(){
@@ -119,6 +155,11 @@ async function run(){
             assert.deepEqual(args,{p_user_id:me,p_action:'list',p_peer_id:null,p_version:null})
             return route.fulfill({json:{ok:true,contacts:[reports.length?blocked:peer,pending]}})
           }
+          if(path==='/rest/v1/rpc/rival_crew_inbox'){
+            assert.deepEqual(args,{p_user_id:me,p_action:'list',p_delivery:[]})
+            return route.fulfill({json:{ok:true,crews:[],delivery:[]}})
+          }
+          if(path===receiptRPC)return await chatReceipts(route,args)
           if(path==='/rest/v1/rpc/rival_reporting_available'){
             assert.deepEqual(args,{})
             gateReady=reporting
@@ -220,11 +261,111 @@ async function run(){
   assert.equal(gateReady,undefined)
   assert.equal(reads.length+sends.length,0)
   assert.deepEqual(errors,[])
-  if(!audioOnly)await capture('chat-lobby-no-inbox',lobbyRow)
-  reporting=audioOnly
+  if(!audioOnly&&!receiptsOnly)await capture('chat-lobby-no-inbox',lobbyRow)
+  reporting=audioOnly||receiptsOnly
+  const firstSeen=receiptsOnly&&page.waitForResponse(response=>new URL(response.url()).pathname===receiptRPC&&
+    response.request().postDataJSON().p_read?.length>0)
   await lobbyRow.tap()
   await thread.waitFor()
   assert.equal(page.url(),origin+'/rivals?tab=contacts&chat=1')
+  if(receiptsOnly){
+    await message(latest).waitFor()
+    await firstSeen
+    assert.deepEqual(errors,[])
+    assert.deepEqual(receipts[0].read,[])
+    const seen=receipts.find(call=>call.read.length)
+    assert.deepEqual(seen.read,history.slice(-2).map(row=>row.id))
+    assert.ok(seen.ms>=1180,'Visible IDs were acknowledged before the 1.2 s dwell')
+    assert.equal(await thread.locator('.soc-post:not(.own) .chat-receipt').count(),0)
+
+    const outgoing=posts.filter({hasText:replies[0]})
+    const status=outgoing.locator('.chat-receipt')
+    const expectState=async state=>{
+      await outgoing.locator('.chat-receipt[data-state="'+state+'"]').waitFor()
+      assert.equal(await outgoing.count(),1)
+      assert.equal(await status.count(),1)
+      assert.ok(await status.evaluate(el=>!el.closest('.soc-message') && !el.closest('button,a') && el.tabIndex<0))
+      assert.equal(await thread.locator('dialog').count(),0)
+      assert.deepEqual(errors,[])
+    }
+    holdSend=Promise.withResolvers()
+    try{
+      await input.fill(replies[0])
+      await button('Senden').tap()
+      await expectState('pending')
+      await capture('chat-pending',status)
+      assert.equal(sends.length,1)
+      assert.ok(!history.some(row=>row.text===replies[0]))
+    }finally{
+      holdSend.resolve()
+      holdSend=undefined
+    }
+    await expectState('sent')
+    assert.equal(history.at(-1).client_id,sends[0])
+    const sentId=history.at(-1).id
+    const forReply=req=>new URL(req.url()).pathname===receiptRPC&&req.postDataJSON().p_sent.includes(sentId)
+    await capture('chat-sent',status)
+    for(const [prior,state] of [['sent','delivered'],['delivered','read']]){
+      // Avoid coalescing two synthetic focus events on a fast machine.
+      await page.waitForTimeout(280)
+      confirm=state
+      holdReceipt={...Promise.withResolvers(),after:reads.length}
+      try{
+        await Promise.all([
+          page.waitForRequest(req=>reads.length>holdReceipt.after&&forReply(req)),
+          page.evaluate(()=>window.dispatchEvent(new Event('focus')))
+        ])
+        await expectState(prior)
+      }finally{
+        holdReceipt.resolve()
+        holdReceipt=undefined
+      }
+      await expectState(state)
+      assert.ok(receipts.some(call=>call.state===state))
+      await capture('chat-'+state,status)
+    }
+
+    // Let an ordinary automatic poll happen without focus or other
+    // interaction. Keep its confirmation pending across multiple paints.
+    await status.evaluate(el=>{
+      let frames=0,glitches=0,raf
+      const sample=()=>{
+        const box=el.getBoundingClientRect()
+        if(!el.isConnected||el.dataset.state!=='read'||!el.checkVisibility({opacityProperty:true,visibilityProperty:true})||
+           box.bottom<=0||box.top>=innerHeight||!box.width||!box.height)glitches++
+        frames++
+        raf=requestAnimationFrame(sample)
+      }
+      sample()
+      window.endPollCheck=()=>{cancelAnimationFrame(raf);return {frames,glitches}}
+    })
+    holdReceipt={...Promise.withResolvers(),after:reads.length}
+    let resumed
+    try{
+      const request=await page.waitForRequest(req=>reads.length>holdReceipt.after&&forReply(req),{timeout:16000})
+      resumed=request.response()
+      await page.waitForTimeout(300)
+    }finally{
+      holdReceipt.resolve()
+      holdReceipt=undefined
+    }
+    assert.ok((await resumed)?.ok(),'Automatic receipt refresh was not answered')
+    await page.waitForTimeout(200)
+    const check=await page.evaluate(()=>window.endPollCheck())
+    assert.ok(check.frames>=3)
+    assert.equal(check.glitches,0,'Read receipt vanished or regressed during automatic polling')
+    await expectState('read')
+    assert.equal(await posts.locator('.ar-author').count(),0)
+    for(const [width,height] of [[390,844],[320,568]]){
+      await page.setViewportSize({width,height})
+      await checkChatTimes(page,output,'private')
+    }
+    assert.equal(sends.length,1)
+    await context.close()
+    assert.deepEqual(errors,[])
+    console.log('Private receipts OK, 2 visible incoming, 1 offscreen, pending → sent → delivered → read',check)
+    return
+  }
   if(audioOnly){
     await message(latest).waitFor()
     const check=async(count,phase)=>{
@@ -302,7 +443,7 @@ async function run(){
       await button('Senden').click()
       if(loss){
         // While the POST is unresolved, no retry control should appear.
-        await thread.getByRole('status').filter({hasText:'Nachrichten werden abgeglichen'}).waitFor()
+        await posts.filter({hasText:replies[index]}).locator('.chat-receipt[data-state=pending]').waitFor()
         assert.equal(await button('Status neu prüfen').count(),0)
         assert.equal(await button('Erneut senden').count(),0)
       }
@@ -314,7 +455,7 @@ async function run(){
       await thread.getByRole('alert').filter({hasText:'Versand nicht bestätigt'}).waitFor()
       assert.equal(await button('Status neu prüfen').isEnabled(),true)
       assert.equal(await button('Erneut senden').count(),0)
-    } else await message(replies[index]).waitFor()
+    } else await posts.filter({hasText:replies[index]}).locator('.chat-receipt[data-state=sent]').waitFor()
     assert.deepEqual(errors,[])
     assert.equal(sends.length,index+1)
     assert.equal(history.filter(row=>row.sender_id===me&&row.text===replies[index]).length,loss==='before'?0:1)
@@ -340,7 +481,7 @@ async function run(){
   assert.equal(reports.length,0)
   await capture('chat-retry')
   await button('Erneut senden').click()
-  await message(replies[2]).waitFor()
+  await posts.filter({hasText:replies[2]}).locator('.chat-receipt[data-state=sent]').waitFor()
   assert.equal(sends[2],sends[3])
   assert.equal(new Set(sends).size,3)
   assert.equal(await message(replies[2]).count(),1)

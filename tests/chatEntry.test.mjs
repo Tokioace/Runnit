@@ -138,6 +138,7 @@ for(const fromChatOrb of [true,false])test('only an explicit row tap opens chat,
   let unreadOnly=false
   const jsx=(type,props)=>{if(typeof type==='function')return type(props);if(type==='button')buttons.push(props)}
   const deps={
+    '../hooks/useChatReceipts':{useCrewInbox:()=>undefined},
     react:{useState:()=>[unreadOnly,next=>{unreadOnly=next}]},
     'react/jsx-runtime':{jsx,jsxs:jsx},'../lib/chatEntry':{chatLobbyRows},
     'react-router-dom':{useNavigate:()=>(...args)=>navigation.push(args),useLocation:()=>({state:fromChatOrb?{fromChatOrb}:null})},

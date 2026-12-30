@@ -4,15 +4,15 @@ import { rivalInbox, RivalInboxDenied, RivalInboxUnavailable, type RivalInbox } 
 import { subscribeVisibleRefresh } from '../lib/visibleRefresh.ts';
 import { supabase } from '../lib/supabaseClient.ts';
 
-type Snapshot={source:unknown;userId:string;session:AbortSignal;mode:'summary'|'list';data:RivalInbox};
+type Snapshot={lobby:boolean;source:unknown;userId:string;session:AbortSignal;mode:'summary'|'list';data:RivalInbox};
 
 // Home defaults to totals only. Clear the displayed snapshot on unmount,
 // backgrounding or a change of login. Do not block Home on older servers.
 export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefined,
-  mode:'summary'|'list',source:unknown) {
+  mode:'summary'|'list',source:unknown,lobby=false) {
   const [snapshot,show]=useState<Snapshot>();
   useEffect(()=>{
-    show(undefined);
+    if(!lobby || !source)show(undefined);
     if(!source || !userId || !session || session.aborted)return;
     let task:AbortController|undefined;
     let timer:number|undefined;
@@ -50,7 +50,7 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
           data=await rivalInbox(supabase,scope,'summary');
         }
         if(data.preview && !previews())data={...data,preview:undefined};
-        if(current())show({userId,session,mode,source,data});
+        if(current())show({userId,session,mode,source,data,lobby});
       } catch(error) {
         if(current()){
           unavailable=error instanceof RivalInboxUnavailable;
@@ -60,7 +60,7 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
         if(task===controller){
           task=undefined;
           if(!available())hide();
-          else if(!unavailable)timer=window.setTimeout(refresh,30000);
+          else if(!unavailable)timer=window.setTimeout(refresh,lobby?10000:30000);
         }
       }
     };
@@ -103,7 +103,7 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
       window.removeEventListener('pagehide',hide);
       window.removeEventListener('offline',hide);
     };
-  },[userId,session,mode,source]);
-  if(snapshot && source && snapshot.source===source && snapshot.userId===userId && snapshot.session===session && !session.aborted &&
+  },[userId,session,mode,source,lobby]);
+  if(snapshot && source && snapshot.lobby===lobby && (snapshot.source===source || lobby) && snapshot.userId===userId && snapshot.session===session && !session.aborted &&
      snapshot.mode===mode)return snapshot.data;
 }
