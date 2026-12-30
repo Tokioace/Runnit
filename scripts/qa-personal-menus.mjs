@@ -10,13 +10,15 @@ import { encodePodiumLook } from '../src/db/sprintPages.ts'
 const savedLook=process.argv.includes('--look')
 const medals=process.argv.includes('--medals')
 const turning=process.argv.includes('--turn')
-const alley=turning||process.argv.includes('--alley')
+const eventFlight=process.argv.includes('--event')
+const alley=eventFlight||turning||process.argv.includes('--alley')
 const root=resolve(process.argv[2]||'dist')
 const out=resolve(process.argv[3])
 await mkdir(out,{recursive:true})
 const origin='http://127.0.0.1:4173'
 const service='https://runnit-preview.invalid'
 const sub='10000000-0000-4000-8000-000000000001'
+const eventHost='10000000-0000-4000-8000-000000000002'
 const session_id='20000000-0000-4000-8000-000000000001'
 const session={access_token:'header.'+Buffer.from(JSON.stringify({sub,session_id})).toString('base64url')+'.sig',
   refresh_token:'local-fixture',expires_at:Math.floor(Date.now()/1000)+3600,
@@ -27,9 +29,9 @@ const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try {
   const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,
-    reducedMotion:turning?'no-preference':'reduce',serviceWorkers:'block',deviceScaleFactor:medals?3:turning?1.5:alley||savedLook?2:1})
+    reducedMotion:turning||eventFlight?'no-preference':'reduce',serviceWorkers:'block',deviceScaleFactor:medals?3:turning?1.5:alley||savedLook?2:1})
   const page=await context.newPage()
-  page.setDefaultTimeout(25000)
+  page.setDefaultTimeout(eventFlight?90000:25000)
   let published=null,own=2,navigationOnly=false
   const errors=[],offsets=[]
   const names=['NeonRush','BlueSky','Skyline']
@@ -46,6 +48,8 @@ try {
     if(url.origin===service && req.headers().authorization==='Bearer '+session.access_token){
       if(req.method()==='GET'){
         if(path==='/auth/v1/user')return send(session.user)
+        if(eventFlight && path==='/rest/v1/users' && url.searchParams.get('id')==='in.('+eventHost+')')
+          return send([{id:eventHost,username:'NeonRush'}])
         if(path==='/rest/v1/users')return send([{id:sub,leaderboard_opt_in:true}])
         if(['/rest/v1/duels','/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path))return send([])
       }
@@ -266,7 +270,28 @@ try {
     navigationOnly=true
     await context.route('https://tiles.openfreemap.org/styles/liberty',r=>district.handle(r))
     await context.route(origin+'/qa/**',r=>district.handle(r))
-    await context.route(service+'/rest/v1/rpc/get_duels_nearby',r=>r.fulfill({json:[]}))
+    // The eastbound road at 64 m north crosses a gap between the second
+    // and third rows of buildings, away from both the river and the runner.
+    const offers=eventFlight?[{
+      id:'30000000-0000-4000-8000-000000000001',host_user_id:eventHost,status:'open',target_distance_m:60,
+      location:{type:'Point',coordinates:[center.longitude+64/(111195*Math.cos(center.latitude*Math.PI/180)),center.latitude+64/111195]},
+      created_at:new Date().toISOString(),expires_at:new Date(Date.now()+3600000).toISOString()
+    }]:[]
+    const fixes=[]
+    if(eventFlight)page.on('request',req=>{
+      const {pathname}=new URL(req.url())
+      if(!['GET','OPTIONS'].includes(req.method()) &&
+         !['get_duels_nearby','get_top_ghost_runs','duel_server_clock','rival_inbox'].some(name=>pathname==='/rest/v1/rpc/'+name)){
+        errors.push(req.method()+' '+pathname)
+      }
+    })
+    await context.route(service+'/rest/v1/rpc/get_duels_nearby',r=>{
+      if(eventFlight){
+        const {lat,lng}=r.request().postDataJSON()
+        fixes.push([lat,lng])
+      }
+      return r.fulfill({json:offers})
+    })
     await page.addInitScript(({position,crownVertices,turning})=>{
       const send=success=>success({timestamp:Date.now(),coords:{...position,heading:null,speed:null,altitude:null,altitudeAccuracy:null}})
       Object.defineProperty(navigator,'geolocation',{value:{
@@ -320,7 +345,62 @@ try {
     assert.ok(district.buildings>0)
     await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
     await page.locator('.runnit-gl-gps:not([data-warning])').waitFor()
-    if(turning){
+    if(eventFlight){
+      const flag=page.locator('button.runnit-gl-run.event-beacon:not(.is-demo,.is-own)')
+      const popup=page.locator('.runnit-gl-race-popup')
+      await flag.waitFor()
+      await capture('event-before')
+      const before=await flag.evaluate(button=>{
+        const gps=document.querySelector('.runnit-gl-gps')
+        const read=()=>{
+          const a=button.getBoundingClientRect(),b=gps.getBoundingClientRect()
+          return [a.left+a.width/2,a.bottom,b.left+b.width/2,b.top+b.height/2]
+        }
+        const start=read()
+        const flight={approach:0,arrival:0,early:false}
+        // Observe in the page: the entire transition can fit between two
+        // Playwright queries on a software-rendered WebGL map.
+        const observer=new MutationObserver(()=>{
+          const approaching=button.classList.contains('is-approaching')
+          if(approaching && !flight.approach)flight.approach=performance.now()
+          if(document.querySelector('.runnit-gl-race-popup')){
+            if(approaching || !flight.approach)flight.early=true
+            if(!flight.arrival)flight.arrival=performance.now()
+          }
+        })
+        observer.observe(button,{attributes:true,attributeFilter:['class']})
+        observer.observe(document.querySelector('.runnit-gl-canvas'),{childList:true,subtree:true})
+        window.qaFlight={read,flight,stop:()=>observer.disconnect()}
+        return start
+      })
+      assert.ok(Math.hypot(before[0]-before[2],before[1]-before[3])>70)
+      assert.equal(await popup.count(),0)
+      await flag.tap()
+      await popup.waitFor()
+      await capture('event-open')
+      const {flight,at}=await page.evaluate(()=>{
+        window.qaFlight.stop()
+        return {flight:window.qaFlight.flight,at:window.qaFlight.read()}
+      })
+      console.log('Flight',flight,'event pixels',before.slice(0,2),at.slice(0,2))
+      assert.ok(flight.approach && !flight.early && flight.arrival-flight.approach>500)
+      assert.ok(Math.abs(at[0]-195)<3 && Math.abs(at[0]-before[0])>50)
+      assert.ok(await flag.evaluate(el=>el.classList.contains('is-viewing') && !el.classList.contains('is-approaching')))
+      const details=await popup.innerText()
+      assert.match(details,/\b60\s*m\b/i)
+      assert.match(details,/@NeonRush/i)
+      assert.match(details,/\b91\s*m\s+entfernt\b/i)
+      assert.ok(await popup.locator('.runnit-gl-run-cta').isEnabled())
+      await popup.locator('.maplibregl-popup-close-button').tap()
+      await popup.waitFor({state:'detached'})
+      await page.waitForFunction(origin=>window.qaFlight.read().every((n,i)=>Math.abs(n-origin[i])<2),before)
+      await page.locator('.runnit-gl-gps:not([data-warning]) .map-athlete[data-live]').waitFor()
+      await capture('event-return')
+      assert.ok(await flag.evaluate(el=>!el.matches('.is-approaching,.is-viewing')))
+      assert.ok(fixes.length && fixes.every(([lat,lng])=>lat===center.latitude && lng===center.longitude))
+      assert.deepEqual(errors,[])
+      console.log('Event flight, popup, close and original GPS view OK')
+    }else if(turning){
       const {BEARING_DEGREES}=await import('../src/lib/mapDaylight.ts')
       // Send real browser geolocation callbacks, without speed or bearing.
       // Compare the camera actually sent to the runner shader after each fix.
