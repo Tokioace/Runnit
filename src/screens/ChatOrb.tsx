@@ -140,7 +140,7 @@ export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
     show(false);
     const box=area.current.getBoundingClientRect();
     const next=moveChat(g.start,dx,dy,box);
-    const over=g.armed && insideChatTarget(next,box);
+    const over=g.armed && insideChatTarget(g.start,box,dx,dy);
     if(over && finished){dismiss(true);return;}
     if(g.armed && !finished)setTarget(over?'over':'ready');
     move(next);

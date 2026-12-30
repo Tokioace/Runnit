@@ -61,6 +61,25 @@ test('rotation only offsets a colliding resting point beside Routes and above 10
     assert.equal(positions.clearChatCorner(clear,compact),clear)
 })
 
+test('a saved right-edge position keeps the badge and tail off the map and 100 m after rotation',()=>{
+  const saved=Object.freeze({x:1,y:.17})
+  const home={area:{left:12,top:12,width:314,height:702},diameter:52,
+    crew:{left:334,top:16,right:381,bottom:60},map:{left:304,top:144,right:381,bottom:174}}
+  const compact={area:{left:12,top:12,width:248,height:431},diameter:48,
+    routes:{left:168,top:14,right:250,bottom:58},hundred:{left:210,top:70,right:306,bottom:114}}
+  for(const corner of [home,{...home,crew:{...home.crew,bottom:92}},
+    compact,{...compact,routes:{...compact.routes,right:272}}]){
+    const p=positions.clearChatCorner(saved,corner)
+    const {area,diameter}=corner
+    const x=area.left+p.x*area.width,y=area.top+p.y*area.height
+    for(const box of [corner.crew,corner.map,corner.routes,corner.hundred].filter(Boolean)){
+      assert.ok(x-4>=box.right || x+diameter+5<=box.left || y-6>=box.bottom || y+diameter+4<=box.top)
+    }
+    assert.equal(positions.clearChatCorner(p,corner),p)
+  }
+  assert.equal(positions.clearChatCorner(saved),saved)
+})
+
 test('spawn is on the right, and only the bottom-centre drop circle accepts the orb',()=>{
   assert.equal(positions.chatSpawn.x,1)
   assert.ok(positions.chatSpawn.y>.49 && positions.chatSpawn.y<.56)
@@ -162,4 +181,47 @@ test('the orb without an inbox response still opens the lobby only',t=>{
   const {click,routes}=mount(t,undefined)
   click()
   assert.deepEqual(routes,['/rivals?tab=contacts'])
+})
+
+test('cancelling above the cross or dragging past it onto the dock cannot dismiss the orb',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const {handlers,touch,click,session,routes,sounds}=mount(t,{unread:2})
+  // In the 300 x 600 travel area the orb starts at (.25,.75). The centre
+  // of the drop target is (.5,1) minus the 14 px bottom offset.
+  const onTarget=touch(75,136)
+  const hold=()=>{
+    handlers.onPointerDown(touch())
+    t.mock.timers.tick(positions.holdToDismissMs)
+    handlers.onPointerMove(onTarget)
+  }
+  for(const interrupt of [handlers.onLostPointerCapture,handlers.onPointerCancel]){
+    hold()
+    interrupt(onTarget)
+    handlers.onPointerUp(onTarget)
+    click()
+    assert.equal(entry.isChatDismissed(session.signal),false)
+    assert.deepEqual(positions.chatPosition('owner',session.signal),{x:.25,y:.75})
+  }
+  hold()
+  handlers.onPointerMove(touch(75,236))
+  handlers.onPointerUp(touch(75,236))
+  click()
+  assert.equal(entry.isChatDismissed(session.signal),false)
+  assert.deepEqual(positions.chatPosition('owner',session.signal),{x:.5,y:1})
+  assert.deepEqual(routes,[])
+  assert.deepEqual(sounds,[])
+})
+
+test('holding and releasing over the cross dismisses the orb and resets the next spawn',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const {handlers,touch,click,session,routes,sounds}=mount(t,{unread:2})
+  handlers.onPointerDown(touch())
+  t.mock.timers.tick(positions.holdToDismissMs)
+  handlers.onPointerMove(touch(75,136))
+  handlers.onPointerUp(touch(75,136))
+  click()
+  assert.equal(entry.isChatDismissed(session.signal),true)
+  assert.deepEqual(positions.chatPosition('owner',session.signal),positions.chatSpawn)
+  assert.deepEqual(routes,[])
+  assert.deepEqual(sounds,[])
 })
