@@ -13,13 +13,6 @@
   border:none;
 }
 .ranking-board > header h2 {margin:0;font:italic 830 clamp(.87rem,4cqw,1.08rem)/1.07 var(--aero-font)}
-.ranking-board button.soc-standing {
-  padding:0 6px 0 9px;
-  min-height:44px;
-  border-radius:17px 6px;
-  background:linear-gradient(169deg,#2484b2,#0e4b7f 47%,#012347 49%,#095785);
-  box-shadow:inset 0 1px #b1f8ff,inset 0 -1px #36bcff;
-}
 .ranking-target {display:block;color:var(--aero-cyan);font-size:.85rem}
 .rank-change {
   display:inline-flex; align-items:center; flex:none;
@@ -383,11 +376,4 @@
 
 @media (orientation:portrait) and (max-height:690px) {
   .ranking-podium {--figure:clamp(78px,14.4dvh,100px)}
-}
-.ranking-board > header:has(button.soc-standing) h2 {font-size:clamp(.9rem,4cqw,1.14rem);gap:4px}
-.ranking-board > header button.soc-standing {padding-inline:6px;gap:4px}
-@container standings (max-width:345px) {
-  .ranking-board > header:has(button.soc-standing) h2 svg {display:none}
-  .ranking-board > header button.soc-standing {padding-inline:4px;gap:3px}
-  .ranking-board > header button.soc-standing strong {font-size:1.05rem}
 }

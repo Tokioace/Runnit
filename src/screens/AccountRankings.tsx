@@ -1,12 +1,12 @@
 import { rememberArea, useRankingVisit, type Area } from '../lib/rankingVisit.ts';
-import { AreaButton, AreaPicker, areaFilter, world } from './RankingArea.tsx';
+import { AreaButton, AreaPicker, areaFilter, world, label } from './RankingArea.tsx';
 import { rankingMovement } from '../lib/rankingMovement';
 import { RankingPodium, RankChange } from './RankingPodium.tsx';
 import { rankingSelection, selectedRival } from '../lib/rankingSelection';
 import { rankingPrivacy } from '../lib/rankingPrivacy';
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { ArrowDownToLine, ArrowUpToLine, CalendarDays, ChevronRight, Ellipsis, Flag, Ghost, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy, UserRound } from 'lucide-react';
+import { LocateFixed, ArrowUpToLine, CalendarDays, ChevronRight, Ellipsis, Flag, Ghost, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy, UserRound } from 'lucide-react';
 import { createAccountRankingsLoader, rankedOpponent, type PublicStandings } from '../db/homeStandings';
 import { podiumEnabled, type SprintRegion } from '../db/sprintPages';
 import { confirmedLeaders, watchPodiumLooks } from '../lib/podiumLookRefresh';
@@ -66,6 +66,7 @@ function RankingsMenu({userId:viewer,sessionSignal}:{userId?:string;sessionSigna
     <span className="ranking-period"><CalendarDays size={16} aria-hidden/>Alle Zeiten</span>
   }>
     <div className="ranking-rail">
+    {filter}
     <Tabs options={labels} current={distance+' m'} set={label=>{
       const meters = SPRINT_DISTANCES[labels.indexOf(label)];
       if (meters && meters!==distance) update({tab:'records',distance:String(meters)},{replace:true});
@@ -99,7 +100,7 @@ function RankingsMenu({userId:viewer,sessionSignal}:{userId?:string;sessionSigna
         update(query,{replace:true,state:null});
       }}/>}
     {pendingServer ? <SprintCheck session={sessionSignal} activate={activate}/> : <Results key={JSON.stringify([viewer,distance,scope])} viewer={viewer} sessionSignal={sessionSignal} distance={distance} selected={selected}
-      filter={filter} region={region} scope={scope} closeComparison={()=>update(query,{replace:true,state:null})}
+      filter={canBrowse?label(area):undefined} region={region} scope={scope} closeComparison={()=>update(query,{replace:true,state:null})}
       remember={id=>{
         if (!viewer || !sessionSignal || sessionSignal.aborted) return;
         // Keep the current response and focus. Replace only this history entry.
@@ -147,7 +148,7 @@ export function usePodiumSuspension() {
 
 function Results({viewer,sessionSignal,distance,selected,remember,region,scope,filter,closeComparison}:{
   closeComparison:()=>void;
-  region?:SprintRegion;scope:string;filter?:React.ReactNode;
+  region?:SprintRegion;scope:string;filter?:string;
   viewer?:string;sessionSignal?:AbortSignal;distance:SprintDistance;selected?:string|null;remember:(id:string)=>string|undefined;
 }) {
   const [board,setBoard] = useState<PublicStandings|null>();
@@ -280,7 +281,7 @@ function useRankingRows(scores:PublicStandings['scores'],start:number,ownRank?:n
 // Both sides must be listed together in this exact response. Home supplies an
 // optional ID, never a time, rank or fallback when an opt-in has disappeared.
 export function RankedResults({board,distance,chosen,compare,closeComparison,signedIn=!!board.mine,changes,region,regionArgs,sessionSignal,suspended,filter}:{
-  filter?:React.ReactNode;closeComparison?:()=>void;
+  filter?:string;closeComparison?:()=>void;
   changes?:ReadonlyMap<string,number>;region?:string;
   regionArgs?:SprintRegion;sessionSignal?:AbortSignal;suspended?:boolean;
   signedIn?:boolean;board:PublicStandings;distance:SprintDistance;chosen?:string|null;compare:(id:string)=>void;
@@ -303,7 +304,7 @@ export function RankedResults({board,distance,chosen,compare,closeComparison,sig
   const delta = mine && rival ? mine.ms-rival.ms : 0;
   const gap = Math.abs(delta);
   const time=(s:PublicStandings['scores'][number])=>clock(s.ms,s===mine||s===rival?gap:0);
-  const placement=mine && (ties.has(mine.ms)?'Du · Zeitgleich':mine===cutoff?'Du · Top 100':<>Dein Rang <strong>#{mine.rank}</strong></>);
+  const ambiguity=mine && (ties.has(mine.ms)?'Du · Zeitgleich':mine===cutoff?'Du · Top 100':undefined);
   const map = duelMapEntry(distance,signedIn);
   return <>
     {chosen!==undefined && !rival && <p role="status">Dieser Vergleich ist nicht mehr verfügbar.</p>}
@@ -333,13 +334,9 @@ export function RankedResults({board,distance,chosen,compare,closeComparison,sig
       </div>
     </section>}
     <section ref={list} className={'aero-glass soc-league'+(scores.length?' ranking-board':'')}>
-      <header>
-        <h2>{filter??<><Globe2 size={20} aria-hidden/> {region||'Global'} · {distance} m</>}</h2>
-        {mine && (mine.rank>3 ? <button className="soc-standing" type="button" onClick={()=>{
-          ownRow.current?.focus({preventScroll:true});
-          ownRow.current?.scrollIntoView({block:'center'});
-        }}>{placement}<RankChange delta={changes?.get(mine.id)}/><ArrowDownToLine size={17} aria-hidden/></button> :
-          <span className="soc-standing">{placement}</span>)}
+      <header className={filter&&!ambiguity?'sr-only':undefined}>
+        <h2><Globe2 size={20} aria-hidden/> {filter||region||'Global'} · {distance} m</h2>
+        {ambiguity && <span className="soc-standing">{ambiguity}</span>}
       </header>
       {!scores.length && <div className="soc-unclaimed">
         <div className="soc-open-cup"><strong>Dein 1v1</strong><p>Noch keine öffentliche Zeit über {distance} m.</p></div>
@@ -377,7 +374,35 @@ export function RankedResults({board,distance,chosen,compare,closeComparison,sig
     </Link>}
     <p className="soc-note">{changes?.size ? 'Pfeile seit dem letzten Abruf. ' : ''}
       {board.total===undefined?'Top 100':board.total+' Runner'} · Beste freigegebene 1v1-Zeit je Distanz. Solo und Ghost bleiben privat. Beta · Noch nicht manipulationssicher.</p>
+    {signedIn && mine && !ambiguity && <PersonalPlace name={mine.name} rank={mine.rank} userId={mine.id}
+      result={time(mine)} delta={changes?.get(mine.id)} jump/>}
   </>;
+}
+
+// A confirmed place is part of the current list, never copied from a prior
+// request. Keep its shortcut outside the virtualized rows and their rank IDs.
+export function PersonalPlace({rank,name,result,userId,delta,jump}:{
+  rank:number;name:string;result:string;userId?:string;delta?:number;jump:boolean;
+}){
+  const content=<>
+    <span className="self-position"><span className="sr-only">Dein Rang </span><strong>#{rank}</strong></span>
+    {userId?<Runner userId={userId} head className="soc-badge"/>:<RaceCrest name={name} className="soc-badge"/>}
+    <bdi>{name}</bdi><small>Du</small>
+    <RankChange delta={delta}/>
+    <strong className="self-time">{result}</strong>
+    {jump && <LocateFixed size={18} aria-hidden/>}
+  </>;
+  if(!jump)return <div className="ranking-self soc-standing">{content}</div>;
+  return <button type="button" className="ranking-self soc-standing"
+    aria-label={'Zu deinem Rang '+rank+' · '+name+' · '+result}
+    onClick={event=>{
+      const row=event.currentTarget.closest('.soc-results')?.querySelector<HTMLElement>('.soc-earned');
+      if(!row)return;
+      row.tabIndex=-1;
+      row.focus({preventScroll:true});
+      const stage=row.closest('.ranking-podium');
+      (stage??row).scrollIntoView({block:stage?'start':'center'});
+    }}>{content}</button>;
 }
 
 const foreground=()=>typeof document==='undefined' || (document.visibilityState==='visible' && navigator.onLine!==false);

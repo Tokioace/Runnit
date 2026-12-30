@@ -141,14 +141,14 @@ test('951 presents exact ties as equal, without a mixed-history crown or a fabri
     }
     const slower=show(rows[2],distance)
     assert.doesNotMatch(slower,/Direkter Zeitvergleich|nicht mehr verfügbar/)
-    assert.match(slower,/Dein Rang <strong>#3<\/strong>/)
+    assert.match(slower,/Dein Rang <\/span><strong>#3<\/strong>/)
     for(const candidate of rows.slice(0,2)){
-      assert.match(show(rows[2],distance,candidate.id),/1 ms zurück.*Dein Rang <strong>#3<\/strong>/)
+      assert.match(show(rows[2],distance,candidate.id),/1 ms zurück.*Dein Rang <\/span><strong>#3<\/strong>/)
     }
   }
   globalThis.__RUNNIT_LEGACY_951__=false
   const upgraded=show(rows[0],50)
-  assert.match(upgraded,/Dein Rang <strong>#1<\/strong>.*lucide-crown/)
+  assert.match(upgraded,/lucide-crown.*Dein Rang <\/span><strong>#1<\/strong>/)
   assert.doesNotMatch(upgraded,/Zeitgleich|data-rank="tie"/)
 })
 
@@ -163,7 +163,7 @@ test('951 at the maximum response limit claims neither an unseen tie nor an outr
   rows[99].ms=rows[98].ms
   assert.match(show(),/Du · Zeitgleich.*data-rank="tie".*data-rank="tie"/)
   globalThis.__RUNNIT_LEGACY_951__=false
-  assert.match(show(),/Dein Rang <strong>#100.*data-rank="100"/)
+  assert.match(show(),/data-rank="100".*Dein Rang <\/span><strong>#100/)
 })
 
 test('the podium awards only listed places and identifies the owner’s private fallback',()=>{
@@ -220,7 +220,7 @@ test('the complete board keeps the 280th place, the exact next target and all ro
   }))
   const html=show()
   assert.doesNotMatch(html,/ranking-match|Ziel #279/)
-  assert.match(show(rows[278].id),/Run278.*Ziel #279.*Dein Rang <strong>#280<\/strong>/)
+  assert.match(show(rows[278].id),/Run278.*Ziel #279.*Dein Rang <\/span><strong>#280<\/strong>/)
   assert.match(html,/3 Plätze gestiegen seit dem letzten Abruf/)
   assert.match(html,/1 Platz gefallen seit dem letzten Abruf/)
   assert.equal(html.match(/data-rank="/g)?.length,281)
@@ -243,7 +243,7 @@ test('10,000 places keep a continuous range, the direct target and a distant com
   assert.deepEqual(mounted.slice(-2),[9999,10000])
   assert.ok(mounted.includes(7999) && mounted.includes(8000))
   assert.doesNotMatch(html,/ranking-match|Ziel #7999/)
-  assert.match(show(rows[7998].id),/Run7999.*Ziel #7999.*Dein Rang <strong>#8000<\/strong>/)
+  assert.match(show(rows[7998].id),/Run7999.*Ziel #7999.*Dein Rang <\/span><strong>#8000<\/strong>/)
   assert.equal(new Set(mounted).size,mounted.length)
   assert.doesNotMatch(html,/Run5000|private-/)
   assert.match(show(rows[4999].id),/Run5000.*3,00 s zurück.*10000 Runner/)

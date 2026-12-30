@@ -152,7 +152,8 @@ test('secondary account views load on demand with their original account props a
         assert.equal(sprintRouteRedirect('/leaderboard', '?distance=75'), '/leaderboard');
       }
       assert.equal(element.match(/<Nav /g)?.length, 1);
-      assert.ok(element.endsWith("} <Nav userId={auth.user?.id} account/> </>}"));
+      if(!history)assert.ok(element.startsWith("{<RankingVisit key={raceSessionKey(auth.user)} session={auth.user?.sessionSignal}>"));
+      assert.ok(element.endsWith("} <Nav userId={auth.user?.id} account/> " + (history?"</>}":"</RankingVisit>}")));
       assert.doesNotMatch(source, /styles\/(?:statsPerformance|runnitCompetition|legendsShowcase)\.css/);
     } else assert.equal(route.get('element'), "{" + original + "}");
   }

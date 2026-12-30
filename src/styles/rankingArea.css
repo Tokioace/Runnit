@@ -1,28 +1,31 @@
-/* Replace the existing heading in place. The selected distance stays in
-   the distance rail. Preserve enough space for the user's own place. */
-.account-rankings .soc-league header:has(.ranking-area) {
-  flex-wrap:nowrap;gap:7px;min-height:44px;padding-block:2px;
+.ranking-rail:has(.ranking-area) {gap:5px}
+.ranking-rail:has(.ranking-area) .soc-tabs {flex:1 1 54%}
+.ranking-rail:has(.ranking-area) .soc-tabs button {
+  font-size:clamp(.84rem,3.55vw,1.01rem);padding:3px 1px;white-space:nowrap;min-width:44px;
 }
-.account-rankings .soc-league h2:has(.ranking-area) {min-width:0;max-width:100%;margin:0}
-.account-rankings .soc-league header:has(.ranking-area) .soc-standing {flex:none}
-.account-rankings .soc-league h2 button.ranking-area {
+.ranking-rail button.ranking-area {
+  flex:1 1 40%;justify-content:center;
   display:flex;align-items:center;gap:7px;max-width:100%;min-width:0;min-height:44px;
-  padding:0 12px;border:0;border-radius:20px;position:relative;isolation:isolate;
+  padding:0 8px;border:0;border-radius:20px;position:relative;isolation:isolate;
   font:italic 870 clamp(14px,3.95cqw,16px)/1.1 var(--aero-font);text-transform:uppercase;
   color:white;text-shadow:0 2px 2px #002449;background:transparent;
 }
 .ranking-area::before {
-  content:"";position:absolute;inset:4px 0;z-index:-1;
+  content:"";position:absolute;inset:0;z-index:-1;
   background:linear-gradient(174deg,#83e6ff,#1677b4 35%,#044e89 48%,#023961 50%,#0775a6);
   border-radius:20px;border:1px solid #a2edff;box-shadow:inset 0 1px 3px #fff,0 1px 3px #001c3d;
 }
-.account-rankings .soc-league h2 button.ranking-area svg {display:block;flex:none}
+.ranking-rail button.ranking-area svg {display:block;flex:none}
 .ranking-area svg:last-child {color:var(--aero-lime);stroke-width:3}
 .ranking-area bdi {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-height:460px) and (min-width:540px) and (max-width:710px) {
+  .ranking-rail:has(.ranking-area) {display:grid;grid-template-columns:1fr 46px}
+  .ranking-rail:has(.ranking-area) .soc-tabs {grid-area:1/1/2/3}
+}
 .ranking-area:active::before {filter:brightness(1.3)}
-@container standings (max-width:22rem) {
-  .account-rankings .soc-league h2 button.ranking-area {padding-inline:8px;gap:4px}
-  .account-rankings .soc-league h2 button.ranking-area svg:first-child {display:none}
+@media (max-width:365px), (max-height:460px) {
+  .ranking-rail button.ranking-area {padding-inline:8px;gap:4px}
+  .ranking-rail button.ranking-area svg:first-child {display:none}
 }
 dialog.ranking-picker {
   padding:0;border:1.5px solid #c8f6ff;position:fixed;inset:0;

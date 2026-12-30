@@ -16,7 +16,7 @@ export function areaFilter(area:Area):SprintRegion|undefined{
   if(area.scope==='global')return;
   return {p_scope:area.scope,p_country:area.place.countryCode,p_city:area.scope==='city'?area.place.cityId:null};
 }
-function label(area:Area){
+export function label(area:Area){
   return area.scope==='city'?area.place.cityName:area.scope==='country'?area.place.countryName:'Global';
 }
 

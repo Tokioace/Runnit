@@ -1,6 +1,6 @@
 import { rememberArea, useRankingVisit } from '../lib/rankingVisit.ts';
 import {legacySprint60} from '../lib/legacySprint60';
-import { RankedResults, usePodiumSuspension } from './AccountRankings';
+import { PersonalPlace, RankedResults, usePodiumSuspension } from './AccountRankings';
 import { podiumEnabled, sprintPages } from '../db/sprintPages';
 import type { PublicStandings } from '../db/homeStandings';
 import { rankingMovement } from '../lib/rankingMovement';
@@ -387,6 +387,18 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  };
  const rival=rivals[0];
  const ownLadderRow=tab==='ladder'&&userId&&consent===true?rows.find(r=>r.user_id===userId):undefined;
+ // The records endpoints can return a personal result outside the
+ // displayed top ten. Never substitute a public position for a tied time
+ // or an ambiguous last place on the legacy server.
+ const own=tab!=='rivals'&&!skipBoard&&!currentBoard?.standings&&!error&&userId
+   ?rows.find(row=>row.user_id===userId):undefined;
+ const timeBoard=tab==='records'&&metric==='times';
+ const ambiguous=own&&legacyTotals&&timeBoard&&(
+   rows.some(row=>row!==own&&row.value===own.value) ||
+   (own.rank_position>10&&(regional||own.rank_position===100)));
+ const ownResult=own&&!ambiguous?(tab==='ladder'
+   ? String(own.value)+(eloEnabled?' ELO':' '+(own.value===1?'Sieg':'Siege'))
+   :metric==='times'?boardClock(rows.map(row=>({ms:row.value})))(own.value):valueText(own.value,metric)):undefined;
  const back='/leaderboard?distance='+distance;
  const historyScope='Private Bilanz aus bis zu 150 geladenen Verlaufseinträgen.';
  const historyNotice=history.loading?<p role="status">Duelle laden …</p>:history.error?
@@ -504,6 +516,8 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
     {personalOnly || currentBoard?.standings ? null : tab==='rivals'
      ? userId&&!historyNotice&&<p className="soc-note">{historyScope}</p>
      : <p className="soc-note">Öffentliche Rangliste aus freigegebenen 1v1-Ergebnissen. Beta · Noch nicht manipulationssicher.</p>}
+    {own&&ownResult&&<PersonalPlace rank={own.rank_position} name={own.username} result={ownResult}
+      userId={portraitOwner||undefined} jump={own.rank_position<=10}/>}
    </div>
  </Screen>;
 }

@@ -306,3 +306,44 @@
   .ranking-rail .soc-tabs button {font-size:.84rem;padding-inline:0}
   .ranking-more .ranking-tools {max-height:42dvh;overflow-y:auto}
 }
+
+/* The footer lives in the same scrolling region as its own response.
+   Auto margin keeps short tables aligned just above the dock, sticky keeps
+   the final bar visible at every scroll offset of a longer table. */
+.soc-standings .soc-results:has(> .ranking-self) {
+  display:flex;flex-direction:column;align-items:stretch;
+  padding-bottom:0;scroll-padding-bottom:50px;
+}
+.soc-results:has(> .ranking-self) > * {flex:none}
+.soc-results .ranking-self {
+  position:sticky;bottom:0;z-index:3;isolation:isolate;
+  margin-top:auto;display:flex;align-items:center;gap:7px;
+  min-height:46px;padding:4px 11px 4px 6px;
+  width:100%;border:1px solid #cefffe;border-radius:11px 11px 18px 18px;
+  background:linear-gradient(176deg,#2570a7,#0b3b69 36%,#052247 58%,#094375);
+  box-shadow:inset 0 2px 3px #8ee8ffb0,inset 0 -2px 6px #1688c080,0 -3px 10px #001c37;
+  font:italic 780 clamp(.84rem,3.8cqw,1rem)/1.12 var(--aero-font);
+  color:#fff;text-align:left;
+}
+.ranking-self .self-position {
+  display:grid;place-items:center;flex:none;min-width:44px;min-height:32px;
+  padding:0 6px;background:var(--aero-press);color:var(--aero-navy);
+  border-radius:9px 5px 9px 13px;box-shadow:var(--aero-rim);
+}
+.ranking-self .self-position strong,.ranking-self .self-time {
+  font:italic 870 clamp(.93rem,4.2cqw,1.12rem)/1 var(--aero-font);font-variant-numeric:tabular-nums;
+  color:inherit;white-space:nowrap;flex:none;
+}
+.ranking-self .self-time {margin-left:auto;color:var(--aero-lime)}
+.ranking-self bdi {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:2px}
+.ranking-self .soc-badge {height:32px;width:32px;flex:none}
+.ranking-self small {color:#b4edff;font-size:.72rem;text-transform:uppercase}
+.ranking-self > svg:last-child {color:#9df4ff;flex:none}
+.soc-results button.ranking-self:active {filter:brightness(1.2)}
+.soc-results button.ranking-self:focus-visible {outline:3px solid white;outline-offset:-3px}
+.soc-results .ranking-board > header.sr-only {margin:0;padding:0;min-height:0}
+@container standings (max-width:345px) {
+  .soc-results .ranking-self {gap:4px;padding-right:7px}
+  .ranking-self small {display:none}
+  .ranking-self:has(.rank-change) .soc-badge {display:none}
+}

@@ -9,6 +9,7 @@ import { encodePodiumLook } from '../src/db/sprintPages.ts'
 
 const savedLook=process.argv.includes('--look')
 const medals=process.argv.includes('--medals')
+const pinned=process.argv.includes('--pinned')
 const regions=process.argv.includes('--regions')
 const regionsOff=process.argv.includes('--regions-off')
 const turning=process.argv.includes('--turn')
@@ -102,7 +103,7 @@ try {
           const rows=Array.from({length:Math.min(100,total-args.p_offset)},(_,i)=>{
             const n=args.p_offset+i+1
             return {rank_position:n,user_id:n===own?sub:'user-'+n,username:n===own?'AeroPilot':names[n-1]??'Run'+n,
-              metric_value:8100+13*(n-1),races_count:1,wins_count:1,look:n<=3&&leaders[n-1]?encodePodiumLook(leaders[n-1]):null}
+              metric_value:8100+13*(n-1),races_count:1,wins_count:1,look:!pinned&&n<=3&&leaders[n-1]?encodePodiumLook(leaders[n-1]):null}
           })
           return send({total,rows,revision:'a'.repeat(32)})
         }
@@ -178,20 +179,64 @@ try {
     if(avoid.length)await unobstructed(...avoid)
     else await near(x,y)
   }
-  if(regions||regionsOff){
+  if(pinned){
+    const mine=page.locator('.ranking-self')
+    const panel=page.locator('.soc-results')
+    own=280
+    await page.goto(origin+'/leaderboard?distance=60')
+    await mine.getByText('#280').waitFor()
+    await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
+    const pinnedAtBottom=async()=>{
+      await unobstructed('.ranking-self')
+      const box=await mine.boundingBox()
+      const region=await panel.boundingBox()
+      const dock=await page.locator('.aero-dock').boundingBox()
+      assert.ok(Math.abs(box.y+box.height-region.y-region.height)<=2,'Personal place moved from the foot of the list')
+      assert.ok(box.y+box.height<=dock.y+1,'Personal place covered by navigation')
+      assert.equal(await mine.locator('bdi').textContent(),'AeroPilot')
+      assert.equal(await mine.locator('.self-position strong').textContent(),'#280')
+      assert.equal(await mine.locator('.self-time').textContent(),await page.locator('.soc-row.soc-earned strong').textContent())
+      return box.y
+    }
+    for(const [width,height] of [[390,844],[320,568],[440,956],[844,390]]){
+      await page.setViewportSize({width,height})
+      await panel.evaluate(el=>el.scrollTo(0,0))
+      await capture('pinned-'+width)
+      const before=await pinnedAtBottom()
+      for(const y of [1850,6400,50000]){
+        await panel.evaluate((el,y)=>el.scrollTo(0,y),y)
+        await page.waitForTimeout(100)
+        assert.ok(Math.abs(before-await pinnedAtBottom())<=1)
+      }
+      await mine.tap()
+      await page.waitForTimeout(200)
+      await unobstructed('.ranking-board > .soc-earned .ranking-to-top')
+      await pinnedAtBottom()
+      await capture('jump-'+width)
+    }
+    await page.setViewportSize({width:390,height:844})
+    own=0
+    await page.getByRole('button',{name:'50 m',exact:true}).tap()
+    await page.locator('.ranking-rail button[aria-pressed=true]').filter({hasText:'50 m'}).waitFor()
+    await page.locator('.soc-board-lock').waitFor()
+    assert.equal(await mine.count(),0)
+    await capture('unranked')
+    assert.deepEqual(errors,[])
+    console.log('Own rank fixed at start, middle, end and after jump on four viewports. No row when unranked.')
+  }else if(regions||regionsOff){
     const filter=page.locator('.ranking-area')
     const panel=page.getByRole('dialog')
     const choice=text=>panel.locator('.area-choice').filter({hasText:text}).first()
     const waitForBoard=async(label,rank,meters=60)=>{
       await page.locator('.ranking-rail button[aria-pressed=true]').filter({hasText:meters+' m'}).waitFor()
-      await page.locator('.ranking-board .soc-standing strong').filter({hasText:'#'+rank}).waitFor()
+      await page.locator('.ranking-self .self-position strong').filter({hasText:'#'+rank}).waitFor()
       assert.equal(await page.locator('.rank-change').count(),0)
       assert.doesNotMatch(page.url(),/Berlin|62422/)
       const expected=rank===3?['global',null,null]:rank===2?['country','DE',null]:['city','DE','osm:R:62422']
       assert.deepEqual(reads.at(-1),[meters,...expected])
       if(regionsOff)return
       assert.equal(await filter.innerText().then(s=>s.toLowerCase()),label.toLowerCase())
-      await unobstructed('.ranking-area','.ranking-board .soc-standing')
+      await unobstructed('.ranking-area','.ranking-self')
     }
     await page.goto(origin+'/leaderboard?distance=60')
     await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
