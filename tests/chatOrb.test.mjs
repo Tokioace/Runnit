@@ -177,32 +177,72 @@ test('device preference contains only normalized coordinates and is isolated by 
 
 // Drive the production pointer handlers without the device or a backend.
 const source=readFileSync(new URL('../src/screens/ChatOrb.tsx',import.meta.url),'utf8')
-const load=new Function('exports','require','document',ts.transpileModule(source,{compilerOptions:{
+const load=new Function('exports','require','document','window',ts.transpileModule(source,{compilerOptions:{
   target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,
 }}).outputText)
 function mount(t,inbox){
   storage(t)
   const session=new AbortController(),routes=[],sounds=[],exports={}
+  const refs=[],layouts=[]
+  let location,refIndex,layoutIndex,handlers
   positions.saveChatPosition('owner',session.signal,{x:.25,y:.75})
   const deps={
-    react:{useRef:current=>({current}),useState:v=>[typeof v==='function'?v():v,()=>{}],
-      useLayoutEffect(){},useEffect(){}},'react/jsx-runtime':jsx,
-    'react-router-dom':{useNavigate:()=>route=>routes.push(route),useLocation:()=>({pathname:'/home',search:''})},
+    react:{useRef:current=>refs[refIndex++]??={current},useState:v=>[typeof v==='function'?v():v,()=>{}],
+      useLayoutEffect(run,deps){
+        const index=layoutIndex++,previous=layouts[index]
+        if(previous && deps.every((d,i)=>Object.is(d,previous.deps[i])))return
+        previous?.cleanup?.()
+        layouts[index]={deps,cleanup:run()}
+      },useEffect(){}},'react/jsx-runtime':jsx,
+    'react-router-dom':{useNavigate:()=>route=>routes.push(route),useLocation:()=>location},
     '../lib/chatPosition':positions,'../lib/chatEntry':entry,'../street/motion/Runner':{default:()=>null},
     '../lib/chatTransition':{openBubble:(_el,_session,open)=>open()},
     '../street/motion/bubbleSound':{playBubbleSound:effect=>sounds.push(effect)},
     'lucide-react':{MessageCircleMore:'svg'},
   }
-  load(exports,name=>deps[name],{querySelector:()=>null})
-  const view=exports.ChatOrb({session:session.signal,userId:'owner',inbox})
-  view.ref.current={getBoundingClientRect:()=>({width:300,height:600})}
-  const handlers=view.props.children[0].props
+  load(exports,name=>deps[name],Object.assign(new EventTarget(),{querySelector:()=>null}),new EventTarget())
+  t.after(()=>layouts.forEach(effect=>effect.cleanup?.()))
+  const render=(pathname,search='')=>{
+    location={pathname,search}
+    refIndex=layoutIndex=0
+    const view=exports.ChatOrb({session:session.signal,userId:'owner',inbox})
+    view.ref.current={querySelector:()=>null,getBoundingClientRect:()=>({width:300,height:600})}
+    handlers=view.props.children[0].props
+    return handlers
+  }
+  render('/home')
   const portrait=handlers.children[0].props.children[0].props
   assert.ok(portrait.portrait && portrait.imageOnly)
   const touch=(x=0,y=0)=>({clientX:x,clientY:y,isPrimary:true,pointerId:1,button:0,currentTarget:{setPointerCapture(){}}})
   const click=()=>handlers.onClick({stopPropagation(){},preventDefault(){}})
-  return {session,handlers,touch,click,routes,sounds}
+  return {session,handlers,touch,click,routes,sounds,render}
 }
+
+test('switching rival tabs cancels an unfinished tap or drag, but the next tap still opens chat',t=>{
+  const {render,touch,click,session,routes,sounds}=mount(t,{unread:1})
+  const peer={id:'a',version:'b',state:'accepted'}
+  const take=()=>entry.takeChat(session.signal,[peer],{threads:[{peer_id:'a',version:'b',unread:1}]})
+  const crew=render('/rivals','?tab=crew')
+  crew.onPointerDown(touch())
+  const calendar=render('/rivals','?tab=calendar')
+  calendar.onPointerUp(touch())
+  click()
+  assert.deepEqual(routes,[])
+  assert.equal(take(),undefined)
+  calendar.onPointerDown(touch())
+  calendar.onPointerMove(touch(75,-150))
+  const contacts=render('/rivals','?tab=contacts')
+  contacts.onPointerUp(touch(75,-150))
+  click()
+  assert.deepEqual(positions.chatPosition('owner',session.signal),{x:.25,y:.75})
+  assert.deepEqual(sounds,[])
+  contacts.onPointerDown(touch())
+  // An ordinary update within the same menu must keep the new tap.
+  render('/rivals','?tab=contacts').onPointerUp(touch())
+  click()
+  assert.deepEqual(routes,['/rivals?tab=contacts&open=inbox'])
+  assert.equal(take(),peer)
+})
 
 test('dragging, pointer cancellation and stale taps cannot open or acknowledge a conversation',t=>{
   const {handlers,touch,click,session,routes,sounds}=mount(t,{unread:2})

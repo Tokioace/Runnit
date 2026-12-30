@@ -65,6 +65,9 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
     setTarget(undefined);
     move(g.preferred);
   };
+  // Submenus can share this button across navigation. A captured pointer
+  // from the previous screen must not open a thread or save a drag here.
+  useLayoutEffect(()=>{cancelGesture();},[pathname,search]);
   useLayoutEffect(()=>{
     const root=area.current,orb=root?.querySelector('.chat-orb');
     const crew=document.querySelector('.sr-bar .sr-icon:last-child');
