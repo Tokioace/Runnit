@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {Point} from 'maplibre-gl'
 import {createEventCamera} from '../src/lib/eventCamera.ts'
 
 test('only an explicit locate leaves the event and follows a delayed GPS fix once',()=>{
@@ -42,22 +43,24 @@ function scene(t,{compact=true,landscape=false,instant=false,tilt=68}={}){
   const start={lng:10.237,lat:48.761}
   const container={clientWidth:landscape?(compact?568:844):(compact?390:980),
     clientHeight:landscape?330:800,getBoundingClientRect:()=>({top:0})}
-  let zoom=16.65,pitch=tilt,here={x:325,y:330},stops=0
+  let zoom=16.65,pitch=tilt,here={x:325,y:330},stops=0,center=start,bearing=-13
   const fire=()=>{for(const listener of [...listeners])listener()}
   const land=()=>{
     const f=flights.at(-1)
     zoom=f.zoom
     pitch=f.pitch
+    center=f.offset?{lng:f.center[0],lat:f.center[1]-.0001}:f.center
     here=f.offset?{x:container.clientWidth/2+f.offset[0],y:container.clientHeight/2+f.offset[1]}:{x:325,y:330}
     fire()
   }
   const map={
     stop(){stops++;fire()},
-    getCenter:()=>start,getZoom:()=>zoom,getPitch:()=>pitch,getBearing:()=>-13,
+    getCenter:()=>center,getZoom:()=>zoom,getPitch:()=>pitch,getBearing:()=>bearing,
     getMaxZoom:()=>22,getContainer:()=>container,
     on(name,listener){assert.equal(name,'moveend');listeners.add(listener)},
     off(name,listener){assert.equal(name,'moveend');listeners.delete(listener)},
-    project:()=>({...here,dist:()=>140}),
+    project:p=>Array.isArray(p)?new Point(here.x,here.y):new Point(
+      container.clientWidth/2+(p.lng-center.lng)*1e5,container.clientHeight/2+(center.lat-p.lat)*1e5),
     flyTo(opts){
       flights.push(opts)
       assert.ok(!opts.essential)
@@ -68,8 +71,29 @@ function scene(t,{compact=true,landscape=false,instant=false,tilt=68}={}){
   const camera=createEventCamera(map)
   const arrivals=[]
   const visit=(point=[10.24,48.76])=>camera.visit(point,button,back=>arrivals.push(back))
-  return {camera,visit,flights,arrivals,classes,listeners,start,land,interrupt:fire,doc,get stops(){return stops},pan:()=>{here.x+=50}}
+  return {camera,visit,flights,arrivals,classes,listeners,start,land,interrupt:fire,doc,get stops(){return stops},
+    pan(){here.x+=50;center={...center,lng:center.lng-.0005}},
+    turn(){bearing+=42},
+    resize(width,height){
+      here.x+=(width-container.clientWidth)/2
+      here.y+=(height-container.clientHeight)/2
+      container.clientWidth=width
+      container.clientHeight=height
+      fire()
+    }}
 }
+
+test('closing after a phone rotation returns to the runner unless the user moved the camera',t=>{
+  for(const action of ['resize','turn','pan']){
+    const s=scene(t)
+    s.visit()
+    s.land()
+    s[action](844,390)
+    s.arrivals[0]()
+    if(action==='resize')assert.equal(s.flights[1]?.center,s.start)
+    else assert.equal(s.flights.length,1)
+  }
+})
 
 test('the event opens after landing, closing it restores the original camera',t=>{
   const s=scene(t)

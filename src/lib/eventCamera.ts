@@ -32,10 +32,11 @@ export function createEventCamera(map: GLMap) {
     const zoom = Math.min(map.getMaxZoom(), Math.max(origin.zoom, Math.min(18, Math.max(17.45, origin.zoom + .95))));
     const pitch = origin.pitch > 0 ? Math.min(origin.pitch, 65) : 0;
     const distance = map.project(position).dist(map.project(origin.center));
+    const framingMatches = () => Math.abs(map.getZoom() - zoom) < .02 &&
+      Math.abs(map.getPitch() - pitch) < .1 && Math.abs(map.getBearing() - origin.bearing) < .1;
     const atDestination = () => {
       const point = map.project(position);
-      return Math.abs(map.getZoom() - zoom) < .02 && Math.abs(map.getPitch() - pitch) < .1 &&
-        Math.abs(point.x - targetX) < 3 && Math.abs(point.y - targetY) < 3;
+      return framingMatches() && Math.abs(point.x - targetX) < 3 && Math.abs(point.y - targetY) < 3;
     };
     // Both legs can be interrupted by a tab switch, an explicit locate or
     // app suspension. Only the outbound flight may open the event card.
@@ -66,15 +67,20 @@ export function createEventCamera(map: GLMap) {
       // MapLibre automatically uses an instant ease for reduced motion.
       map.flyTo(options);
     }
-    const back = () => {
-      // A manual pan or an explicit locate request supersedes this visit.
-      if (cancel || map.isMoving() || !atDestination()) return;
-      restoreBuildings?.();
-      fly({...origin, duration: 720});
+    const open = () => {
+      // Rotating the phone changes the event's screen position without a
+      // pan. Compare both camera centers in the current viewport on close.
+      const landed = map.getCenter();
+      arrive(() => {
+        if (cancel || map.isMoving() || !framingMatches() ||
+            map.project(landed).dist(map.project(map.getCenter())) >= 3) return;
+        restoreBuildings?.();
+        fly({...origin, duration: 720});
+      });
     };
     fly({center: position, zoom, pitch, offset, curve: 1.7,
       duration: Math.round(810 + Math.min(360, distance * .85)),
-      easing: t => .5 - .5 * Math.cos(Math.PI * t)}, () => arrive(back));
+      easing: t => .5 - .5 * Math.cos(Math.PI * t)}, open);
   }
   return {visit, cancel: () => cancel?.(), get flying() { return Boolean(cancel); }};
 }
