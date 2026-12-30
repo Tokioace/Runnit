@@ -26,11 +26,13 @@ if(collide)assert.ok(eventFlight && process.argv.includes('--rotate') && process
 const eventGroup=eventFlight && process.argv.includes('--group')
 const ownEvent=eventFlight && process.argv.includes('--own')
 const still=eventFlight && process.argv.includes('--still')
-const portrait=eventFlight && process.argv.includes('--compact')?{width:320,height:568}:
+const editorMap=process.argv.includes('--editor-map')
+const portrait=(eventFlight||editorMap) && process.argv.includes('--compact')?{width:320,height:568}:
   eventFlight && process.argv.includes('--large')?{width:440,height:956}:{width:390,height:844}
 const wide=eventFlight && process.argv.includes('--landscape')
 const viewport=wide?{width:portrait.height,height:portrait.width}:portrait
-const alley=eventFlight||turning||process.argv.includes('--alley')
+const streetNames=editorMap||process.argv.includes('--street-names')
+const alley=eventFlight||turning||streetNames||process.argv.includes('--alley')
 const root=resolve(process.argv[2]||'dist')
 const out=resolve(process.argv[3])
 await mkdir(out,{recursive:true})
@@ -51,7 +53,7 @@ try {
   const context=await browser.newContext({viewport,hasTouch:true,isMobile:true,
     reducedMotion:turning||(eventFlight&&!still)?'no-preference':'reduce',serviceWorkers:'block',deviceScaleFactor:medals?3:turning?1.5:alley||savedLook||scrollbar?2:1})
   const page=await context.newPage()
-  page.setDefaultTimeout(eventFlight?90000:25000)
+  page.setDefaultTimeout(eventFlight||streetNames?90000:25000)
   let viewer=session
   let published=null,own=2,navigationOnly=false,total=291
   const errors=[],offsets=[]
@@ -98,6 +100,7 @@ try {
         if(eventFlight && path==='/rest/v1/users' && url.searchParams.get('id')==='in.('+eventHost+')')
           return send([{id:eventHost,username:ownEvent?'AeroPilot':'NeonRush'}])
         if(viewer&&path==='/rest/v1/users')return send([{id:viewer.user.id,leaderboard_opt_in:true}])
+        if(editorMap&&path==='/rest/v1/private_courses')return send([])
         if(['/rest/v1/duels','/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path))return send([])
       }
       if(req.method()==='POST' && path.startsWith('/rest/v1/rpc/')){
@@ -201,6 +204,24 @@ try {
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     await page.screenshot({path:resolve(out,name+'.jpg'),quality:92,animations:'disabled'})
   }
+  const checkNames=async tag=>{
+    if(!streetNames)return
+    const labels=page.locator('.runnit-street-names span')
+    await labels.first().waitFor({timeout:15000})
+    const visible=await labels.evaluateAll(elements=>elements.map(el=>({
+      name:el.textContent,size:parseFloat(getComputedStyle(el).fontSize),
+      events:getComputedStyle(el).pointerEvents,
+    })))
+    const keys=visible.map(item=>item.name.normalize('NFC').toLowerCase())
+    console.log(tag,keys)
+    assert.equal(new Set(keys).size,keys.length,'Duplicate street names')
+    assert.ok(visible.every(item=>item.size<=12 && item.events==='none'))
+  }
+  const reachable=async target=>assert.ok(await target.evaluate(el=>{
+    const b=el.getBoundingClientRect()
+    return b.top>=0 && b.left>=0 && b.bottom<=innerHeight && b.right<=innerWidth &&
+      el.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))
+  }),String(target)+' outside the screen or obstructed')
   const near=async(x,y)=>{
     const p=await point()
     assert.ok(Math.abs(p.x-x)<4 && Math.abs(p.y-y)<4,'position '+JSON.stringify(p)+' expected '+[x,y])
@@ -515,6 +536,20 @@ try {
       assert.equal(await mine.locator('.self-position strong').textContent(),'#280')
       assert.equal(await mine.locator('.self-time').textContent(),await page.locator('.soc-row.soc-earned strong').textContent())
       return box.y
+    }
+    // One tap should suffice, even when the height of the moving field
+    // changes substantially. Do not have Playwright auto-scroll the target.
+    await mine.tap()
+    const jumped=page.locator('.ranking-board > .soc-earned')
+    for(const [width,height] of [[390,844],[844,390],[568,320],[320,568]]){
+      await page.setViewportSize({width,height})
+      await capture('rotated-rank-'+width)
+      const top=await page.locator('.ranking-crown').evaluate(el=>el.getBoundingClientRect().bottom)
+      const bottom=await pinnedAtBottom()
+      const box=await jumped.boundingBox()
+      console.log(width,'own row',box.y,box.y+box.height,'between',top,bottom)
+      assert.ok(box.y>=top-1 && box.y+box.height<=bottom+1,'Own row obscured after rotation to '+width)
+      await unobstructed('.ranking-board > .soc-earned .ranking-to-top')
     }
     for(const [width,height] of [[390,844],[320,568],[440,956],[844,390],[568,320]]){
       await page.setViewportSize({width,height})
@@ -1051,6 +1086,60 @@ try {
     await ceremony('initials',null)
     assert.deepEqual(errors,[])
     console.log('Podium 390, 320, 440 and private looks OK')
+  }else if(editorMap){
+    const {createDistrict}=await import('./street-qa-district.mjs')
+    const center={latitude:48.761,longitude:10.237,accuracy:3}
+    const district=createDistrict(origin,center,{labels:true})
+    navigationOnly=true
+    await context.route('https://tiles.openfreemap.org/styles/liberty',r=>district.handle(r))
+    await context.route(origin+'/qa/**',r=>district.handle(r))
+    await page.addInitScript(coords=>{
+      window.qaFixes=0
+      Object.defineProperty(navigator,'geolocation',{value:{
+        getCurrentPosition(success){window.qaFixes++;success({timestamp:Date.now(),coords})},
+        watchPosition(){throw Error('The editor must use an explicit single fix')}
+      }})
+    },center)
+    await page.goto(origin+'/routes?create=1')
+    await page.locator('.rt-map[data-map=sketch]').waitFor()
+    assert.equal(await page.evaluate(()=>window.qaFixes),0)
+    const press=name=>page.getByRole('button',{name,exact:true}).tap()
+    await press('Manuell')
+    await press('Standort zentrieren')
+    await page.locator('.rt-view[data-position]').waitFor()
+    assert.equal(district.tiles,0)
+    await press('Karte laden')
+    const canvas=page.locator('.rt-surface canvas.maplibregl-canvas')
+    const mapped=()=>page.locator('.rt-map[data-map=mapped]').waitFor()
+    await mapped()
+    await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
+    await capture('editor')
+    await checkNames('editor')
+    await page.locator('.rt-position .map-athlete[data-live]').waitFor({timeout:8000})
+    assert.ok(district.buildings>0)
+    const size=await canvas.boundingBox()
+    await canvas.tap({position:{x:size.width*.22,y:size.height*.72}})
+    await page.locator('.rt-pin.is-start').waitFor()
+    await canvas.tap({position:{x:size.width*.71,y:size.height*.35}})
+    await page.locator('.rt-pin.is-end').waitFor()
+    const pins=page.locator('.rt-pin.is-start,.rt-pin.is-end')
+    const checkPins=async()=>{
+      assert.equal(await pins.count(),2)
+      for(const pin of await pins.all())await reachable(pin)
+      await unobstructed('.rt-manual summary','.rt-map-tools','.rt-locate')
+    }
+    await capture('editor-ab')
+    await checkNames('editor-ab')
+    await checkPins()
+    await press('In 2D anzeigen')
+    await page.getByLabel('In 3D anzeigen').waitFor()
+    await mapped()
+    await capture('editor-flat')
+    await checkNames('editor-flat')
+    await checkPins()
+    assert.equal(await page.evaluate(()=>window.qaFixes),1)
+    assert.deepEqual(errors,[])
+    console.log('Offline app OK: route editor, explicit location and map consent, personal runner, A/B and named roads in 3D and 2D')
   }else if(alley){
     // Use one signed-in browser and the real Creator save. The map opens
     // after a full navigation, with no re-seeding of storage or artwork.
@@ -1069,7 +1158,7 @@ try {
     const {crownVertices}=await import('../src/lib/mapArchitectureShader.ts')
     const {mapCanvasSize}=await import('../src/components/map/mapSun.ts')
     const center={latitude:48.761,longitude:10.237,accuracy:3}
-    const district=createDistrict(origin,center,{alley:true})
+    const district=createDistrict(origin,center,{alley:!streetNames,labels:streetNames})
     navigationOnly=true
     await context.route('https://tiles.openfreemap.org/styles/liberty',r=>district.handle(r))
     await context.route(origin+'/qa/**',r=>district.handle(r))
@@ -1239,11 +1328,6 @@ try {
         '.runnit-arcade-map-switch button:last-child']
       await unobstructed(...mapControls)
       const restingOrb=await point()
-      const reachable=async target=>assert.ok(await target.evaluate(el=>{
-        const b=el.getBoundingClientRect()
-        return b.top>=0 && b.left>=0 && b.bottom<=innerHeight && b.right<=innerWidth &&
-          el.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))
-      }),String(target)+' outside the screen or obstructed')
       await reachable(flag)
       const compass=page.locator('.map-compass')
       if(!collide)await reachable(compass)
@@ -1297,8 +1381,19 @@ try {
           window.qaInstant=!!document.querySelector('.runnit-gl-race-popup')
         },{once:true})
       })
-      await flag.tap()
-      await popup.waitFor()
+      const rotateInFlight=process.argv.includes('--rotate-flight')
+      if(rotateInFlight){
+        assert.ok(!still && !process.argv.includes('--rotate'))
+        await page.evaluate(()=>window.addEventListener('resize',()=>{
+          const {flight}=window.qaFlight
+          flight.rotatedInFlight=!!flight.approach&&!flight.arrival
+        },{once:true}))
+        await Promise.all([flag.tap(),page.waitForFunction(()=>window.qaFlight.flight.approach>0)
+          .then(()=>page.setViewportSize({width:viewport.height,height:viewport.width}))])
+        await page.waitForFunction(()=>document.querySelector('.runnit-gl-canvas .maplibregl-canvas')?.clientWidth===innerWidth)
+        assert.ok(await page.evaluate(()=>window.qaFlight.flight.rotatedInFlight),'Rotation did not occur on approach')
+      }else await flag.tap()
+      await popup.waitFor({timeout:rotateInFlight?15000:90000})
       await capture('event-open')
       const {flight,at}=await page.evaluate(()=>{
         window.qaFlight.stop()
@@ -1309,7 +1404,8 @@ try {
         assert.ok(await page.evaluate(()=>window.qaInstant),'Reduced motion must open the event on the same click')
         assert.equal(await popup.evaluate(el=>el.getAnimations({subtree:true}).length),0)
       }else assert.ok(flight.approach && !flight.early && flight.arrival-flight.approach>500)
-      const expectedX=viewport.width*(wide ? .63 : .5)
+      const finalWidth=rotateInFlight?viewport.height:viewport.width
+      const expectedX=finalWidth*((rotateInFlight?!wide:wide) ? .63 : .5)
       assert.ok(Math.abs(at[0]-expectedX)<3 && Math.hypot(at[0]-before[0],at[1]-before[1])>50)
       await reachable(flag)
       await reachable(popup.locator('.maplibregl-popup-close-button'))
@@ -1353,7 +1449,7 @@ try {
         await button.tap()
       }else await popup.locator('.maplibregl-popup-close-button').tap()
       await popup.waitFor({state:'detached'})
-      if(rotateEvent){
+      if(rotateEvent||rotateInFlight){
         // The dock is outside the map. Use the actual canvas center, then
         // rotate back and compare the entire projection with the initial one.
         await page.waitForFunction(()=>{
@@ -1406,6 +1502,7 @@ try {
       }
       assert.deepEqual(errors,[])
     }else{
+      await checkNames('3D')
       await capture('alley')
       const ring=page.locator('.runnit-gl-gps')
       const position=async()=>ring.evaluate(el=>{
@@ -1423,18 +1520,21 @@ try {
       await rotate()
       const after=await position()
       assert.ok(Math.hypot(after[0]-before[0],after[1]-before[1])<3,'GPS marker moved during rotation')
+      await checkNames('rotated')
       await capture('rotated')
       await page.getByLabel('Zur flachen 2D-Karte wechseln').click()
       await page.getByLabel('Zur schrägen 3D-Karte wechseln').waitFor()
+      await checkNames('2D')
       await capture('flat')
       const draws=await page.evaluate(()=>window.qaDraws)
       await page.getByLabel('Zur schrägen 3D-Karte wechseln').click()
       await page.waitForFunction(n=>window.qaDraws>n,draws)
       await page.setViewportSize({width:320,height:568})
       await page.locator('.map-athlete[data-live]').waitFor()
+      await checkNames('compact')
       await capture('compact')
       assert.deepEqual(errors,[])
-      console.log('Offline app OK: 4 m lane, roof meshes, runner and shadow, rotation, 2D, 3D and compact layout')
+      console.log('Offline app OK:',streetNames?'named streets':'4 m lane','with roof meshes, runner and shadow, rotation, 2D, 3D and compact layout')
     }
   }else try{
     await page.goto(origin+'/home?distance=60&mode=solo')

@@ -35,6 +35,8 @@ export function selectStreetNames(options:Placement[],reserved:Rect[],limit:numb
 // edges, so test several centres on the visible part instead of its midpoint.
 function candidates(out:Placement[],points:XY[],name:string,length:number,area:Rect,penalty:number){
   const cx=area.right/2,cy=(area.top+area.bottom)/2;
+  const compact=area.bottom-area.top<240;
+  const padX=compact?2:10,padY=compact?2:13;
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i];
     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
@@ -44,12 +46,14 @@ function candidates(out:Placement[],points:XY[],name:string,length:number,area:R
     const h=(Math.abs(dy)*length+Math.abs(dx)*15)/d/2;
     const mid=((cx-a.x)*dx+(cy-a.y)*dy)/d;
     const radius=length/2;
-    for(const delta of [0,-1,1,-2,2]){
-      const t=Math.max(radius,Math.min(d-radius,mid+delta*(length*.65+35)))/d;
-      const x=a.x+dx*t,y=a.y+dy*t;
+    // On a very short planning canvas the two handles, locate control
+    // and chat orb can occupy the entire centre line. Try the kerb last.
+    for(const side of compact?[0,11,-11]:[0])for(const delta of compact?[0,-1,1,-2,2,-3,3,-4,4,-5,5]:[0,-1,1,-2,2]){
+      const t=Math.max(radius,Math.min(d-radius,mid+delta*(compact?20:length*.65+35)))/d;
+      const x=a.x+dx*t-side*dy/d,y=a.y+dy*t+side*dx/d;
       if(x-w<area.left||y-h<area.top||x+w>area.right||y+h>area.bottom)continue;
-      out.push({name,x,y,angle,box:{left:x-w-10,right:x+w+10,top:y-h-13,bottom:y+h+13},
-        score:Math.hypot(x-cx,y-cy)+penalty+Math.abs(angle)*10});
+      out.push({name,x,y,angle,box:{left:x-w-padX,right:x+w+padX,top:y-h-padY,bottom:y+h+padY},
+        score:Math.hypot(x-cx,y-cy)+penalty+Math.abs(angle)*10+Math.abs(side)*20});
     }
   }
 }

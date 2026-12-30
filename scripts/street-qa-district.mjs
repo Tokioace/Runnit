@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {GeoJSONVT} from '@maplibre/geojson-vt'
 import {fromGeojsonVt} from '@maplibre/vt-pbf'
 
-function district(center,alley){
+function district(center,alley,labels){
   const xy=([x,y])=>[center.longitude+x/(111195*Math.cos(center.latitude*Math.PI/180)),center.latitude+y/111195]
   const layers={}
   let id=0,seed=2206
@@ -14,7 +14,16 @@ function district(center,alley){
     const geometry=area?{type:'Polygon',coordinates:[[...coords,coords[0]]]}:{type:'LineString',coordinates:coords}
     ;(layers[layer]??=[]).push({type:'Feature',id:++id,geometry,properties})
   }
-  const road=(kind,points)=>feature('transportation',points,{class:kind},false)
+  const road=(kind,points)=>{
+    feature('transportation',points,{class:kind},false)
+    if(!labels)return
+    // Fictional names stay in the local test tiles, attached to real line geometry.
+    const [[x,y],[x2]]=points
+    const ew=['Seestraße','Bergweg','Sonnenallee','Hafenstraße','Am Stadtpark','Brückenstraße','Wiesenweg']
+    const ns=['Nordring','Lindenweg','Uferweg','Parkallee','Gartenstraße','Rosenweg','Kirchstraße']
+    const name=kind==='path'?(x<-80?'Uferweg':'Seeweg'):x===x2?ns[(x/102+17)%7]:ew[((y+26)/90+17)%7]
+    feature('transportation_name',points,{class:kind,name},false)
+  }
   const box=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]]
   const river=y=>-84+32*Math.sin(y/96)
   const bank=offset=>Array.from({length:201},(_,i)=>[river(i*12-1000)+offset,i*12-1000])
@@ -77,14 +86,22 @@ function overviewWater(){
     geometry:{type:'Polygon',coordinates:[coast]}},{maxZoom:5})
 }
 
-export function createDistrict(origin,center,{overview=false,alley=false}={}){
+export function createDistrict(origin,center,{overview=false,alley=false,labels=false}={}){
   assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
-  const indexes=district(center,alley)
+  const indexes=district(center,alley,labels)
   const world=overview?overviewWater():null
   const style={version:8,name:'QA district',sources:{
     openmaptiles:{type:'vector',attribution:'RUNNIT · Synthetische Vektorkarte',tiles:[origin+'/qa/{z}/{x}/{y}.pbf'],minzoom:overview?0:13,maxzoom:16}
   },layers:[{id:'background',type:'background'},fill('landuse_residential','landuse'),fill('park','park'),
     fill('water','water'),fill('building','building'),...roads('path',2),...roads('minor',6),...roads('primary',11)]}
+  // Match Liberty's three name layers. MapLibre rasterises fonts locally in this test.
+  if(labels)for(const [kind,id,minzoom] of [['path','path',15.5],['minor','minor',15],['primary','major',12.2]])style.layers.push({
+    id:'highway-name-'+id,type:'symbol',source:'openmaptiles','source-layer':'transportation_name',minzoom,
+    filter:['==',['get','class'],kind],layout:{'symbol-placement':'line','text-field':['get','name'],
+      'text-font':['Noto Sans Regular'],'text-size':13,'text-rotation-alignment':'map'},
+    paint:kind==='path'?{'text-color':'hsl(30,23%,62%)','text-halo-color':'#f8f4f0','text-halo-width':.5}
+      :{'text-color':'#666','text-halo-blur':.5,'text-halo-width':1}
+  })
   const fixture={style,tiles:0,buildings:0,coasts:0,handle}
   function handle(route){
     const url=new URL(route.request().url())
