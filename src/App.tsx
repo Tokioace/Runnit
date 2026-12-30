@@ -1,3 +1,4 @@
+import { RankingVisit } from './lib/rankingVisit';
 import { MenuChatOrb } from './screens/ChatOrb';
 import { chatMenu } from './lib/chatPosition';
 import { sprintRouteRedirect } from './lib/sprintNavigation';
@@ -421,12 +422,12 @@ function ConnectedApp() {
             : <Navigate to={auth.user ? '/home' : routeLoginPath(location.search, location.hash)} replace />} />
           <Route path="/map" element={<MapScreen key={raceSessionKey(auth.user)} auth={auth} onRematch={openRematch} selectSolo={solo.select} />} />
           <Route path="/ghost-run" element={<GhostRunScreen key={raceSessionKey(auth.user)} auth={auth} comparison={solo.comparison} selectSolo={solo.select} />} />
-          <Route path="/leaderboard" element={<>
+          <Route path="/leaderboard" element={<RankingVisit key={raceSessionKey(auth.user)} session={auth.user?.sessionSignal}>
             {menu.get('view') === 'records' || menu.get('classic') === '1'
               ? <LeaderboardScreen key={raceSessionKey(auth.user)} userId={auth.user?.id} displayName={auth.user?.displayName} sessionSignal={auth.user?.sessionSignal} />
               : <AccountRankings key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>}
             <Nav userId={auth.user?.id} account/>
-          </>} />
+          </RankingVisit>} />
           <Route path="/intro" element={<Intro key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>} />
           <Route path="/settings" element={<>
             <main className="aero-page st-settings"><div className="aero-wrap st-stack">

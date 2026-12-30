@@ -63,22 +63,23 @@ test('ranking shell preserves active distances, extended records and guest contr
 
 test('verified places survive ties, comparisons preserve milliseconds and reveal no private identifiers',()=>{
   const html=results(scores[1],'private-first')
-  for(const label of ['8,101 s','8,102 s','1 ms zurück','Dein Rang','<strong>#2</strong>','/map?distance=60','Duell finden'])
+  for(const label of ['8,101 s','8,102 s','1 ms zurück','Dein Rang','<strong>#2</strong>'])
     assert.ok(html.includes(label),label)
   assert.doesNotMatch(html,/private-|community-profile|Duell anfragen|Gleichstand/)
   assert.match(results(scores[0],'private-second'),/1 ms vorn/)
-  assert.match(results(scores[1]),/Gleichstand/)
+  assert.match(results(scores[1],'private-third'),/Gleichstand/)
+  assert.doesNotMatch(results(scores[1]),/Direkter Zeitvergleich|Duell finden|Gleichstand|ranking-match/)
 })
 
 test('the comparison pairs the two exact clocks with public names and keeps the map action separate',()=>{
   const rows=scores.map((s,i)=>({...s,name:['NeonRush','AeroPilot','Other'][i]}))
   const show=()=>render(h(RankedResults,{board:{scores:rows,mine:rows[1]},chosen:rows[0].id,
-    distance:100,compare:()=>{}})).split('</section>')[0]
+    distance:100,compare:()=>{},closeComparison:()=>{}})).split('</section>')[0]
   const match=show()
   assert.match(match,/href="\/profile".*Du · .*<bdi>AeroPilot<\/bdi><strong>8,102 s<\/strong>/)
   assert.match(match,/class="ranking-vs"[^>]+aria-hidden="true".*<linearGradient.*<bdi>NeonRush<\/bdi><strong>8,101 s<\/strong>/)
-  assert.match(match,/class="soc-pressure".*role="status".*1 ms zurück.*href="\/map\?distance=100".*Duell finden/)
-  assert.doesNotMatch(match,/private-|<b[^>]*>VS<\/b>|data-long=/)
+  assert.match(match,/class="soc-pressure".*role="status".*1 ms zurück.*Vergleich schließen/)
+  assert.doesNotMatch(match,/Duell finden|private-|<b[^>]*>VS<\/b>|data-long=/)
   rows[0].name='Langer Name <&> am Ziel'
   assert.match(show(),/data-long="true".*<bdi>Langer Name &lt;&amp;&gt; am Ziel<\/bdi>/)
 })
@@ -133,7 +134,10 @@ test('951 presents exact ties as equal, without a mixed-history crown or a fabri
       assert.equal(html.match(/role="img" aria-label="Zeitgleich"[^>]*>=<\/span>/g)?.length,2)
       assert.doesNotMatch(html,/lucide-crown|Dein Rang|data-rank="[12]"/)
       assert.match(html,/data-rank="3".*8,102 s/)
-      if(mine)assert.match(html,/Gleichstand.*Du · Zeitgleich/)
+      if(mine){
+        assert.match(html,/Du · Zeitgleich/)
+        assert.match(show(mine,distance,mine===rows[0]?rows[1].id:rows[0].id),/Gleichstand.*Du · Zeitgleich/)
+      }
     }
     const slower=show(rows[2],distance)
     assert.doesNotMatch(slower,/Direkter Zeitvergleich|nicht mehr verfügbar/)
@@ -215,7 +219,8 @@ test('the complete board keeps the 280th place, the exact next target and all ro
     changes:new Map([[rows[279].id,3],[rows[278].id,-1]]),
   }))
   const html=show()
-  assert.match(html,/Run278.*Ziel #279.*Dein Rang <strong>#280<\/strong>/)
+  assert.doesNotMatch(html,/ranking-match|Ziel #279/)
+  assert.match(show(rows[278].id),/Run278.*Ziel #279.*Dein Rang <strong>#280<\/strong>/)
   assert.match(html,/3 Plätze gestiegen seit dem letzten Abruf/)
   assert.match(html,/1 Platz gefallen seit dem letzten Abruf/)
   assert.equal(html.match(/data-rank="/g)?.length,281)
@@ -237,7 +242,8 @@ test('10,000 places keep a continuous range, the direct target and a distant com
   assert.deepEqual(mounted.slice(0,4).sort((a,b)=>a-b),[1,2,3,4])
   assert.deepEqual(mounted.slice(-2),[9999,10000])
   assert.ok(mounted.includes(7999) && mounted.includes(8000))
-  assert.match(html,/Run7999.*Ziel #7999.*Dein Rang <strong>#8000<\/strong>/)
+  assert.doesNotMatch(html,/ranking-match|Ziel #7999/)
+  assert.match(show(rows[7998].id),/Run7999.*Ziel #7999.*Dein Rang <strong>#8000<\/strong>/)
   assert.equal(new Set(mounted).size,mounted.length)
   assert.doesNotMatch(html,/Run5000|private-/)
   assert.match(show(rows[4999].id),/Run5000.*3,00 s zurück.*10000 Runner/)

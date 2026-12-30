@@ -9,6 +9,8 @@ import { encodePodiumLook } from '../src/db/sprintPages.ts'
 
 const savedLook=process.argv.includes('--look')
 const medals=process.argv.includes('--medals')
+const regions=process.argv.includes('--regions')
+const regionsOff=process.argv.includes('--regions-off')
 const turning=process.argv.includes('--turn')
 const eventFlight=process.argv.includes('--event')
 const ownEvent=eventFlight && process.argv.includes('--own')
@@ -40,12 +42,29 @@ try {
   page.setDefaultTimeout(eventFlight?90000:25000)
   let published=null,own=2,navigationOnly=false
   const errors=[],offsets=[]
+  const reads=[]
+  let rejectCity=false
+  const requests=[]
+  if(regions)await context.addInitScript(()=>{
+    window.mockLocation='denied'
+    Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(done,fail){
+      if(window.mockLocation==='denied')return fail({code:1})
+      done({timestamp:Date.now(),coords:{latitude:52.520419,longitude:13.408067}})
+    }}})
+  })
   const names=['NeonRush','BlueSky','Skyline']
   page.on('pageerror',err=>errors.push(err.message))
   await context.routeWebSocket('**/*',ws=>ws.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
     const send=json=>route.fulfill({json})
+    if(regions && url.origin==='https://photon.komoot.io' && path==='/reverse'){
+      requests.push([url.searchParams.get('lat'),url.searchParams.get('lon')])
+      return send({features:[{properties:{name:'Berlin',country:'Deutschland',countrycode:'DE',osm_type:'R',osm_id:62422,type:'city'}}]})
+    }
+    if(regions && url.origin==='https://photon.komoot.io' && path==='/api/' &&
+       url.searchParams.get('q')==='Berlin' && url.searchParams.get('layer')==='city')
+      return send({features:[{properties:{name:'Berlin',country:'Deutschland',countrycode:'DE',osm_type:'R',osm_id:62422,type:'city'}}]})
     if(url.origin===origin && req.method()==='GET' && !path.startsWith('/api/')){
       if(path==='/init')return route.fulfill({body:'<!doctype html>',contentType:'text/html'})
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
@@ -66,6 +85,18 @@ try {
             ...(args.p_action==='activity_preview'?{preview:'Bereit für 60 m?'}:{})})
         if(path.endsWith('/list_beta_runnit_records'))return send([])
         if(path.endsWith('/list_runnit_sprint_page')){
+          if(regions||regionsOff){
+            const {p_distance_m,p_scope,p_country,p_city}=args
+            reads.push([p_distance_m,p_scope,p_country,p_city])
+            if(p_scope==='city' && rejectCity)return route.fulfill({status:403,json:{message:'Offline fixture'}})
+            const start={global:0,country:1,city:2}[p_scope]
+            const rows=Array.from({length:8-start},(_,i)=>{
+              const n=i+start
+              return {rank_position:i+1,user_id:n===2?sub:'user-'+n,username:n===2?'AeroPilot':'Runner'+n,
+                metric_value:8100+13*n,races_count:1,wins_count:1,look:null}
+            })
+            return send({total:rows.length,rows,revision:'a'.repeat(32)})
+          }
           offsets.push(args.p_offset)
           const total=291
           const rows=Array.from({length:Math.min(100,total-args.p_offset)},(_,i)=>{
@@ -113,8 +144,8 @@ try {
     assert.ok(Math.abs(p.x-x)<4 && Math.abs(p.y-y)<4,'position '+JSON.stringify(p)+' expected '+[x,y])
   }
   const crew='.sr-bar a[href="/rivals?tab=crew"]'
-  const routes='.account-rankings .soc-caption a[href="/routes"]'
-  const hundred='.account-rankings .soc-head + .soc-tabs button:last-child'
+  const more='.ranking-more summary'
+  const hundred='.ranking-rail .soc-tabs button:last-child'
   const sets='.kit-studio .kit-collection'
   const unobstructed=async(...selectors)=>{
     for(const selector of selectors){
@@ -147,7 +178,108 @@ try {
     if(avoid.length)await unobstructed(...avoid)
     else await near(x,y)
   }
-  if(savedLook){
+  if(regions||regionsOff){
+    const filter=page.locator('.ranking-area')
+    const panel=page.getByRole('dialog')
+    const choice=text=>panel.locator('.area-choice').filter({hasText:text}).first()
+    const waitForBoard=async(label,rank,meters=60)=>{
+      await page.locator('.ranking-rail button[aria-pressed=true]').filter({hasText:meters+' m'}).waitFor()
+      await page.locator('.ranking-board .soc-standing strong').filter({hasText:'#'+rank}).waitFor()
+      assert.equal(await page.locator('.rank-change').count(),0)
+      assert.doesNotMatch(page.url(),/Berlin|62422/)
+      const expected=rank===3?['global',null,null]:rank===2?['country','DE',null]:['city','DE','osm:R:62422']
+      assert.deepEqual(reads.at(-1),[meters,...expected])
+      if(regionsOff)return
+      assert.equal(await filter.innerText().then(s=>s.toLowerCase()),label.toLowerCase())
+      await unobstructed('.ranking-area','.ranking-board .soc-standing')
+    }
+    await page.goto(origin+'/leaderboard?distance=60')
+    await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
+    await waitForBoard('Global',3)
+    assert.equal(await page.locator('.soc-match').count(),0)
+    await page.locator(more).tap()
+    assert.equal(await page.locator('.ranking-tools a:visible').count(),4)
+    await page.keyboard.press('Escape')
+    await page.locator('.ranking-tools').waitFor({state:'hidden'})
+    await page.locator('.ranking-podium .soc-versus').first().tap()
+    await page.locator('.soc-match').waitFor()
+    await page.getByRole('button',{name:'Vergleich schließen'}).tap()
+    await page.locator('.soc-match').waitFor({state:'detached'})
+    if(regionsOff)assert.equal(await filter.count(),0)
+    else {
+      await filter.tap()
+      await panel.locator('.area-near').tap()
+      await panel.getByRole('status').filter({hasText:'Kein Standort'}).waitFor()
+      assert.deepEqual(requests,[])
+      await choice('Stadt').tap()
+      await panel.getByRole('searchbox').fill('Berlin')
+      await panel.getByRole('button',{name:'Suchen',exact:true}).tap()
+      await choice('Berlin').tap()
+      await waitForBoard('Berlin',1)
+      for(const [width,height] of [[320,568],[440,956],[390,844]]){
+        await page.setViewportSize({width,height})
+        await page.waitForTimeout(300)
+        await capture('board-'+width)
+        await waitForBoard('Berlin',1)
+        await filter.tap()
+        await capture('area-'+width)
+        await choice('Deutschland').tap()
+        await waitForBoard('Deutschland',2)
+        await filter.tap()
+        await choice('Global').tap()
+        await waitForBoard('Global',3)
+        await filter.tap()
+        await choice('Berlin').tap()
+        await waitForBoard('Berlin',1)
+      }
+      await page.getByRole('button',{name:'100 m',exact:true}).tap()
+      await waitForBoard('Berlin',1,100)
+      await filter.tap()
+      await panel.getByRole('button',{name:'Stadt ändern'}).tap()
+      await page.keyboard.press('Escape')
+      await panel.waitFor({state:'hidden'})
+      await waitForBoard('Berlin',1,100)
+      await filter.tap()
+      await choice('Global').tap()
+      await waitForBoard('Global',3,100)
+      rejectCity=true
+      await filter.tap()
+      await choice('Berlin').tap()
+      await page.locator('.ranking-retry').waitFor()
+      assert.equal(await page.locator('.ranking-board').count(),0)
+      assert.equal((await filter.innerText()).toLowerCase(),'berlin')
+      assert.deepEqual(reads.at(-1),[100,'city','DE','osm:R:62422'])
+      await filter.tap()
+      await choice('Global').tap()
+      await waitForBoard('Global',3,100)
+      assert.deepEqual(requests,[])
+      rejectCity=false
+      await page.evaluate(()=>{window.mockLocation='ok'})
+      await filter.tap()
+      await panel.locator('.area-near').tap()
+      await waitForBoard('Berlin',1,100)
+      assert.deepEqual(requests,[['52.520','13.408']])
+      await filter.tap()
+      await panel.getByRole('button',{name:'Stadt ändern'}).tap()
+      await panel.getByText('Zuletzt angesehen',{exact:false}).tap()
+      await waitForBoard('Berlin',1,100)
+      await page.locator(more).tap()
+      await page.getByRole('link',{name:'Rekorde',exact:true}).tap()
+      await page.locator('.account-records .ranking-board h2').filter({hasText:/Berlin/i}).waitFor()
+      assert.deepEqual(reads.at(-1),[100,'city','DE','osm:R:62422'])
+      await page.locator('.record-filter').tap()
+      await panel.getByRole('button',{name:'Land',exact:true}).tap()
+      await panel.locator('.record-done').tap()
+      await page.locator('.account-records .ranking-board h2').filter({hasText:/Deutschland/i}).waitFor()
+      await page.locator('.account-records .soc-head > a').tap()
+      await waitForBoard('Deutschland',2,100)
+      assert.deepEqual(requests,[['52.520','13.408']])
+      await page.reload()
+      await waitForBoard('Global',3,100)
+    }
+    assert.deepEqual(errors,[])
+    console.log('Direct regional ranking checks OK',regions?'enabled':'disabled',reads.length)
+  }else if(savedLook){
     // Switch the body and save an unmistakable local look. Capture the
     // notification synchronously, before any navigation or second render.
     const keys=[preferenceKey(sub,'runner'),preferenceKey(sub,'runnerArt')]
@@ -214,7 +346,7 @@ try {
   }else if(medals){
     const podium=page.locator('.ranking-podium')
     const verify=async(hasRunner)=>{
-      await unobstructed(routes,hundred,'.soc-standing')
+      await unobstructed(more,hundred,'.soc-standing')
       const visible=await podium.evaluate(stage=>{
         const panel=stage.closest('.soc-results').getBoundingClientRect()
         return [...stage.querySelectorAll('.podium-plinth strong')].every(el=>{
@@ -573,20 +705,20 @@ try {
     await page.locator('.aero-dock a[aria-label="Rangliste"]').click()
     await page.locator('.ranking-podium').waitFor()
     await orb.locator('.chat-orb-runner').waitFor()
-    await near(338,59)
+    await near(352,38)
     assert.deepEqual(offsets.slice(-3),[0,100,200])
     await page.locator('.podium-champion').waitFor()
     await capture('podium')
     await page.setViewportSize({width:320,height:568})
     await capture('podium-compact')
-    await unobstructed(routes,hundred)
+    await unobstructed(more,hundred)
     await page.setViewportSize({width:390,height:844})
     await page.waitForTimeout(300)
-    await near(338,59)
+    await near(352,38)
     own=280
     await page.reload()
     await page.locator('.soc-standing').filter({hasText:'#280'}).waitFor()
-    await near(338,59)
+    await near(352,38)
     await page.locator('button.soc-standing').click()
     await capture('mine')
     await page.getByRole('button',{name:'Mit Run279 vergleichen'}).click()

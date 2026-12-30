@@ -9,13 +9,10 @@
   right:calc(12px + env(safe-area-inset-right,0px) + var(--diameter));
   bottom:calc(12px + var(--dock-height,65px) + var(--diameter));
 }
-/* On short phones Routes shares the title row. Leave one button's width
-   beside it, with room for the tail above the sprint distance controls. */
-@media (orientation:portrait) and (max-height:690px) {
-  body:has(.chat-orb-area) .account-rankings .soc-head {
-    padding-right:calc(var(--chat-orb-size) + 10px);
-    min-height:calc(var(--chat-orb-size) + 8px + min(10px,env(safe-area-inset-top,0px)));
-  }
+/* Keep the title slot clear of the rail, also below an iPhone notch. */
+body:has(.chat-orb-area) .account-rankings.ranking-focus .soc-head {
+  padding-right:calc(var(--chat-orb-size) + 10px);
+  min-height:max(54px,calc(var(--chat-orb-size) + 1px + min(10px,env(safe-area-inset-top,0px))));
 }
 .chat-orb {
   position:absolute;width:var(--diameter);height:var(--diameter);

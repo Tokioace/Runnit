@@ -12,7 +12,7 @@
   margin:0;
   border:none;
 }
-.ranking-board > header h2 {margin:0;font:italic 870 clamp(.96rem,4.7cqw,1.3rem)/1.07 var(--aero-font)}
+.ranking-board > header h2 {margin:0;font:italic 830 clamp(.87rem,4cqw,1.08rem)/1.07 var(--aero-font)}
 .ranking-board button.soc-standing {
   padding:0 6px 0 9px;
   min-height:44px;
@@ -32,14 +32,14 @@
 .soc-earned .rank-change svg {color:inherit}
 
 .ranking-podium {
-  --figure:clamp(104px,min(46cqw,20.5dvh),205px);
-  --step:clamp(14px,5.6cqw,26px);
-  --rank:clamp(23px,7cqw,31px);
-  --rim:clamp(7px,2.7cqw,13px);
+  --figure:clamp(98px,min(36cqw,15.8dvh),156px);
+  --step:clamp(9px,3.3cqw,15px);
+  --rank:clamp(17px,5.1cqw,23px);
+  --rim:clamp(5px,1.9cqw,9px);
   isolation:isolate;
   position:relative;
   margin:0 -10px -6px;
-  padding:7px 5px 0;
+  padding:4px 5px 0;
   background:#023375;
   box-shadow:inset 0 1px #ceffff,inset 0 -5px 12px #022554b3;
 }
@@ -68,15 +68,15 @@
   align-items:center;
   gap:5px;
   margin:0 -5px;
-  padding:4px 6px;
+  padding:2px 6px;
   color:#e4faff;
   background:#012548;
   border-top:1px solid #78dfff70;
-  font:650 clamp(.78rem,3.8cqw,.92rem)/1.15 var(--aero-font);
+  font:620 clamp(.75rem,3.3cqw,.82rem)/1.15 var(--aero-font);
   text-align:center;
 }
 .podium-visibility svg {flex:none;color:var(--aero-cyan)}
-.ranking-podium:has(+.soc-row) {margin-bottom:5px;border-bottom:2px solid #87e9ff}
+.ranking-podium:has(+.soc-row) {margin-bottom:0;border-bottom:1px solid #87e9ff}
 .ranking-board .ranking-podium .podium-place {
   --metal:#ffc342;
   --shade:#aa5203;
@@ -229,7 +229,7 @@
 .podium-plinth {
   color:white;
   position:relative;
-  padding:0 3px calc(var(--rise) + 7px);
+  padding:0 3px calc(var(--rise) + 5px);
   margin-top:calc(.55 * var(--rim));
   display:flow-root;
   text-shadow:0 2px 2px #011b42;
@@ -286,7 +286,7 @@
   overflow:hidden;
   text-overflow:ellipsis;
   white-space:nowrap;
-  font:italic 810 clamp(.88rem,4.5cqw,1.24rem)/1.16 var(--aero-font);
+  font:italic 760 clamp(.8rem,3.75cqw,.97rem)/1.12 var(--aero-font);
   padding-inline:2px;
 }
 .ranking-podium .soc-earned .podium-plinth bdi {color:var(--aero-lime)}
@@ -294,7 +294,7 @@
 .ranking-board .ranking-podium .podium-place .soc-line strong {
   display:block;
   color:#cefcff;
-  font:italic 880 clamp(.91rem,4.89cqw,1.37rem)/1.12 var(--aero-font);
+  font:italic 840 clamp(.85rem,4.03cqw,1.06rem)/1.11 var(--aero-font);
   font-variant-numeric:tabular-nums;
 }
 .ranking-podium .soc-line .rank-change {position:absolute;top:3%;right:0;z-index:2;border:1px solid #d6ffff}
@@ -375,21 +375,14 @@
 @media (orientation:portrait) and (min-height:691px) {
   body:not(:has(.run-tip[data-view="/leaderboard"])) .account-rankings {
     &::after {height:calc(var(--soc-canvas)*.39 + env(safe-area-inset-top,0px));background-position:center top}
-    & .soc-head {min-height:clamp(80px,21vw,107px)}
-    & .soc-head h1 {width:max-content;max-width:100%;font-size:clamp(1.24rem,6.44vw,2rem)}
-    & .soc-head .soc-caption {margin-top:3px}
   }
   .account-rankings .soc {gap:6px}
   .account-rankings .soc-results {gap:6px}
   .account-rankings .soc .soc-note {font-size:.865rem;line-height:1.16;padding:7px 9px}
 }
 
-/* Keep the visibility line above the dock on a short phone, including
-   when the full comparison and action strip precede the podium. */
-@media (orientation:portrait) and (max-height:605px) {
-  @container standings (min-width:17rem) {
-    .ranking-podium:has(+ .soc-row) {--figure:clamp(80px,min(34cqw,calc(100dvh - 477px)),136px)}
-  }
+@media (orientation:portrait) and (max-height:690px) {
+  .ranking-podium {--figure:clamp(78px,14.4dvh,100px)}
 }
 .ranking-board > header:has(button.soc-standing) h2 {font-size:clamp(.9rem,4cqw,1.14rem);gap:4px}
 .ranking-board > header button.soc-standing {padding-inline:6px;gap:4px}

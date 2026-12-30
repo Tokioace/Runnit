@@ -1,3 +1,4 @@
+import { rememberArea, useRankingVisit } from '../lib/rankingVisit.ts';
 import {legacySprint60} from '../lib/legacySprint60';
 import { RankedResults, usePodiumSuspension } from './AccountRankings';
 import { podiumEnabled, sprintPages } from '../db/sprintPages';
@@ -109,7 +110,9 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const [consentResult,setConsentResult]=useState<{key:string;value:boolean|null}|null>(null);
  const [revision,setRevision]=useState(0);
  const [suspended,suspend]=usePodiumSuspension();
- const [regionState,setRegionState]=useState(emptyRegionSelection);
+ const visit=useRankingVisit();
+ const previousArea=podiumEnabled&&regionsEnabled&&!legacyTotals?visit.current.area:undefined;
+ const [regionState,setRegionState]=useState(()=>browseRankingRegion(emptyRegionSelection,previousArea?.place));
  const optionsDialog=useRef<HTMLDialogElement>(null);
  const optionsButton=useRef<HTMLButtonElement>(null);
  const regionButton=useRef<HTMLButtonElement>(null);
@@ -121,7 +124,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const [regionMessage,setRegionMessage]=useState('');
  const autoRegionKey='runnit:legends:auto-region:v1';
  const [autoRegion,setAutoRegion]=useState(()=>{try{return localStorage.getItem(autoRegionKey)==='yes';}catch{return false;}});
- const [scope,setScope]=useState<RankingScope>(autoRegion?'city':'global');
+ const [scope,setScope]=useState<RankingScope>(()=>previousArea?.scope??(autoRegion?'city':'global'));
  const autoAttempted=useRef(false);
  const [autoNeedsPermission,setAutoNeedsPermission]=useState(false);
  const autoPending=useRef(false);
@@ -138,6 +141,14 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const regional=!personalOnly&&regionsEnabled&&(tab==='records'||(tab==='ladder'&&eloEnabled));
  const query=rankingQuery(regionState,scope);
  const effectiveRegion=regionState.browsing??regionState.detected;
+ useEffect(()=>{
+  if(!regional||!podiumEnabled||legacyTotals||expired)return;
+  const place=effectiveRegion??undefined;
+  if(scope==='global')rememberArea(visit.current,{scope,place});
+  if(scope==='country'&&place)rememberArea(visit.current,{scope,place});
+  if(scope==='city'&&place?.cityId&&place.cityName)
+    rememberArea(visit.current,{scope,place:{...place,cityId:place.cityId,cityName:place.cityName}});
+ },[visit,regional,legacyTotals,expired,scope,effectiveRegion]);
  const scopeLabel=!regional||scope==='global'?'GLOBAL':scope==='country'?(effectiveRegion?.countryName??'LAND'):effectiveRegion?.cityName??'STADT';
  const regionArgs=query?{p_scope:query.scope,p_country:query.scope==='global'?null:query.countryCode,p_city:query.scope==='city'?query.cityId:null}:null;
  // A refresh replaces the results, but the rival is still a choice for

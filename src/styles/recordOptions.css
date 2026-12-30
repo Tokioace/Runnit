@@ -67,18 +67,22 @@ dialog.record-options {
 .record-sheet,.record-area,.record-search,.record-sheet .record-picker {
   display:grid;grid-template-columns:minmax(0,1fr);gap:9px;
 }
-.record-sheet {padding:13px 15px 16px}
+.record-sheet {
+  padding:13px 15px 16px;
+  background:linear-gradient(180deg,#01265544,#013263 112px,#011e44),url('/street/sky.webp') center top / 100% auto no-repeat;
+  border-radius:inherit;
+}
 .record-sheet header,.record-sheet .record-place,.record-sheet .record-done,.record-sheet .record-auto {
   display:flex;align-items:center;gap:7px;
 }
 .record-sheet header {justify-content:space-between}
 .record-sheet h2 {margin:0;font:italic 870 1.28rem/1.1 var(--aero-font);text-shadow:0 2px 2px #022048}
-.record-sheet :is(button,input:not([type=checkbox]),select) {
+.record-sheet :where(button,input:not([type=checkbox]),select) {
   min-height:44px;min-width:0;
   border:1px solid #7fd8fa;
-  background:#012750;
+  background:var(--aero-glass);box-shadow:var(--aero-rim);
   color:white;
-  border-radius:14px 6px;
+  border-radius:16px;
   padding:6px 9px;
   font:inherit;
 }

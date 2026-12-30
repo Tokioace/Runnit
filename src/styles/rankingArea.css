@@ -1,0 +1,85 @@
+/* Replace the existing heading in place. The selected distance stays in
+   the distance rail. Preserve enough space for the user's own place. */
+.account-rankings .soc-league header:has(.ranking-area) {
+  flex-wrap:nowrap;gap:7px;min-height:44px;padding-block:2px;
+}
+.account-rankings .soc-league h2:has(.ranking-area) {min-width:0;max-width:100%;margin:0}
+.account-rankings .soc-league header:has(.ranking-area) .soc-standing {flex:none}
+.account-rankings .soc-league h2 button.ranking-area {
+  display:flex;align-items:center;gap:7px;max-width:100%;min-width:0;min-height:44px;
+  padding:0 12px;border:0;border-radius:20px;position:relative;isolation:isolate;
+  font:italic 870 clamp(14px,3.95cqw,16px)/1.1 var(--aero-font);text-transform:uppercase;
+  color:white;text-shadow:0 2px 2px #002449;background:transparent;
+}
+.ranking-area::before {
+  content:"";position:absolute;inset:4px 0;z-index:-1;
+  background:linear-gradient(174deg,#83e6ff,#1677b4 35%,#044e89 48%,#023961 50%,#0775a6);
+  border-radius:20px;border:1px solid #a2edff;box-shadow:inset 0 1px 3px #fff,0 1px 3px #001c3d;
+}
+.account-rankings .soc-league h2 button.ranking-area svg {display:block;flex:none}
+.ranking-area svg:last-child {color:var(--aero-lime);stroke-width:3}
+.ranking-area bdi {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ranking-area:active::before {filter:brightness(1.3)}
+@container standings (max-width:22rem) {
+  .account-rankings .soc-league h2 button.ranking-area {padding-inline:8px;gap:4px}
+  .account-rankings .soc-league h2 button.ranking-area svg:first-child {display:none}
+}
+dialog.ranking-picker {
+  padding:0;border:1.5px solid #c8f6ff;position:fixed;inset:0;
+  width:min(364px,calc(100vw - 28px));max-width:none;
+  max-height:calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y:auto;overscroll-behavior:contain;
+  margin:auto;border-radius:27px;background:#022b54;color:white;
+  box-shadow:0 20px 46px #00122abf,0 0 0 3px #147bb3bd;
+  font:600 16px/1.26 var(--aero-font);
+}
+.ranking-picker::backdrop {background:#00152e94;backdrop-filter:blur(5px)}
+.ranking-sheet {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:15px;
+  background:linear-gradient(#001e4c2b,#002248 155px,#004879),
+    url('/street/sky.webp') center top / 100% auto no-repeat;
+  box-shadow:inset 0 2px 5px #c5f8ff90;border-radius:inherit;
+}
+.ranking-sheet header {display:flex;align-items:center;gap:8px;padding:5px 1px 12px;text-shadow:0 2px 4px #001638,0 0 12px #012453}
+.ranking-sheet header div {flex:1}
+.ranking-sheet header small {color:var(--aero-lime);font:italic 850 14px var(--aero-font);letter-spacing:.04em;text-transform:uppercase}
+.ranking-sheet h2 {margin:3px 0 0;font:italic 900 clamp(21px,6.6vw,27px)/1.02 var(--aero-font);text-transform:uppercase}
+.ranking-sheet button {min-height:44px;border:1px solid #8bddff;background:var(--aero-glass);box-shadow:var(--aero-rim);color:white;border-radius:18px;font:italic 800 16px var(--aero-font)}
+.ranking-sheet button:active {filter:brightness(1.2)}
+.ranking-sheet .area-round {flex:none;display:grid;place-items:center;width:44px;border-radius:50%}
+.ranking-sheet .area-choice {display:flex;align-items:center;gap:14px;padding:10px 14px;text-align:left;overflow-wrap:anywhere}
+.area-choice svg {flex:none;color:var(--aero-cyan)}
+.area-choice span {flex:1;min-width:0;display:grid;gap:1px}
+.area-choice strong {font-weight:900;font-size:19px}
+.area-choice span>bdi {font:600 14px var(--aero-font);color:#c1efff}
+.ranking-sheet .area-choice[aria-pressed=true],.ranking-sheet form button:not(:disabled) {
+  color:var(--aero-navy);background:var(--aero-press);border-color:#faffcd;
+}
+.area-choice[aria-pressed=true] :is(svg,span>bdi) {color:inherit}
+.ranking-sheet p {font:550 14px/1.35 var(--aero-font);color:#d2f5ff;text-align:center;margin:3px 0 0}
+.ranking-sheet form,.area-change {display:flex;gap:8px}
+.ranking-sheet form input {min-width:0;flex:1;padding:8px 10px;background:#021c3c;border:1px solid #78dfff;border-radius:14px;color:#fff;font:650 16px var(--aero-font)}
+.ranking-sheet form input::placeholder {color:#b9daf1}
+.ranking-sheet form button {display:flex;align-items:center;justify-content:center;gap:5px;padding:0 11px}
+.ranking-sheet button:disabled {opacity:.72}
+.area-change button {flex:1;font-size:14px}
+.ranking-sheet :focus-visible,.ranking-area:focus-visible {outline:3px solid white;outline-offset:2px}
+@media (prefers-reduced-motion:no-preference) {
+  .ranking-picker[open] {animation:ranking-reveal .18s ease-out}
+}
+@keyframes ranking-reveal {from {opacity:0;transform:translateY(12px) scale(.97)}}
+.ranking-sheet .area-near {
+  display:flex;align-items:center;text-align:left;gap:14px;padding:11px 15px;min-height:74px;
+  color:#fff;text-shadow:0 2px 3px #002249,0 0 7px #002249;
+  background:linear-gradient(105deg,#012953e6,#00559ad6 50%,#0475a710),url('/street/inlet.webp') center 42% / cover;
+}
+.area-near strong {font:italic 870 18px/1.1 var(--aero-font)}
+.area-near span {
+  flex:none;display:grid;place-items:center;width:44px;height:44px;
+  border-radius:50%;border:1px solid #acf7ff;box-shadow:0 0 0 4px #54dfff3d,inset 0 2px 5px white;
+  color:var(--aero-lime);background:radial-gradient(at 66% 80%,#0078af,#002558 54%,#37c4ff);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .area-near:disabled span svg {animation:area-search 1.3s linear infinite}
+}
+@keyframes area-search {to {transform:rotate(360deg)}}

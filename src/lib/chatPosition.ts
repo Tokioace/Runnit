@@ -48,9 +48,8 @@ export type ChatCorner={
   diameter:number;
   crew?:Bounds;
   map?:Bounds;
-  routes?:Bounds;
-  hundred?:Bounds;
-  results?:Bounds;
+  rail?:Bounds;
+  ranking?:boolean;
   eventPanel?:Bounds;
   studio?:{header:Bounds;gallery:Bounds;sets:Bounds};
 };
@@ -59,7 +58,7 @@ export type ChatCorner={
 // resting button that would actually cover one of these corner controls.
 export function clearChatCorner(point:ChatPoint,corner?:ChatCorner):ChatPoint {
   if(!corner)return point;
-  const {area,diameter,crew,map,routes,hundred,results}=corner;
+  const {area,diameter,crew,map}=corner;
   if(!area.width || !area.height || !diameter)return point;
   const x=area.left+point.x*area.width,y=area.top+point.y*area.height;
   // Include the tail and reserve the badge footprint even with no unread mail.
@@ -94,18 +93,18 @@ export function clearChatCorner(point:ChatPoint,corner?:ChatCorner):ChatPoint {
     const top=above>=area.top && !overlaps(crew,x,above) ? above : map.bottom+9;
     return moveChat(point,0,top-y,area);
   }
-  // The duel button, rank and medals share one scrolling panel. Keep the
-  // default orb in the reserved slot beside Routes instead of chasing each
-  // row as it scrolls. A manually placed orb keeps its preferred position.
-  if(routes && hundred && point.x===chatSpawn.x && point.y===chatSpawn.y && overlaps(results)){
-    const right=area.left+area.width;
-    if(!overlaps(routes,right,area.top) && !overlaps(hundred,right,area.top))return {x:1,y:0};
-  }
-  if(routes && hundred && (overlaps(routes) || overlaps(hundred))){
-    const left=Math.max(x,routes.right+7),top=Math.min(y,hundred.top-diameter-7);
-    if(left<=area.left+area.width && top>=area.top)return moveChat(point,left-x,top-y,area);
-    // At larger text sizes the upper-right gap can be narrower than the orb.
-    return moveChat(point,0,Math.max(routes.bottom,hundred.bottom)+9-y,area);
+  // The default position would cover the podium. A dragged position is
+  // projected into the free title slot only if it blocks the controls.
+  if(corner.ranking){
+    if(point.x===chatSpawn.x && point.y===chatSpawn.y)return {x:1,y:0};
+    const rail=corner.rail;
+    if(rail && overlaps(rail)){
+      // In landscape the toolbar is in the left column. Keep the saved
+      // horizontal position when a rotation brings it across that column.
+      if(rail.right<area.left+area.width*.75 && rail.top>area.top+diameter+5)
+        return {x:point.x,y:0};
+      return {x:1,y:0};
+    }
   }
   return point;
 }

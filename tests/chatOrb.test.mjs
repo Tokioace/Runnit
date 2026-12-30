@@ -63,30 +63,33 @@ test('Home keeps Crew and the map clear without replacing the saved position',()
   assert.equal(positions.clearChatCorner(point),point)
 })
 
-test('rotation only offsets a colliding resting point beside Routes and above 100 m',()=>{
+test('a saved orb clears the distance controls in both orientations without moving other menus',()=>{
   const preferred=Object.freeze({x:300/314,y:21/702})
-  const regular={area:{left:12,top:12,width:314,height:702},diameter:52,
-    routes:{left:171,top:39,right:261,bottom:83},hundred:{left:256,top:102,right:374,bottom:146}}
-  const compact={area:{left:12,top:12,width:248,height:431},diameter:48,
-    routes:{left:168,top:14,right:250,bottom:58},hundred:{left:210,top:70,right:306,bottom:114}}
-  const p=positions.clearChatCorner(preferred,compact)
-  assert.ok(compact.area.left+compact.area.width*p.x-4>compact.routes.right)
-  assert.ok(compact.area.top+compact.area.height*p.y+52<compact.hundred.top)
-  assert.equal(positions.clearChatCorner(preferred,regular),preferred)
-  for(const clear of [positions.chatSpawn,{x:.1,y:.3},{x:1,y:0},{x:.5,y:1},p])
-    assert.equal(positions.clearChatCorner(clear,compact),clear)
+  for(const [width,height] of [[314,702],[248,431],[760,228]]){
+    const ranking={area:{left:12,top:12,width,height},diameter:52,ranking:true,
+      rail:{left:12,top:72,right:width+64,bottom:124}}
+    const p=positions.clearChatCorner(preferred,ranking)
+    assert.deepEqual(p,{x:1,y:0})
+    assert.equal(positions.clearChatCorner(preferred),preferred)
+    assert.ok(ranking.area.top+ranking.area.height*p.y+56<ranking.rail.top)
+  }
 })
 
-test('only the default orb clears the scrollable duel button and rank in the reserved header slot',()=>{
-  const compact={area:{left:12,top:12,width:248,height:431},diameter:48,
-    routes:{left:168,top:14,right:250,bottom:58},hundred:{left:210,top:70,right:306,bottom:114},
-    results:{left:8,right:312,top:169,bottom:496}}
+test('rotating a saved position across a landscape rail only corrects its height',()=>{
+  const ranking={area:{left:12,top:12,width:764,height:245},diameter:56,ranking:true,
+    rail:{left:12,top:119,right:367,bottom:171}}
+  const saved={x:.45,y:.52}
+  assert.deepEqual(positions.clearChatCorner(saved,ranking),{x:.45,y:0})
+  assert.equal(positions.clearChatCorner(saved),saved)
+})
+
+test('the default orb clears the standings but leaves free manual positions alone',()=>{
+  const compact={area:{left:12,top:12,width:248,height:431},diameter:48,ranking:true,
+    rail:{left:10,top:72,right:306,bottom:124}}
   const spawn={...positions.chatSpawn}
   assert.deepEqual(positions.clearChatCorner(spawn,compact),{x:1,y:0})
-  const moved={x:.95,y:.53}
-  assert.equal(positions.clearChatCorner(moved,compact),moved)
-  const tight={...compact,routes:{...compact.routes,right:267}}
-  assert.equal(positions.clearChatCorner(spawn,tight),spawn)
+  for(const moved of [{x:.95,y:.53},{x:0,y:.3},{x:1,y:0}])
+    assert.equal(positions.clearChatCorner(moved,compact),moved)
   assert.equal(positions.clearChatCorner(spawn),spawn)
 })
 
@@ -95,13 +98,13 @@ test('a saved right-edge position keeps the badge and tail off the map and 100 m
   const home={area:{left:12,top:12,width:314,height:702},diameter:52,
     crew:{left:334,top:16,right:381,bottom:60},map:{left:304,top:144,right:381,bottom:174}}
   const compact={area:{left:12,top:12,width:248,height:431},diameter:48,
-    routes:{left:168,top:14,right:250,bottom:58},hundred:{left:210,top:70,right:306,bottom:114}}
+    ranking:true,rail:{left:10,top:72,right:306,bottom:124}}
   for(const corner of [home,{...home,crew:{...home.crew,bottom:92}},
-    compact,{...compact,routes:{...compact.routes,right:272}}]){
+    compact,{...compact,rail:{...compact.rail,right:272}}]){
     const p=positions.clearChatCorner(saved,corner)
     const {area,diameter}=corner
     const x=area.left+p.x*area.width,y=area.top+p.y*area.height
-    for(const box of [corner.crew,corner.map,corner.routes,corner.hundred].filter(Boolean)){
+    for(const box of [corner.crew,corner.map,corner.rail].filter(Boolean)){
       assert.ok(x-4>=box.right || x+diameter+5<=box.left || y-6>=box.bottom || y+diameter+4<=box.top)
     }
     assert.equal(positions.clearChatCorner(p,corner),p)
