@@ -8,6 +8,8 @@ Für den Offline-Browserlauf auf `experiment/runnit-personal-aero` werden Konten
 VITE_RUNNIT_PODIUM_ENABLED=true RUNNIT_NATIVE_BACKEND_MODE=offline node scripts/build-native-preview-web.mjs
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-menus
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-podest --medals
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-vergleich --return
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-standort --event --still --locate
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-look --look
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-chat --bubble
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-lobby --lobby
@@ -55,6 +57,20 @@ Beim Eintreffen einer Nachricht im Profil bleiben Level, XP, Bestzeit und der Cr
 18. Bei `--pinned` das Podest oben und die persönliche Zeile mit Rang 280 über der Navigation prüfen. Am Anfang, nach dem Scrollen, am Ende und nach dem Sprung zur eigenen Zeile müssen beide an derselben Stelle bleiben. Die eigene Zeile im Feld muss die gleiche Zeit tragen. Nach dem Wechsel zur Distanz ohne Wertung darf keine alte Platzierung erscheinen. Auch den Sonderfall auf Platz 1 bis 3 überprüfen. Wenn Rang und Zeit in der Liste stehen, auf das Fadenkreuz tippen und den Anschluss zum eigenen Eintrag prüfen. In der App auf 320, 390 und 440 Pixeln sowie quer bei 568 und 844 Pixeln auf freie Tippflächen achten. Auf dem iPhone die Aussparung, die Leiste über dem Home-Indikator und das Scrollen nach dem Sprung separat abnehmen.
 19. Mit `--scrollbar` zuerst 16 und danach 1.000 simulierte Platzierungen laden. Die gelbgrüne Markierung rechts muss bei der längeren Tabelle kürzer sein. Zwischen Podest und persönlicher Zeile am Griff zur Mitte ziehen. Den letzten Eintrag mit der Ende-Taste erreichen, zur eigenen Platzierung springen, mit dem Pfeil nach oben zurückkehren und auf die Spur tippen. Auf dem iPhone zusätzlich direkt neben einer Vergleichstaste wischen und den Bildschirm drehen. Kein ungewollter Vergleich und keine Bewegung der Top 3. Im direkten Zeitvergleich auf dem kleinen Display bis zum vollständigen Wertungshinweis scrollen.
 20. Bei der Rückfahrt vom Karten-Event zur Liste wechseln oder die App anhalten. Nach der Rückkehr dürfen keine verspätete Kamerafahrt und kein erneut geöffnetes Fenster erscheinen. Eine in der Crew begonnene Berührung der Chat-Bubble erst im Kalender loslassen. Die Blase bleibt an ihrer Position und ein neuer Tipp öffnet den Chat. Das Replay unmittelbar nach dem Öffnen verlassen und danach mit dem anderen Modell aufrufen. Auf fehlende Figuren und abgebrochene Vorschauen achten.
+21. Mit `--return` in 1.000 Testeinträgen Platz 502 vergleichen und schließen. Vorherige Listenposition, Fokus des Vergleichsknopfs, Podest und persönliche Zeile prüfen. Im Querformat und bei 320, 375, 390 und 440 Pixeln müssen beide Zeiten mit Einheit vollständig in einer Zeile stehen. Auch vom oberen Podest, neben dem eigenen Rang, am Listenende und unter „Rekorde“ zurückkehren.
+22. Mit `--event --still --locate` beim geöffneten Event auf „Meinen Standort anzeigen“ tippen. Das Fenster muss sich schließen, die Karte zum Runner zurückkehren und der Marker wieder anwählbar sein. Auf dem Gerät danach die Übernahme eines frischen GPS-Punkts prüfen. Ohne Antippen darf ein Positionswechsel die Eventkarte nicht schließen.
+23. Mit `--gestures` in der Postfachprüfung die Chat-Blase über das × ziehen und die App ohne vorangegangenes Pausensignal fortsetzen. Erst danach loslassen. Die Blase bleibt sichtbar und der nächste Tipp öffnet den Chat. Mit `--look` den gespeicherten Creator-Look in Blase und Podest prüfen. Den Sonderfall eines fehlgeschlagenen Grafikexports bei unverändertem älterem Look deckt `tests/streetRunnerCache.test.mjs` ab.
+
+## iPhone-Test von 1.1 (1500)
+
+Am 30.12.2026 bestätigte der Nutzer die Installation von TestFlight 1.1 (1500) und alle vier abgefragten Punkte auf seinem iPhone.
+
+- Der Diagnoseexport nach dem Lauf gelang ohne Absturz.
+- Über die Karte und über die Liste ließ sich ein Rennen absagen.
+- Der Nutzer konnte Start A finden.
+- Intro-Musik, Sprecher, Starttaste und Countdown waren hörbar.
+
+Die Rückmeldung bezieht sich auf diese vier Abläufe. Die Messgenauigkeit bei 50, 60 und 100 m, zwei reale Konten und die neuen Entwürfe auf `experiment/runnit-personal-aero` sind getrennt zu prüfen.
 
 ## Start A finden
 

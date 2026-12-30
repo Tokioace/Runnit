@@ -1,6 +1,6 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 30. Dezember 2026 · interner Korrekturstand auf `develop` · Design separat auf `experiment/runnit-personal-aero`
+Stand 30. Dezember 2026 · 1.1 (1500) intern auf einem iPhone geprüft · Design separat auf `experiment/runnit-personal-aero`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
@@ -20,6 +20,12 @@ Ziel bleibt eine vollständig geprüfte App vor dem externen TestFlight. Die fol
 - Das Kartenmodell nutzt dieselbe Sonnenrichtung wie die Fassaden. Himmelslicht und reflektiertes Licht hellen die Vorderseite auf. Die Figur wirft aus der aktuellen Pose einen Schatten auf den Boden. Der weiße Umriss und das leuchtende Podest entfallen. Die Beleuchtung gilt nur auf der Karte. Die gespeicherten Farben des Creators bleiben erhalten.
 - Nach der Abmeldung lädt die öffentliche Rangliste unabhängig von der beendeten Sitzung. Bei unvollständigen Looks ergänzt der Creator fehlende Gesichter und Frisuren passend zum Modell. Explizit gespeicherte Kombinationen bleiben erhalten. Bei 60 synthetischen GPS-Meldungen am selben Punkt ohne Rennen aktualisierte die Karte die Datenquelle nur einmal. Die Akkulast auf dem iPhone ist offen.
 
+Bei `70d2aa31` kehrt der Zeitvergleich in Street Rankings und Rekorden zum angetippten Platz zurück. Zuvor sprang die Liste nach dem Schließen von Platz 502 an den Anfang. Im Browser mit 1.000 simulierten Einträgen blieb die Scrollposition bei 21.736 Pixeln. Weitere Proben betrafen Platz 1, 279 und 1.000. Beide Zeiten blieben bei fünf Bildschirmgrößen mit Einheit in einer Zeile. Der Vorsprung in Sekunden zeigt bei Bedarf auch die Tausendstel.
+
+Die Standorttaste schließt das Event und erlaubt der Karte, die nächste GPS-Position zu übernehmen (`05052954`). Ein normales GPS-Update lässt die Eventansicht geöffnet. Beim Fortsetzen der App endet eine abgebrochene Ziehgeste über dem ×, ohne die Blase auszublenden (`fc78d482`). Beim Speichern desselben Looks ohne neuen Grafikexport erhält der Creator ein vollständiges älteres Porträt, wenn Konto, Look und Grafikversionen übereinstimmen (`8ca71ba3`).
+
+Lokal bestanden 3.396 von 3.396 Node-Tests, TypeScript, beide Web-Builds und die Offline-Paketprüfung. Von 83 iOS-Paketprüfungen bestanden 81, zwei wurden mangels Swift-Compiler ausgelassen. Die Browserproben verwendeten simulierte Konten und Positionen. Die Aufnahmen von Zeitvergleich, Creator, Blase, Podest und Karten-Event wurden im Chat gezeigt. Als Nächstes die Bildrückmeldung auswerten und die Bedienung auf einem iPhone mit dem neuen Stand prüfen. Die Freigabe des externen TestFlight bleibt eine gesonderte Entscheidung.
+
 Seit `5a86b946` bleiben die Top 3 bei allen Scrollpositionen oben sichtbar. Die gelbgrüne Markierung rechts zeigt den sichtbaren Anteil und die Position der Liste. Die Höhe von Podest und eigener Zeile wird dabei abgezogen. Bei vollständiger Anzeige füllt die Markierung die Spur aus. Lange Listen behalten einen mindestens 22 Pixel hohen Griff. Auf einer 390 × 844 Pixel großen Browserfläche maß er bei 16 simulierten Platzierungen 212 Pixel und bei 1.000 Platzierungen 22 Pixel. Der Sprung zu Platz 280 ließ die beiden festen Bereiche auf fünf Bildschirmgrößen unverändert.
 
 Weitere lokale Korrekturen betreffen den Abbruch der Kartenrückfahrt bei Pause und Listenwechsel (`2ec362dd`), abgebrochene Chat-Gesten beim Untermenüwechsel (`6b6b5cab`) und die Freigabe des Grafikkontexts, wenn ein Replay beim Laden geschlossen wird (`5222eea9`). Die Prüfung auf dem iPhone steht aus.
@@ -36,7 +42,7 @@ Für Podest, Nachrichteneingang, Vorschautext und zusätzliche private Replay-Op
 
 ## Internes Update nach 1490
 
-[1499](https://github.com/Tokioace/Runnit/actions/runs/52743056993) erhielt keinen macOS-Runner. [1500](https://github.com/Tokioace/Runnit/actions/runs/52745893309) hat am 30.12.2026 um 12:13 UTC RUNNIT 1.1 (1500) für `app.runnit.ios` erfolgreich signiert und hochgeladen. Die einzige Apple-Warnung 90725 betrifft das ab April 2027 erforderliche iOS-27-SDK. Apple-Verarbeitung, Sichtbarkeit in der internen Gruppe und die Prüfung auf dem iPhone sind offen.
+[1499](https://github.com/Tokioace/Runnit/actions/runs/52743056993) erhielt keinen macOS-Runner. [1500](https://github.com/Tokioace/Runnit/actions/runs/52745893309) hat am 30.12.2026 um 12:13 UTC RUNNIT 1.1 (1500) für `app.runnit.ios` erfolgreich signiert und hochgeladen. Die einzige Apple-Warnung 90725 betrifft das ab April 2027 erforderliche iOS-27-SDK. Der Nutzer bestätigte am 30.12.2026 die Installation und den erfolgreichen [Test aller vier Korrekturen auf seinem iPhone](street-qa.md#iphone-test-von-11-1500). Der Diagnoseexport funktionierte ohne Absturz, Absagen gelangen auf Karte und Liste, Start A war auffindbar und Intro-Musik, Sprecher, Starttaste und Countdown waren hörbar. Daraus folgt keine Aussage über die Verfügbarkeit für weitere Tester, die Genauigkeit der Messungen oder die Freigabe für externe Tests.
 
 [PR #917](https://github.com/Tokioace/Runnit/pull/917) enthält die Korrekturen für Start A, Diagnoseexport, Absage über Karte und Liste sowie Audio. [PR #918](https://github.com/Tokioace/Runnit/pull/918) aktualisiert die betroffenen iOS-Buildabhängigkeiten. Auf `develop` wurden beide bis `c6266bfd` integriert. Die vier Designbereiche sind separat.
 
@@ -52,7 +58,7 @@ Der [lokale Dateidienst von Capacitor 8.6.2](https://github.com/ionic-team/capac
 
 Beim Übergang vom stummen Solo zur Vorschau konnte der erste Renderdurchlauf die Stummschaltung des alten Bildschirms als eigene Wahl speichern. Die Vorschau und der Ghost-Start berücksichtigen die aktuelle Tonfreigabe getrennt von ihrer lokalen Einstellung. Die bestehende Entscheidung im Solo bleibt erhalten.
 
-Der genaue Antwortstatus auf dem betroffenen Gerät wurde nicht aufgezeichnet. Die [Hörprobe auf dem iPhone](street-qa.md#ton-nach-dem-testflight-update) steht für den korrigierten Stand aus.
+Der genaue Antwortstatus auf dem betroffenen Gerät wurde nicht aufgezeichnet. Der Nutzer bestätigte die [Hörprobe auf dem iPhone](street-qa.md#ton-nach-dem-testflight-update) für 1500.
 
 ## Signaturprüfung nach der Integration
 
@@ -70,7 +76,7 @@ Der [Browsertest](street-qa.md#anzeige-der-zielbestätigung-aus-951) wiederholt 
 
 Der gemeldete iPhone-Absturz trat beim Antippen von „Diagnose exportieren“ nach einem 100-m-Training auf. TestFlight-Feedback wurde laut Tester gesendet. Der Apple-Absturzbericht liegt hier noch nicht vor. Verlauf, Wochenansicht und lokaler Ghost zeigten den Lauf auch nach dem Neustart.
 
-Der Änderungsvorschlag bereitet die lokale Datei außerhalb des iOS-Hauptthreads vor und prüft vor dem Öffnen des Teilen-Dialogs erneut den aktiven Bildschirm und den Lauf. Bei Fehlern bleibt der Hinweis auf dem Ergebnisbildschirm. Der [Regressionstest](street-qa.md#export-nach-langem-solo) deckt die Wiederholung im Webcode ab. Ob der Absturz damit auf dem iPhone behoben ist, bleibt zu prüfen.
+Der Änderungsvorschlag bereitet die lokale Datei außerhalb des iOS-Hauptthreads vor und prüft vor dem Öffnen des Teilen-Dialogs erneut den aktiven Bildschirm und den Lauf. Bei Fehlern bleibt der Hinweis auf dem Ergebnisbildschirm. Der [Regressionstest](street-qa.md#export-nach-langem-solo) deckt die Wiederholung im Webcode ab. Beim erneuten Test in 1500 auf dem iPhone des Nutzers gelang der Export ohne Absturz.
 
 ## Kontolöschung auf RUNNIT-TEST
 
@@ -94,7 +100,7 @@ Im angemeldeten Konto führt „Meine Rennen“ auch nach dem erneuten Öffnen e
 
 Im regulären Build auf Basis von `bf4be25b` verdeckten Karte und Liste die Rückfrage beim Absagen eines offenen 1v1. Beide Ansichten öffnen jetzt denselben modalen Dialog. Die Regeln für Kontoinhaber, offene Rennen und Serverbestätigung bleiben erhalten.
 
-Die [Touchprobe](street-qa.md#offenes-duell-absagen) mit einem synthetischen 100-m-Duell bestätigte die Erreichbarkeit beider Tasten bei 320 × 568, 390 × 844, 440 × 956, 568 × 320 und 844 × 390. Behalten, Absagen, abgelehnte Änderung und erneuter Versuch wurden in Chromium geprüft. Die iPhone-Prüfung steht aus.
+Die [Touchprobe](street-qa.md#offenes-duell-absagen) mit einem synthetischen 100-m-Duell bestätigte die Erreichbarkeit beider Tasten bei 320 × 568, 390 × 844, 440 × 956, 568 × 320 und 844 × 390. Behalten, Absagen, abgelehnte Änderung und erneuter Versuch wurden in Chromium geprüft. Auf dem iPhone bestätigte der Nutzer das Absagen über Karte und Liste in 1500.
 
 ## Vom Duell zum eigenen Solo
 
