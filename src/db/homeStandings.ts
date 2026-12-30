@@ -22,8 +22,11 @@ export function createAccountRankingsLoader(supabase: PublicClient, extended=pod
 }
 
 function createStandingsLoader(supabase: PublicClient, limit:3|100, extended=false) {
-  return async (userId:string|undefined, distance:SprintDistance, signal:AbortSignal, session?:AbortSignal):Promise<PublicStandings> => {
+  return async (userId:string|undefined, distance:SprintDistance, signal:AbortSignal, sessionSignal?:AbortSignal):Promise<PublicStandings> => {
     if (!isSprintDistance(distance)) throw Error('Ungültige Sprintdistanz.');
+    // The guest view can mount before the retired login leaves the router.
+    // Its public request belongs only to the new screen.
+    const session = userId ? sessionSignal : undefined;
     const pending = userId && pendingConsentWrite(session);
     if (pending) {
       await pending;

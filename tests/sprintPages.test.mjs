@@ -43,6 +43,22 @@ test('the 280th place, direct target and public looks share one verified 291-run
   assert.deepEqual(calls,[0,100,200].map(p_offset=>({p_offset,p_distance_m:60,p_city:null,p_country:null,p_scope:'global'})))
 })
 
+test('after sign-out the public board reloads without the retired account or its place',async()=>{
+  const {load,calls}=fixture(281)
+  const session=abort()
+  const read=viewer=>load(viewer,60,abort().signal,session.signal)
+  const signedIn=await read('runner-280')
+  assert.equal(signedIn.mine.rank,280)
+  session.abort()
+  await assert.rejects(read('runner-280'),/Sitzung beendet/)
+  const guest=await read(undefined)
+  assert.equal(guest.mine,undefined)
+  assert.equal(guest.scores[279].id,'runner-280')
+  assert.deepEqual(calls.map(c=>c.p_offset),[0,100,200,0,100,200])
+  await assert.rejects(load(undefined,60,AbortSignal.abort(),session.signal),/aborted/)
+  assert.equal(calls.length,6)
+})
+
 test('the page contract rejects changed, incomplete, duplicate, reordered or privately dressed rows',async()=>{
   for(const tamper of [
     d=>d.revision='b'.repeat(32), d=>d.total--, d=>d.rows.pop(), d=>d.rows.reverse(),
