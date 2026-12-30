@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {stripTypeScriptTypes} from 'node:module';
 import { markerInViewport, projectedMarkersOverlap } from '../src/lib/mapMarkerVisibility.ts';
+import {markerPinOpacityAtZoom, markerScaleAtZoom, PIN_FADE_END_ZOOM} from '../src/lib/mapMarkerZoom.ts';
 
 const point = { x: 120, y: 160 };
 const viewport = { width: 320, height: 640, top: 40, bottom: 600 };
@@ -27,4 +30,34 @@ test('finite inset boundaries and GPS overlap remain deterministic', () => {
   assert.equal(markerInViewport(true, { x: 298, y: 600 }, viewport), true);
   assert.equal(projectedMarkersOverlap(point, { x: 121, y: 160 }), true);
   assert.equal(projectedMarkersOverlap(point, { x: 200, y: 160 }), false);
+});
+
+test('a viewport resize before MapLibre reprojects does not dismiss a visible event',()=>{
+  const src=readFileSync(new URL('../src/components/map/ArcadeMapLibreView.tsx',import.meta.url),'utf8');
+  const start=src.indexOf('  const refreshVisiblePins =');
+  const end=src.indexOf('\n  useEffect(',start);
+  assert.ok(start>=0&&end>start);
+  const create=new Function('mapRef','ready','document','visiblePlayersRef','visibleRunsRef',
+    'latestGpsRef','gpsMarkerRef','activeRunPopupRef','hostPopupRef','markerPinOpacityAtZoom',
+    'markerScaleAtZoom','PIN_FADE_END_ZOOM','markerInViewport','groupOverlappingRuns',
+    stripTypeScriptTypes(src.slice(start,end))+'\nreturn refreshVisiblePins;');
+  const canvas={clientWidth:390,clientHeight:844};
+  const container={...canvas,getBoundingClientRect:()=>({top:0})};
+  let projected={x:195,y:388},dismissed=0;
+  const map={getCanvas:()=>canvas,getContainer:()=>container,getZoom:()=>17.6,
+    getBounds:()=>({contains:()=>true}),project:()=>projected};
+  const popup={getLngLat:()=>({lng:9,lat:48}),remove(){dismissed++}};
+  const refresh=create({current:map},true,{querySelector:()=>null},{current:[]},{current:[]},
+    {},{},{current:popup},{},markerPinOpacityAtZoom,markerScaleAtZoom,PIN_FADE_END_ZOOM,markerInViewport,()=>[]);
+  refresh();
+  Object.assign(container,{clientWidth:844,clientHeight:390});
+  refresh(); // Browser resize or live GPS tick, projection still in portrait.
+  assert.equal(dismissed,0);
+  Object.assign(canvas,{clientWidth:844,clientHeight:390});
+  projected={x:422,y:165};
+  refresh();
+  assert.equal(dismissed,0);
+  projected={x:422,y:388};
+  refresh(); // A real pan out of view must still close the popup.
+  assert.equal(dismissed,1);
 });

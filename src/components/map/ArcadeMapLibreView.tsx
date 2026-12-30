@@ -649,11 +649,16 @@ export default function ArcadeMapLibreView({
   const refreshVisiblePins = () => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    const rect = map.getContainer().getBoundingClientRect();
+    const container = map.getContainer();
+    const {clientWidth: width, clientHeight: height} = container;
+    const canvas = map.getCanvas();
+    // Rotation can resize the container one tick before MapLibre updates
+    // its projection. Wait for the map's resize event instead of clipping
+    // portrait pixels against landscape bounds. Allow DPR rounding.
+    if (Math.abs(canvas.clientWidth - width) > 1 || Math.abs(canvas.clientHeight - height) > 1) return;
+    const rect = container.getBoundingClientRect();
     const header = document.querySelector('.runnit-arcade-map-switch')?.getBoundingClientRect();
     const dock = document.querySelector('.runnit-game-dock')?.getBoundingClientRect();
-    const width = map.getContainer().clientWidth;
-    const height = map.getContainer().clientHeight;
     const viewport = {
       width,
       height,

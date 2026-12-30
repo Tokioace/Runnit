@@ -851,6 +851,19 @@ try {
       assert.equal(await popup.locator('.runnit-gl-run-cta').textContent(),ownEvent?'ABSAGEN':'BEITRETEN »')
       assert.match(details,/\b91\s*m\s+entfernt\b/i)
       assert.ok(await popup.locator('.runnit-gl-run-cta').isEnabled())
+      const rotateEvent=process.argv.includes('--rotate')
+      if(rotateEvent){
+        await page.setViewportSize({width:viewport.height,height:viewport.width})
+        await page.waitForFunction(()=>document.querySelector('.runnit-gl-canvas .maplibregl-canvas')?.clientWidth===innerWidth)
+        await capture('event-rotated')
+        assert.equal(await popup.count(),1,'Rotating the phone must keep the event open')
+        assert.ok(await flag.evaluate(el=>el.classList.contains('is-viewing')))
+        const [x,y]=await page.evaluate(()=>window.qaFlight.read())
+        assert.ok(Math.hypot(x-at[0],y-at[1])>50,'The beacon must reproject in the rotated viewport')
+        await reachable(flag)
+        await reachable(popup.locator('.maplibregl-popup-close-button'))
+        await reachable(popup.locator('.runnit-gl-run-cta'))
+      }
       const locate=process.argv.includes('--locate')
       if(locate){
         const button=page.getByRole('button',{name:'Meinen Standort anzeigen'})
@@ -858,6 +871,18 @@ try {
         await button.tap()
       }else await popup.locator('.maplibregl-popup-close-button').tap()
       await popup.waitFor({state:'detached'})
+      if(rotateEvent){
+        // The dock is outside the map. Use the actual canvas center, then
+        // rotate back and compare the entire projection with the initial one.
+        await page.waitForFunction(()=>{
+          const [,,x,y]=window.qaFlight.read()
+          const box=document.querySelector('.runnit-gl-canvas .maplibregl-canvas').getBoundingClientRect()
+          return Math.abs(x-box.left-box.width/2)<2 && Math.abs(y-box.top-box.height/2)<2
+        })
+        await page.locator('.runnit-gl-gps:not([data-warning]) .map-athlete[data-live]').waitFor()
+        await capture('event-rotated-return')
+        await page.setViewportSize(viewport)
+      }
       // Locate preserves the new zoom. Only the GPS pin should be back at
       // its original position, whereas the X restores the entire camera.
       await page.waitForFunction(({before,locate})=>window.qaFlight.read().every((n,i)=>
