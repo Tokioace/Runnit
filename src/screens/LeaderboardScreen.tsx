@@ -4,7 +4,7 @@ import { RankingPodium, RankChange } from './RankingPodium.tsx';
 import { RankingPanel } from './RankingPanel.tsx';
 import { rememberArea, useRankingVisit } from '../lib/rankingVisit.ts';
 import {legacySprint60} from '../lib/legacySprint60';
-import { PersonalPlace, RankedResults, usePodiumSuspension, useRankingRows } from './AccountRankings';
+import { PersonalPlace, RankedResults, usePodiumSuspension, useRankingRows, type ListOrigin } from './AccountRankings';
 import { podiumEnabled, sprintPages, recordPages, type RecordMetric, type RankedRecord } from '../db/sprintPages';
 import type { PublicStandings } from '../db/homeStandings';
 import { rankingMovement, recordMovement } from '../lib/rankingMovement';
@@ -131,7 +131,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const metric=legacyTotals?'times':chosenMetric;
  const [board,setBoard]=useState<{key:string;rows:BoardRow[];error:string|null;
    complete?:boolean; standings?:PublicStandings; changes?:ReadonlyMap<string,number>}|null>(null);
- const [selected,setSelected]=useState<{key:string;session?:AbortSignal;id:string}>();
+ const [selected,setSelected]=useState<{key:string;session?:AbortSignal;id:string;origin?:ListOrigin}>();
  const [consentResult,setConsentResult]=useState<{key:string;value:boolean|null}|null>(null);
  const [revision,setRevision]=useState(0);
  const [suspended,suspend]=usePodiumSuspension();
@@ -558,7 +558,8 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
      </div> : currentBoard?.standings ? <RankedResults key={boardKey} board={currentBoard.standings}
        region={scopeLabel} distance={distance} signedIn={!!userId} changes={currentBoard.changes}
        regionArgs={regional&&regionArgs?regionArgs:undefined} suspended={suspended} sessionSignal={portraitOwner?sessionSignal:undefined}
-       chosen={chosen} compare={id=>setSelected({key:comparisonKey,session:sessionSignal,id})}
+       chosen={chosen} returnOrigin={chosen?selected?.origin:undefined}
+       compare={(id,origin)=>setSelected({key:comparisonKey,session:sessionSignal,id,origin})}
        closeComparison={()=>setSelected(undefined)}/>
        : <Board changes={currentBoard?.changes} limit={fieldLimit} showTotals={!legacyTotals} regional={regional} title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
       rows={rows} metric={metric} speedDigits={speedDigits} userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}

@@ -251,6 +251,27 @@ test('10,000 places keep a continuous range, the direct target and a distant com
   assert.match(show(rows[4998].id),/Run4999.*3,001 s zurück.*10000 Runner/)
 })
 
+test('a resumed comparison mounts the confirmed opponent at its new place and drops unavailable choices',()=>{
+  const rows=Array.from({length:1000},(_,i)=>({id:'private-'+i,name:'Run'+(i+1),rank:i+1,ms:7000+i}))
+  const show=(mine=rows[279])=>render(h(RankedResults,{
+    board:{scores:rows,mine,total:rows.length},distance:60,compare:()=>{},chosen:'private-501',
+    returnOrigin:{first:467,last:531,offset:494*44},
+  }))
+  assert.match(show(),/data-rank="502".*Mit Run502 vergleichen" aria-pressed="true"/)
+  // Only the selection is retained. The next verified response supplies
+  // the current place, name and consent to display the runner.
+  rows[501]={...rows[501],id:'replacement',name:'Replacement'}
+  rows[794]={...rows[794],id:'private-501',name:'Updated'}
+  const moved=show()
+  assert.match(moved,/data-rank="795".*Mit Updated vergleichen" aria-pressed="true"/)
+  assert.doesNotMatch(moved,/private-|Replacement|Run502/)
+  assert.doesNotMatch(show(null),/Updated|Replacement|ranking-match|aria-pressed="true"/)
+  rows[794]={...rows[794],id:'removed',name:'Withdrawn'}
+  const withdrawn=show()
+  assert.match(withdrawn,/nicht mehr verfügbar/)
+  assert.doesNotMatch(withdrawn,/Updated|Replacement|Withdrawn|ranking-match|aria-pressed="true"/)
+})
+
 test('only consecutive confirmed placements from the same distance and sign-in can move',()=>{
   const auth=new AbortController()
   const moved=scores.map((s,i)=>({...s,rank:[2,1,3][i]}))

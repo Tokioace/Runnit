@@ -158,6 +158,9 @@ function Results({viewer,sessionSignal,distance,selected,remember,region,scope,f
   const [suspended,suspend]=usePodiumSuspension();
   const {state} = useLocation();
   const focusTicket = useRef<string|undefined>(undefined);
+  // Refresh unmounts the previous results. Keep only the scroll geometry
+  // for this in-memory choice, scoped to this viewer, distance and area.
+  const [back,setBack]=useState<{ticket:string;origin:ListOrigin}>();
   const panel = useRef<HTMLDivElement>(null);
   useEffect(()=>{
     const controller = new AbortController();
@@ -200,7 +203,12 @@ function Results({viewer,sessionSignal,distance,selected,remember,region,scope,f
     </section> :
       <RankedResults signedIn={!!viewer} board={board} changes={changes} distance={distance} chosen={selected}
         sessionSignal={viewer?sessionSignal:undefined} suspended={suspended} filter={filter} regionArgs={region}
-        closeComparison={closeComparison} compare={id=>{focusTicket.current=remember(id);}}/>}
+        returnOrigin={back && back.ticket===state?.rankingTicket ? back.origin : undefined}
+        closeComparison={()=>{setBack(undefined);closeComparison();}} compare={(id,origin)=>{
+          const ticket=remember(id);
+          focusTicket.current=ticket;
+          setBack(ticket && origin ? {ticket,origin} : undefined);
+        }}/>}
   </RankingPanel>;
 }
 
@@ -235,12 +243,13 @@ const useBeforePaint=typeof window==='undefined'?useEffect:useLayoutEffect;
 // Only the fully verified list is windowed. Keep the podium, both ends of
 // the scroll range, the jump target and the focused row mounted at all times.
 const buffer=16;
-export function useRankingRows<T, E extends HTMLElement=HTMLElement>(scores:readonly T[],start:number,ownRank:number|undefined,comparing=false) {
+export type ListOrigin={first:number;last:number;offset:number};
+export function useRankingRows<T, E extends HTMLElement=HTMLElement>(scores:readonly T[],start:number,ownRank:number|undefined,comparing=false,initialOrigin?:ListOrigin) {
   const list=useRef<E>(null);
   const large=scores.length>300;
   // A comparison scrolls to the top. Retain the previous window so its
   // controls and the rows behind a fixed podium are ready on the way back.
-  const [origin,setOrigin]=useState<{first:number;last:number;offset:number}>();
+  const [origin,setOrigin]=useState(initialOrigin);
   const returning=useRef<HTMLButtonElement|null>(null);
   const [view,setView]=useState({first:0,last:buffer*2,height:44,focus:0});
   useEffect(()=>{
@@ -276,13 +285,15 @@ export function useRankingRows<T, E extends HTMLElement=HTMLElement>(scores:read
     if(!panel || !section)return;
     // Switching the opponent from the open comparison keeps the original
     // position. A new pick further down the field establishes a new one.
-    if(comparing && panel.scrollTop===0 && origin)return;
+    if(comparing && panel.scrollTop===0 && origin)return origin;
     const first=section.querySelector<HTMLElement>(':scope > .soc-row');
     const crown=section.querySelector<HTMLElement>('.ranking-crown');
     const offset=comparing && first && crown
       ? Math.max(0,crown.getBoundingClientRect().bottom-first.getBoundingClientRect().top)
       : panel.scrollTop;
-    setOrigin({first:view.first,last:view.last,offset});
+    const position={first:view.first,last:view.last,offset};
+    setOrigin(position);
+    return position;
   };
   const restore=()=>{
     returning.current=list.current?.querySelector<HTMLButtonElement>('.soc-versus[aria-pressed="true"]')??null;
@@ -321,11 +332,11 @@ export function useRankingRows<T, E extends HTMLElement=HTMLElement>(scores:read
 
 // Both sides must be listed together in this exact response. Home supplies an
 // optional ID, never a time, rank or fallback when an opt-in has disappeared.
-export function RankedResults({board,distance,chosen,compare,closeComparison,signedIn=!!board.mine,changes,region,regionArgs,sessionSignal,suspended,filter}:{
-  filter?:string;closeComparison?:()=>void;
+export function RankedResults({board,distance,chosen,compare,closeComparison,signedIn=!!board.mine,changes,region,regionArgs,sessionSignal,suspended,filter,returnOrigin}:{
+  filter?:string;closeComparison?:()=>void;returnOrigin?:ListOrigin;
   changes?:ReadonlyMap<string,number>;region?:string;
   regionArgs?:SprintRegion;sessionSignal?:AbortSignal;suspended?:boolean;
-  signedIn?:boolean;board:PublicStandings;distance:SprintDistance;chosen?:string|null;compare:(id:string)=>void;
+  signedIn?:boolean;board:PublicStandings;distance:SprintDistance;chosen?:string|null;compare:(id:string,origin?:ListOrigin)=>void;
 }) {
   const {mine,scores} = board;
   const ownRow=useRef<HTMLDivElement>(null);
@@ -341,8 +352,14 @@ export function RankedResults({board,distance,chosen,compare,closeComparison,sig
   const ahead=mine && mine.rank>3 && mine!==cutoff && !ties.has(mine.ms)
     ? scores.find(s=>s.rank===mine.rank-1 && !ties.has(s.ms)) : undefined;
   const rival=chosen ? rankedOpponent(board,chosen) : undefined;
-  const {list,rows,remember,restore}=useRankingRows(scores,leaders.length,mine?.rank,!!rival);
-  const select=(id:string)=>{remember();compare(id);};
+  // Only a freshly confirmed pair may resume. If the opponent moved,
+  // mount the new place so closing cannot focus the previous occupant.
+  const initial=rival && returnOrigin && rival.rank>leaders.length &&
+    (rival.rank<=returnOrigin.first || rival.rank>returnOrigin.last)
+    ? {first:rival.rank-buffer,last:rival.rank+buffer,offset:returnOrigin.offset}
+    : rival ? returnOrigin : undefined;
+  const {list,rows,remember,restore}=useRankingRows(scores,leaders.length,mine?.rank,!!rival,initial);
+  const select=(id:string)=>compare(id,remember());
   const delta = mine && rival ? mine.ms-rival.ms : 0;
   const gap = Math.abs(delta);
   const time=(s:PublicStandings['scores'][number])=>clock(s.ms,s===mine||s===rival?gap:0);
