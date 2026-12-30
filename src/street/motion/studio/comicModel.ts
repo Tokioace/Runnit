@@ -46,6 +46,13 @@ export function comicLens(id:0|1,portrait:boolean,aspect:number){
   return {height,y,depth:portrait?.04:0,distance:portrait?1.32:5.1};
 }
 
+// The face inspector leaves space for both side rails and the visor toggle.
+// Only live comparisons use this crop. Keep the saved portraits unchanged.
+export function inspectionLens(id:0|1,aspect:number){
+  const height=Math.max(.48,.34/aspect);
+  return {height,y:(id?1.514:1.553)-Math.min(.075,(height-.48)*.36),depth:.048,distance:1.43};
+}
+
 export type ComicFrame='body'|'portrait'|'head'|'top'|'legs'|'shoes';
 
 export function teamLens(id:0|1,frame:ComicFrame,aspect:number){

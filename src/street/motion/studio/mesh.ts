@@ -1,3 +1,4 @@
+import {legacyPortrait} from './legacyPortrait.ts';
 import { choices, hasVisor, type Look } from '../settings';
 import { fitBody } from './fitBody.ts';
 
@@ -114,8 +115,8 @@ export function sameCut(a:Look,b:Look){
 function portraitFit(femme:boolean,face:number){
   const height=femme?8.4:-1.6, depth=femme?4.7:5.8;
   const smile=face===(femme?1:0);
-  const breadth=[1.018,.978,.915][face]/(femme?.978:1.018);
-  const jaw=smile?(femme?-.041:.026):[.08,0,-.066][face];
+  const breadth=legacyPortrait[face].temple/(femme?.978:1.018);
+  const jaw=smile?(femme?-.041:.026):legacyPortrait[face].jaw;
   const unit=(value:number)=>Math.min(1,Math.max(0,value));
   // Coach portraits show a smile. Raise the corners and the cheeks
   // together and open the lip line without stretching the rest of the jaw.
@@ -373,9 +374,9 @@ function buildModel(kit:Look,sample:Sample|undefined,stance:Stance|'sprint'|'gal
   // to the corresponding atlas rows. The other cuts have a resting mouth.
   const fittedHead=gallery||!!head&&(!sample||sample==='face');
   const {height:eyeHeight,depth:eyeDepth,breadth:breadthAtTemple,smile,fit:fitFace}=portraitFit(femme,kit.face);
-  const cranium=[1,.978,.851][kit.face]*(femme?.977:1);
-  const jaw=[1,.923,.83][kit.face]*(femme?.83:.91);
-  const angleWeight=kit.face===0?(femme?.35:.84):kit.face===1?-.09:0;
+  const cranium=legacyPortrait[kit.face].cranium*(femme?.977:1);
+  const jaw=legacyPortrait[kit.face].chin*(femme?.83:.91);
+  const angleWeight=kit.face===0&&femme?.35:legacyPortrait[kit.face].corner;
   function jawFit(x:number,y:number,z:number){
     // Pull the rear jaw up to the ear, keeping a continuous arch beneath
     // the chin. v still runs from crown to chin on the original atlas.
@@ -741,6 +742,25 @@ function buildModel(kit:Look,sample:Sample|undefined,stance:Stance|'sprint'|'gal
         return [x,y,away(y,z)+.98*cos(u)*f];
       };
       rope(path,[1,0,0],fittedHead?6.32+.37*sin(u*3):8.74,2*u,fittedHead?2.82+.166*cos(u*2):2.76,54,bands[i]);
+    }
+  }else if(kit.hair===7){
+    for(const side of [-1,1]){
+      round(side*6.9,178.5,-3.1,4.5,4.9,4.5,hair,fibre,22,18);
+      round(side*6.9,175.3,-3.1,3.8,.65,3.8,trim,metallic);
+    }
+  }else if(kit.hair===8){
+    for(let i=0;i<11;i++){
+      const a=i*.219-1.11;
+      for(const side of [-1,1]){
+        strand([side,168+9*cos(a),10*sin(a)],[1.3*side,168+18*cos(a),16*sin(a)-4],
+          2.08,hair,fibre,[0,1.8,1.6],.01,10);
+      }
+    }
+  }else if(kit.hair===9){
+    for(let i=0;i<24;i++){
+      const a=1.04+4.2*i/23;
+      strand([6*sin(a),175,6*cos(a)],[9*sin(a),155+1.7*sin(i*2.35),9*cos(a)],
+        2.63,hair,fibre,[3.2*sin(a),3,3.2*cos(a)],.36,12);
     }
   }else if(knot){
     round(0,177.8,-8,5.67,5.75,6.41,hair,fibre,22,18);

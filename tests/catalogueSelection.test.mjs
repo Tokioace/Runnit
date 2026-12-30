@@ -164,7 +164,7 @@ test('a stalled strip sleeps after probing one neighbour and wakes on user scrol
   assert.equal(reads.at(-1).look.top,2,'hidden neighbour stays asleep')
 })
 
-test('short idle windows cannot starve the three face tiles after one lost transfer',async t=>{
+test('short idle windows cannot starve the three visible face tiles after one lost transfer',async t=>{
   const {render,tick,reads,timers,rail,mock}=fixture(t)
   rail.clientHeight=150
   let now=0,callbacks=0
@@ -189,5 +189,8 @@ test('short idle windows cannot starve the three face tiles after one lost trans
     await Promise.resolve()
   }
   assert.deepEqual(reads.map(r=>r.look.face),[0,0,1,2])
-  assert.deepEqual(render(look,'face'),['face0','face1','face2'])
+  const railImages=render(look,'face')
+  assert.equal(railImages.length,choices.face.length)
+  assert.deepEqual(railImages.slice(0,3),['face0','face1','face2'])
+  assert.ok(railImages.slice(3).every(photo=>photo===undefined),'keep hidden tiles asleep')
 })

@@ -125,7 +125,7 @@ try {
   for(const [model,name] of [['Frau','Zoe'],['Mann','Zak']]){
     await click(model)
     await page.locator('canvas.kit-canvas[data-team="'+name+'"]:visible').waitFor()
-    for(const [tab,field,total] of [['Gesicht','face',3],['Körper','build',3],['Haare','hair',7],
+    for(const [tab,field,total] of [['Gesicht','face',choices.face.length],['Körper','build',3],['Haare','hair',choices.hair.length],
       ['Extras','accessory',choices.accessory.length],['Oberteil','top',9],['Hose','legs',8],['Schuhe','shoes',7]]){
       await page.getByRole('group',{name:'Kategorien'}).getByRole('button',{name:tab,exact:true}).click()
       const loaded=await page.locator('.kit-samples button').evaluateAll(async buttons=>{

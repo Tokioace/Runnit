@@ -1,9 +1,9 @@
 /** Cosmetic preferences only. No account data, public identifier or race metrics. */
 export const choices = {
   model: ['Mann', 'Frau'],
-  face: ['Markant', 'Oval', 'Schmal'],
+  face: ['Markant', 'Oval', 'Schmal', 'Rund', 'Diamant', 'Kantig', 'Herz', 'Lang', 'Breit'],
   skin: ['#ffcc9b', '#df935d', '#c17143', '#84402d', '#582a26', '#3b211f'],
-  hair: ['Undercut', 'Locken', 'Ponytail', 'Kurz', 'Buzz Cut', 'High Braids', 'Top Knot'],
+  hair: ['Undercut', 'Locken', 'Ponytail', 'Kurz', 'Buzz Cut', 'High Braids', 'Top Knot', 'Space Buns', 'Mohawk', 'Wave Bob'],
   tint: ['#221b2c', '#713929', '#d09456', '#e6e8ed', '#105579', '#aa304a'],
   build: ['Schlank', 'Athletisch', 'Kräftig'],
   top: ['Track Jacket', 'Singlet', 'Team Shirt', 'Street Hoodie', 'Air Shell', 'Varsity', 'Speed Suit', 'Pit Crew', 'Court Jersey'],

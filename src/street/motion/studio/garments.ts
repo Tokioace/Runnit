@@ -1,3 +1,4 @@
+import {legacyPortrait} from './legacyPortrait.ts';
 import { choices, type Look } from '../settings.ts';
 
 // Original adult athlete albedos, packed in the six existing skin tones.
@@ -52,7 +53,8 @@ export function changedTiles(look:Look,last?:Look):Tile[]{
 // Five original patterns share a single atlas. Each cut wraps at the spine
 // of its mesh (angle ±π). Separate painted panels follow the body when posed.
 export function paint(ctx: CanvasRenderingContext2D, look: Look, sample?:'face'|'top'|'legs'|'shoes', tile?:Tile, usePortrait=true) {
-  const {face, top, legs} = look;
+  const {top, legs} = look;
+  const face=legacyPortrait[look.face].tile;
   const female=look.model===1;
   const skin=choices.skin[look.skin], trim=choices.accent[look.accent], fabric=choices.fabric[look.fabric];
   const ink='#061228', white='#edfaff', bright='#fff', hair=choices.tint[look.tint];

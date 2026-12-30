@@ -1,5 +1,6 @@
 // Face inspection must never remove the accessory from a saved outfit or portrait.
 import assert from 'node:assert/strict'
+import {choices} from '../src/street/motion/settings.ts'
 import { mkdtemp, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -119,9 +120,9 @@ try{
       await click('Visier')
       await click('Gesicht')
       await page.waitForFunction(()=>[...document.querySelectorAll('.kit-samples img')].filter(
-        img=>img.complete&&img.src.startsWith('data:image/')).length===3)
+        img=>img.complete&&img.src.startsWith('data:image/')).length>=3)
       const canvas=page.locator('.kit-canvas')
-      for(const face of ['Markant','Oval','Schmal']){
+      for(const face of choices.face){
         await click(face)
         await shot(model+'-'+face)
         await toggle.click()
@@ -133,6 +134,6 @@ try{
       }
     }
     assert.deepEqual(errors,[])
-    console.log('PASS face gallery, visor and profile for six heads')
+    console.log('PASS face gallery, visor and profile for both models')
   }
 }finally{await browser.close()}

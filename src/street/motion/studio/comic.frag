@@ -17,6 +17,7 @@ uniform bool ghost;
 // Studio tailoring in centimetres on the undeformed RCB2 surface. Motion,
 // lane, reflection and camera never enter these pattern coordinates.
 uniform highp vec4 outfit;
+uniform highp vec4 features;
 uniform vec3 fabricColor;
 uniform vec3 accentColor;
 flat in int shoePart;
@@ -274,6 +275,33 @@ vec3 footwear(vec3 p,int cut,vec3 cloth,vec3 trim){
   if(cut==4||cut==6)shell=binding(shell,stripe(abs(sweep-11.)-1.74,.61));
   return shell;
 }
+// Marks use the undistorted face in centimetres, so they turn with the
+// cheeks and stay put through a blink. Fade details below a pixel.
+vec3 complexion(vec3 skin,int face){
+  vec2 p=vec2(local.x,local.y-mix(1.5737,1.5344,model))*100.;
+  float x=abs(p.x),y=p.y;
+  if(face==3){
+    vec2 g=p+vec2(.31*y,.16*p.x);
+    vec2 cell=floor(g);
+    vec2 offset=fract(vec2(cell.x*.73+cell.y*.31,cell.x*.24-cell.y*.79));
+    float size=.072+.093*offset.x;
+    float spot=paint(length(fract(g)-(.24+.52*offset))-size);
+    float cheek=1.-smoothstep(.48,1.,length(vec2(x-3.1,y*1.9+4.8))*.30);
+    return skin*(1.-.49*spot*cheek*(1.-smoothstep(.09,.24,aaWidth)));
+  }
+  if(face==6){
+    float mark=paint(length(p-vec2(4.24,-2.16))-.215);
+    return skin*(1.-.81*mark*(1.-smoothstep(.12,.34,aaWidth)));
+  }
+  if(face==8){
+    // Paired track stripes on one cheek follow the selected kit colour.
+    float line=p.y-.4*p.x+4.68;
+    float ends=paint(abs(p.x-4.38)-.93);
+    float mark=max(paint(abs(line)-.23),paint(abs(line+.64)-.12));
+    return mix(skin,accentColor,.94*mark*ends*(1.-smoothstep(.15,.55,aaWidth)));
+  }
+  return skin;
+}
 void main(){
  vec3 N=normalize(n),V=normalize(eye);
  if(dot(N,V)<0.) N=-N;
@@ -319,6 +347,9 @@ void main(){
      textile=true;
      a=lower(p,legs,cloth,trim,print);
    }
+ }
+ if(tag==1&&features.y>=3.&&local.z>.08&&local.y>1.405){
+   a=complexion(a,int(features.y));
  }
  float covered=0.;
  if(tag==9&&closing>0.){

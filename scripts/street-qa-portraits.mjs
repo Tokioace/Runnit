@@ -1,5 +1,6 @@
-// Verify the three personalised Creator portraits on a disposable local device.
+// Verify all personalised Creator portraits on a disposable local device.
 import assert from 'node:assert/strict'
+import {choices} from '../src/street/motion/settings.ts'
 
 const source = new URL(process.env.STREET_QA_ORIGIN ?? 'http://127.0.0.1:5173')
 assert.equal(source.hostname, '127.0.0.1')
@@ -17,9 +18,17 @@ try {
   const choose = name => button(name).click()
   const samples = async () => {
     const images = page.locator('.kit-face img[src^="data:image/"]')
-    await images.nth(2).waitFor()
+    const rail=page.locator('.kit-samples[data-section="face"]')
+    // Idle transfers only run for visible buttons. Reveal each choice in
+    // order, then restore the selected runner for the sizing checks.
+    for(const name of choices.face){
+      const sample=rail.getByRole('button',{name,exact:true})
+      await sample.scrollIntoViewIfNeeded()
+      await sample.locator('img[src^="data:image/"]').waitFor()
+    }
+    await rail.locator('[aria-pressed=true]').scrollIntoViewIfNeeded()
     const sources = await images.evaluateAll(nodes => nodes.map(n => n.src))
-    assert.equal(new Set(sources).size,3)
+    assert.equal(new Set(sources).size,choices.face.length)
     return sources
   }
   await page.goto('/runner')

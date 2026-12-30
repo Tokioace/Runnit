@@ -210,7 +210,8 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
     tryOn(null);
     compare(false);
   }
-  const inspectFace=!styling&&detail&&(field==='face'||field==='skin')&&(hasVisor(look.accessory)||look.accessory===5);
+  const faceTool=!styling&&detail&&(field==='face'||field==='skin');
+  const inspectFace=faceTool&&(hasVisor(look.accessory)||look.accessory===5);
   const section = sections.find(item=>item.fields.includes(field))!;
   const options = choices[field];
   const canPose=!styling&&field==='build'&&look.top===3;
@@ -289,7 +290,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
             <Icon aria-hidden/><span>{title}</span>
           </button>)}
         </div>
-        <Studio hairTool={!styling&&(field==='hair'||field==='tint')} covered={covered} ref={studio} onAvailable={enable} onTeamLoading={setTeamLoading} userId={userId} look={present} frame={frame} uncovered={inspectFace&&!showOptics}/>
+        <Studio faceTool={faceTool} hairTool={!styling&&(field==='hair'||field==='tint')} covered={covered} ref={studio} onAvailable={enable} onTeamLoading={setTeamLoading} userId={userId} look={present} frame={frame} uncovered={inspectFace&&!showOptics}/>
         {inspectFace&&<button type="button" className="kit-fit kit-optics" aria-label="Brille in der Vorschau"
           aria-pressed={showOptics} onClick={()=>setOptics(!showOptics)}>
           <Glasses size={18} aria-hidden/>Brille<span className="kit-switch" aria-hidden/>
@@ -340,7 +341,10 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
           </div>
           <div className="kit-current">
             <button aria-label="Vorige Variante" onClick={()=>pick(look[field]-1)}><ChevronLeft/></button>
-            <strong aria-live="polite">{swatch?.[look[field]]??options[look[field]]}</strong>
+            <strong aria-live="polite">
+              {swatch?.[look[field]]??options[look[field]]}
+              {(field==='face'||field==='hair')&&<small className="kit-choice-number">{look[field]+1} / {options.length}</small>}
+            </strong>
             <button aria-label="Nächste Variante" onClick={()=>pick(look[field]+1)}><ChevronRight/></button>
           </div>
         </div>}

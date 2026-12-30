@@ -61,6 +61,8 @@ test('all replay faces keep their jaw width with and without the portrait textur
       assert.equal(width(false),measured)
       widths.push(measured)
     }
+    assert.equal(new Set(widths).size,choices.face.length)
+    assert.ok(widths.every(width=>Number.isFinite(width)&&width>0))
     assert.ok(widths[0]>widths[1]&&widths[1]>widths[2]&&widths[2]>0)
   }
 })
