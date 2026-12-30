@@ -190,6 +190,7 @@ jobs:
             screens/history/*.png
             screens/map/*.png
             screens/account/*.png
+            screens/account-*.webp
             screens/sessions/*.png
             screens/login/ios-sim-retry-*.png
 

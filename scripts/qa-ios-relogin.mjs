@@ -88,6 +88,11 @@ function afterPause(original,runs,rejected,outages){
     }
     assert.ok(!rejected && refreshes===1 && h.authorization==='Bearer '+next.access_token &&
       h['x-client-info']==='runnit/sprint-60-v1')
+    // The global inbox validates the restored identity before reading counts.
+    if(url.href===backend+'/auth/v1/user'){
+      assert.equal(req.method(),'GET')
+      return {json:next.user}
+    }
     if(url.pathname==='/rest/v1/duel_results'){
       checkHistoryRead(req,url,true)
       duels++

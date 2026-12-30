@@ -234,8 +234,8 @@ body:has(.run-coach[data-welcome=true][open]) {
   @keyframes tour-drift {to{transform:translate(-85%,-8%) rotate(-5deg);opacity:.6}}
   @keyframes run-guide {from{opacity:0;transform:translateY(12px)}}
 }
-.run-prefs { padding:10px 14px; font:600 1rem/1.3 var(--aero-font); overflow-wrap:anywhere; }
-.run-prefs h2,.run-prefs .run-names button,.run-prefs>label,.run-prefs .rp-privacy-switch,.run-replay {
+:is(.run-prefs,.run-chat-prefs) { padding:10px 14px; font:600 1rem/1.3 var(--aero-font); overflow-wrap:anywhere; }
+.run-prefs h2,.run-prefs .run-names button,:is(.run-prefs,.run-chat-prefs)>label,.run-prefs .rp-privacy-switch,.run-replay {
   display:flex; align-items:center; gap:8px; min-height:44px;
 }
 .run-prefs h2 { font-size:1.13rem; }
@@ -246,19 +246,19 @@ body:has(.run-coach[data-welcome=true][open]) {
 .run-prefs .run-names svg { width:min(46%,69px); margin-top:-4px }
 .run-prefs .run-names button {align-items:center; padding:0 6px 0 0;}
 .run-prefs button[aria-pressed=true] { color:var(--aero-navy); background:var(--aero-press); }
-.run-prefs>label,.run-prefs .rp-privacy-switch {
+:is(.run-prefs,.run-chat-prefs)>label,.run-prefs .rp-privacy-switch {
   justify-content:space-between; border:0; border-top:1px solid #cae9ff44; border-radius:0; padding:5px 0;
   font-size:1rem;
 }
-.run-prefs p { margin:0 0 10px; font-size:.88rem; color:#d5efff; }
+:is(.run-prefs,.run-chat-prefs) p { margin:0 0 10px; font-size:.88rem; color:#d5efff; }
 .run-prefs .rp-modal-form { display:block; min-width:0; }
 .run-prefs .rp-modal-form label:not(.rp-privacy-switch) { display:grid; gap:0; font-size:.94rem; }
-.run-prefs input { accent-color:var(--aero-lime); }
-.run-prefs input[type=checkbox] { appearance:none;width:49px; min-height:28px;height:28px;flex:none;
+:is(.run-prefs,.run-chat-prefs) input { accent-color:var(--aero-lime); }
+:is(.run-prefs,.run-chat-prefs) input[type=checkbox] { appearance:none;width:49px; min-height:28px;height:28px;flex:none;
   background:radial-gradient(circle at 13px 50%,white 0%,#d1efff 21%,#6598bd 38%,transparent 40%),#00112a;
   border:1px solid #5491b5;border-radius:20px;box-shadow:inset 0 2px 6px #0006;cursor:pointer;
 }
-.run-prefs input[type=checkbox]:checked {
+:is(.run-prefs,.run-chat-prefs) input[type=checkbox]:checked {
   background:radial-gradient(circle at calc(100% - 13px) 50%,white 0%,#f8ffda 23%,#bddc7f 38%,transparent 40%),var(--aero-press);
   border-color:#efffb1; }
 .run-prefs input[type=range] { padding:0; min-height:44px; width:100%; }

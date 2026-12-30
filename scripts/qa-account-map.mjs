@@ -43,16 +43,21 @@ async function installMapFix(page,legacy){
   },{position:center,legacy})
 }
 
-// The pinned reference harness can pass its archived district factory, which
-// resolves the vector-tile libraries from the isolated lockfile installation.
-export async function captureMapStates(page,origin,capture,factory,legacy=false,delays) {
+async function installMapFixtures(page,origin,factory,legacy,neighborhood=false){
   const createDistrict=factory??(await import('./street-qa-district.mjs')).createDistrict
-  const district=createDistrict(origin,center,{overview:!factory})
+  const district=createDistrict(origin,center,{overview:!factory,neighborhood})
   const context=page.context()
   const fixture=route=>district.handle(route)
   await context.route(style,fixture)
   await context.route(origin+'/qa/**',fixture)
   await installMapFix(page,legacy)
+  return district
+}
+
+// The pinned reference harness can pass its archived district factory, which
+// resolves the vector-tile libraries from the isolated lockfile installation.
+export async function captureMapStates(page,origin,capture,factory,legacy=false,delays) {
+  const district=await installMapFixtures(page,origin,factory,legacy)
 
   const button=name=>page.getByRole('button',{name,exact:true})
   const fix=accuracy=>page.evaluate(value=>window.qaMapAccuracy(value),accuracy)
@@ -567,7 +572,7 @@ async function checkHostRecovery(page,origin,capture,session){
     await dialog.getByRole('button',{name:/Rennen behalten/i}).tap()
     await dialog.waitFor({state:'detached'})
     await card.waitFor()
-    await page.getByRole('button',{name:'KARTE',exact:true}).tap()
+    await page.getByRole('button',{name:'KARTE',exact:true}).tap({timeout:30000})
     const marker=page.locator('.runnit-gl-run.is-own')
     await marker.tap({timeout:30000})
     await page.locator('.runnit-gl-run-cta.is-cancel').tap()
@@ -930,7 +935,7 @@ async function checkGuestDuel(page,origin,capture,session) {
   assert.deepEqual(calls,['board','password','board','password'])
 }
 
-async function main(){
+async function runScenario(scenario){
   let capabilities=0
   const legacy=process.env.RUNNIT_QA_951_CONTRACT==='true'
   const { chromium }=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
@@ -997,7 +1002,7 @@ async function main(){
             assert.equal(req.headers()['x-client-info'],'runnit/sprint-60-v1')
             capabilities++
             if(delays.probe)await delays.probe
-            if(capabilities>=3)return route.fulfill({json:'runnit/sprint-60-v1'})
+            if(scenario!=='join'||capabilities>=3)return route.fulfill({json:'runnit/sprint-60-v1'})
             return route.fulfill({status:404,json:{code:'PGRST202',message:'Missing capability'}})
           }
           if(path==='/rest/v1/rpc/get_duels_nearby'){
@@ -1029,13 +1034,9 @@ async function main(){
       errors.push(req.method()+' '+url.origin+' '+req.resourceType())
       return route.abort()
     })
-    const newPage=async()=>{
-      const tab=await context.newPage()
-      tab.setDefaultTimeout(15000)
-      tab.on('pageerror',err=>errors.push(err.name))
-      return tab
-    }
-    let page=await newPage()
+    const page=await context.newPage()
+    page.setDefaultTimeout(15000)
+    page.on('pageerror',err=>errors.push(err.name))
     const fixStyles=new Map()
     const lockedStyles=new Map()
     const capture=scene=>watchBrowserProgress('map',scene,async step=>{
@@ -1220,27 +1221,19 @@ async function main(){
       console.log(scene,'ok')
     })
     try {
-      await captureMapStates(page,origin,capture,undefined,legacy,delays)
-      if(!legacy)await checkGuestDuel(page,origin,capture,session)
-      assert.equal(capabilities,legacy?5:0)
-      assert.equal(lookups,0,'Map entry must not query IP geolocation, reverse geocoding or city rankings')
-      if(legacy){
-        assert.ok(hostQueries>0,'Missing host nickname query')
-        // Retire only the two local fixtures from the preceding join scenario.
-        await page.evaluate(id=>{
-          localStorage.removeItem('runnit:active-duel:v1:'+id)
-          localStorage.removeItem('runnit:pending-finish:v1:'+id)
-        },session.user.id)
-        // The join scenarios keep several WebGL scenes alive in Chromium's
-        // navigation history. Release their renderer before starting a new
-        // independent host scenario. Keep the same account and HTTP guards.
-        await page.close()
-        page=await newPage()
-        await installMapFix(page,legacy)
-        await checkHostRecovery(page,origin,capture,session)
-        await checkPairDuringCreation(page,origin,root,output,session)
+      if(scenario==='join'){
+        await captureMapStates(page,origin,capture,undefined,legacy,delays)
+        if(!legacy)await checkGuestDuel(page,origin,capture,session)
+        assert.equal(capabilities,legacy?5:0)
+        if(legacy)assert.ok(hostQueries>0,'Missing host nickname query')
+      }else{
+        await installMapFixtures(page,origin,undefined,legacy,true)
+        if(scenario==='host')await checkHostRecovery(page,origin,capture,session)
+        else await checkPairDuringCreation(page,origin,root,output,session)
       }
-      assert.ok(nearby>0,'Missing intercepted duel discovery')
+      assert.equal(lookups,0,'Map entry must not query IP geolocation, reverse geocoding or city rankings')
+      // The paired scenario installs its own feed for both accounts.
+      if(scenario!=='pair')assert.ok(nearby>0,'Missing intercepted duel discovery')
     } catch (error) {
       if(error.code!=='BROWSER_STALLED')await page.screenshot({path:resolve(output,'map-failure.png'),timeout:5000}).catch(()=>{})
       console.error(errors)
@@ -1252,4 +1245,12 @@ async function main(){
   } finally { await browser.close() }
 }
 
-if(import.meta.main)await main()
+if(import.meta.main){
+  // Independent owners start with empty storage. Retire the entire WebGL
+  // process between scenarios. Keep reloads within each scenario intact.
+  await runScenario('join')
+  if(process.env.RUNNIT_QA_951_CONTRACT==='true'){
+    await runScenario('host')
+    await runScenario('pair')
+  }
+}

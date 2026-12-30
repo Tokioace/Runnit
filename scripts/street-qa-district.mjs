@@ -5,7 +5,7 @@ import {GeoJSONVT} from '@maplibre/geojson-vt'
 import {fromGeojsonVt} from '@maplibre/vt-pbf'
 import {cityBlocks} from './qa-city-blocks.mjs'
 
-function district(center,alley,labels,quarters){
+function district(center,alley,labels,quarters,neighborhood){
   const xy=([x,y])=>[center.longitude+x/(111195*Math.cos(center.latitude*Math.PI/180)),center.latitude+y/111195]
   const layers={}
   let id=0,seed=2206
@@ -79,6 +79,12 @@ function district(center,alley,labels,quarters){
       feature('building',box(x,20*i-9,26,20),{render_height:98,render_min_height:0})
     }
   }
+  // Two simultaneous software renderers only need a local neighborhood
+  // for the hand-off tests. Retain the same road network and nearby lots.
+  if(neighborhood)layers.building=layers.building.filter(f=>{
+    const [lon,lat]=f.geometry.coordinates[0][0]
+    return Math.abs(lon-center.longitude)<.002 && Math.abs(lat-center.latitude)<.002
+  })
   return indexesFor(layers)
 }
 function indexesFor(layers){
@@ -104,10 +110,10 @@ function overviewWater(){
     geometry:{type:'Polygon',coordinates:[coast]}},{maxZoom:5})
 }
 
-export function createDistrict(origin,center,{overview=false,alley=false,labels=false,archive,quarters=process.argv.includes('--quarters'),
+export function createDistrict(origin,center,{overview=false,alley=false,labels=false,archive,neighborhood=false,quarters=process.argv.includes('--quarters'),
   places=process.argv.includes('--places')}={}){
   assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
-  const indexes=archive?indexesFor(archive.layers):places?indexesFor(cityBlocks(center)):district(center,alley&&!quarters,labels,quarters)
+  const indexes=archive?indexesFor(archive.layers):places?indexesFor(cityBlocks(center)):district(center,alley&&!quarters,labels,quarters,neighborhood)
   const world=overview?overviewWater():null
   const style={version:8,name:'QA district',sources:{
     openmaptiles:{type:'vector',attribution:'RUNNIT · Synthetische Vektorkarte',tiles:[origin+'/qa/{z}/{x}/{y}.pbf'],minzoom:overview?0:13,maxzoom:16}

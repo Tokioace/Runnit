@@ -31,6 +31,17 @@ test('dragging is relative to the grab point and constrained on both axes at eac
   assert.deepEqual(positions.moveChat(start,0,0,{width:0,height:0}),start)
 })
 
+test('landscape race controls, including Ghost removal, stay clear of the resting orb',()=>{
+  const area={left:12,top:12,width:488,height:184}
+  const mapTools=[{left:300,right:550,top:8,bottom:112},
+    {left:506,right:550,top:114.42,bottom:158.42},
+    {left:300,right:550,top:161,bottom:252}]
+  const point=positions.clearChatCorner(positions.chatSpawn,{area,diameter:56,mapTools})
+  assert.equal(point.x,0)
+  assert.equal(point.y,positions.chatSpawn.y)
+  assert.equal(positions.clearChatCorner(positions.chatSpawn,{area,diameter:56}),positions.chatSpawn)
+})
+
 test('a map event keeps its full touch area while the orb preserves its resting position',()=>{
   const area={left:12,top:12,width:248,height:431}
   const corner={area,diameter:48,eventPanel:{left:39,right:281,top:247,bottom:444}}

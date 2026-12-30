@@ -32,6 +32,10 @@ export function MenuChatOrb({userId,session}:Props) {
       setEventPanel(pathname==='/map'?document.querySelector('.runnit-gl-race-popup.event-landing'):null);
       const tools=pathname==='/map'?[...document.querySelectorAll(
         '.runnit-arcade-map-header,.runnit-map-locate-slot button,.runnit-gl-tilt-button,.map-compass,.map-weather-switch,.st-gps-refresh,.runnit-map-alerts')]:
+        pathname==='/races'?[...document.querySelectorAll(
+          '.sr-races :is(button,a),.run-tip[data-view="/races"]')]:
+        pathname==='/settings'?[...document.querySelectorAll(
+          '.st-settings :is(a,button,input)')]:
         pathname==='/stats'?[...document.querySelectorAll(
           '.account-history :is(.st-filters,.st-history-head :is(a,button,time),[role=alert] button,.account-courses a,'+
           '.st-ledger .aero-cta,.st-debut a,.account-stats,.st-result :is(button,input,a))')]:
@@ -43,7 +47,7 @@ export function MenuChatOrb({userId,session}:Props) {
       setMapTools(current=>current.length===tools.length && current.every((el,i)=>el===tools[i])?current:tools);
     };
     update();
-    if(!['/map','/rivals','/ghost-run','/routes','/stats'].includes(pathname))return;
+    if(!['/map','/rivals','/ghost-run','/routes','/stats','/races','/settings'].includes(pathname))return;
     const observer=new MutationObserver(changes=>{
       if(changes.some(c=>c.type==='attributes' ||
           [...c.addedNodes,...c.removedNodes].some(node=>node instanceof Element))) update();
@@ -151,7 +155,7 @@ export function ChatOrb({userId,session,inbox,eventPanel,mapTools,nav}:Props & {
     const markers=course?new MutationObserver(settle):null;
     // History and route actions can scroll under a stationary button.
     // Update on that scroll event, including keyboard focus and scrollIntoView.
-    const onScroll=pathname==='/stats' || detail ? measure : course ? settle : null;
+    const onScroll=pathname==='/stats' || pathname==='/races' || pathname==='/settings' || detail ? measure : course ? settle : null;
     if(onScroll)document.addEventListener('scroll',onScroll,{capture:true,passive:true});
     if(course){
       for(const pin of course.querySelectorAll('.rt-pin,.rt-position'))

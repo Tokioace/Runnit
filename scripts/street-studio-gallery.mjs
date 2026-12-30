@@ -53,6 +53,10 @@ try{
     const saved={}
     const canvas=document.createElement('canvas'),photo=document.createElement('canvas')
     const surface=document.createElement('canvas'),sheet=document.createElement('canvas')
+    // Replay releases a detached lane's WebGL context on close. Keep the
+    // reusable review lane mounted between hair styles, just like the app.
+    surface.hidden=true
+    document.body.append(surface)
     const side=288
     if(review){
       sheet.width=choices.hair.length*side
@@ -117,6 +121,7 @@ try{
         }finally{scene.close()}
       }
     }
+    surface.remove()
     return {saved,png:review?sheet.toDataURL('image/png').split(',')[1]:null}
   },{portraits:process.argv.includes('--city'),cityLooks,sets:process.argv.includes('--sets')?collection:null,
     heads:process.argv.includes('--heads'),review:review!==-1})
