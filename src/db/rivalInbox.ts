@@ -1,13 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RivalContact } from './rivalContacts.ts';
-import { isCurrentRivalMessage, type RivalMessage } from './rivalMessages.ts';
+import { validRivalText, isCurrentRivalMessage, type RivalMessage } from './rivalMessages.ts';
 import { createAuthSessionLifetime, matchesRaceSession } from '../lib/authSessionLifetime.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 
 export type RivalInboxThread=Readonly<{peer_id:string;version:string;unread:number;plan:boolean}>;
-export type RivalInbox=Readonly<{requests:number;plans:number;unread:number;threads:readonly RivalInboxThread[]}>;
+export type RivalInbox=Readonly<{requests:number;plans:number;unread:number;preview?:string;threads:readonly RivalInboxThread[]}>;
 type Scope={userId:string;session:AbortSignal;signal:AbortSignal};
-type Mode='summary'|'list';
+type Mode='summary'|'list'|'preview';
 type Seen={peer:RivalContact;message:RivalMessage};
 type Binding={
   userId:string;client:SupabaseClient;auth:ReturnType<typeof createAuthSessionLifetime>;
@@ -38,6 +38,16 @@ function fields(value:unknown,keys:string):value is Record<string,unknown>{
 }
 
 function decode(data:unknown,owner:string,mode:Mode):RivalInbox {
+  if(mode==='preview'){
+    // A separate opt-in projection. Neither a thread id nor text is part
+    // of the ordinary Home counters. Never accept arbitrary server markup.
+    if(!fields(data,'ok,plans,preview,requests,threads,unread'))throw failed();
+    const {preview,...rest}=data;
+    const counts=decode(rest,owner,'summary');
+    if(preview===null)return counts;
+    if(!counts.unread || !validRivalText(preview) || [...preview].length>56)throw failed();
+    return Object.freeze({...counts,preview});
+  }
   if(!fields(data,'ok,plans,requests,threads,unread') || data.ok!==true || !Array.isArray(data.threads))throw failed();
   const {requests,plans,unread}=data;
   if(!count(requests) || !count(plans) || !count(unread) || !count(requests+plans+unread) ||
@@ -83,6 +93,7 @@ async function invoke(client:SupabaseClient,{userId,session,signal}:Scope,comman
         through<=(binding.seen.get(seen.peer)??0) || !current())throw failed();
     // A read begun before this write must not put stale counts back.
     pending.summary?.abort();
+    pending.preview?.abort();
     pending.list?.abort();
   }
   const task=new AbortController();
@@ -134,7 +145,7 @@ async function invoke(client:SupabaseClient,{userId,session,signal}:Scope,comman
 }
 
 export async function rivalInbox(client:SupabaseClient,scope:Scope,mode:Mode):Promise<RivalInbox>{
-  if(mode!=='summary' && mode!=='list')throw failed();
+  if(mode!=='summary' && mode!=='list' && mode!=='preview')throw failed();
   const inbox=await invoke(client,scope,mode);
   if(!inbox)throw failed();
   return inbox;

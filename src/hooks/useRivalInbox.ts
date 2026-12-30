@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { rivalInbox, RivalInboxUnavailable, type RivalInbox } from '../db/rivalInbox.ts';
+import { readPref } from '../street/motion/settings';
+import { rivalInbox, RivalInboxDenied, RivalInboxUnavailable, type RivalInbox } from '../db/rivalInbox.ts';
 import { subscribeVisibleRefresh } from '../lib/visibleRefresh.ts';
 import { supabase } from '../lib/supabaseClient.ts';
 
 type Snapshot={source:unknown;userId:string;session:AbortSignal;mode:'summary'|'list';data:RivalInbox};
 
-// Home asks for totals only. No chat data or counters survive unmount,
+// Home defaults to totals only. No preview or counters survive unmount,
 // backgrounding or a change of login. Do not block the rest of Home if a
 // beta server lacks the inbox contract.
 export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefined,
@@ -18,6 +19,7 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
     let timer:number|undefined;
     let retired=true;
     let unavailable=false;
+    let previews=mode==='summary' && readPref(userId,'chatPreview')==='on';
     const hide=()=>{
       retired=true;
       task?.abort();
@@ -33,7 +35,16 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
       const controller=task=new AbortController();
       const current=()=>controller===task && available();
       try {
-        const data=await rivalInbox(supabase,{userId,session,signal:controller.signal},mode);
+        const scope={userId,session,signal:controller.signal};
+        let data:RivalInbox;
+        try {
+          data=await rivalInbox(supabase,scope,previews?'preview':mode);
+        } catch(error) {
+          // Existing servers can refuse this optional projection.
+          if(!previews || !(error instanceof RivalInboxDenied) || !current()) throw error;
+          previews=false;
+          data=await rivalInbox(supabase,scope,'summary');
+        }
         if(current())show({userId,session,mode,source,data});
       } catch(error) {
         if(current()){

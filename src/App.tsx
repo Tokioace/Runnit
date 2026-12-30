@@ -1,3 +1,4 @@
+import { MenuChatOrb } from './screens/ChatOrb';
 import { sprintRouteRedirect } from './lib/sprintNavigation';
 import { isRecordLoginTarget } from './lib/recordNavigation';
 import type { DuelRematch } from './hooks/useDuelRematch';
@@ -455,6 +456,10 @@ function ConnectedApp() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+      {auth.user?.sessionSignal && !menu.has('classic') && readyRoute===location.pathname &&
+        (['/leaderboard','/profile','/dna','/stats','/runner'].includes(location.pathname) ||
+          (location.pathname==='/rivals' && !menu.has('tab'))) &&
+        <MenuChatOrb key={raceSessionKey(auth.user)} userId={auth.user.id} session={auth.user.sessionSignal}/>}
       </PortraitProvider>
       {!(location.pathname==='/routes' && new URLSearchParams(location.search).has('run')) && ['/races','/coach','/home','/routes','/rivals','/leaderboard','/profile','/runner'].includes(location.pathname) &&
         <Suspense fallback={null}><Coach hintsReady={readyRoute===location.pathname} sprint={sprint} key={raceSessionKey(auth.user)} userId={auth.user?.id}/></Suspense>}

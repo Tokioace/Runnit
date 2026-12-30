@@ -264,3 +264,17 @@ test('timeouts bound both a stalled identity proof and a transport ignoring canc
     assert.equal(f.calls.length,stall==='rpc'?1:0);
   }
 });
+
+test('the separate in-app preview accepts only bounded text and an unread count',async()=>{
+  const f=fixture();
+  const data={...summary,ok:true,preview:'Noch 50 m?'};
+  f.answer=reply(data);
+  assert.equal((await f.read('preview')).preview,data.preview);
+  await assert.rejects(f.read('summary'));
+  for(const bad of [{preview:'a'.repeat(57)},{preview:'a\u202eb'},{unread:0},{threads:[thread]},{sender:peer.id}]){
+    f.answer=reply({...data,...bad});
+    await assert.rejects(f.read('preview'));
+  }
+  f.answer=reply({...data,preview:null});
+  assert.deepEqual(await f.read('preview'),summary);
+});

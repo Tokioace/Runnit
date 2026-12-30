@@ -1,0 +1,32 @@
+.chat-orb {
+  --edge:max(14px,calc((100vw - 548px)/2));
+  position:fixed; z-index:915; inset:auto max(var(--edge),env(safe-area-inset-right)) calc(var(--dock-height,65px) + 15px) auto;
+  width:58px; height:58px; padding:0; border:0; border-radius:50%; cursor:pointer;
+  background:transparent; color:white; touch-action:none; font:800 14px/1.1 var(--aero-font);
+  filter:drop-shadow(0 4px 5px #00234b70);
+}
+.chat-orb[data-left=true] {left:max(var(--edge),env(safe-area-inset-left));right:auto}
+.chat-orb:focus-visible {outline:3px solid var(--aero-lime);outline-offset:3px}
+.chat-orb-glass {position:absolute;inset:0;border-radius:inherit;border:2px solid #cbffff;
+  background:radial-gradient(ellipse at 38% 27%,#65f6ff,#008ae0 48%,#023b76 75%,#2cc7ff);
+  box-shadow:inset 0 3px 4px #fff9,inset 0 -4px 6px #9df9ffb3,0 0 0 1px #007bca}
+.chat-orb-glass::after {content:"";position:absolute;inset:2px 6px 53%;border-radius:50%;
+  background:linear-gradient(176deg,#fff9,#fff0 83%);pointer-events:none}
+.chat-orb .chat-orb-runner {width:100%;height:100%;border-radius:50%;overflow:hidden;display:block}
+.chat-orb-tail {position:absolute;bottom:-4px;left:-4px;color:#052957;fill:var(--aero-lime)}
+.chat-orb>strong {position:absolute;right:-5px;top:-6px;background:linear-gradient(#ff6168,#cc0128);
+  min-width:23px;padding:2px 5px;line-height:16px;border:1.5px solid white;border-radius:20px;box-shadow:0 2px 5px #00153288}
+.chat-orb-hint {position:absolute;right:calc(100% + 9px);bottom:4px;
+  width:max-content;max-width:min(222px,calc(100vw - 116px));padding:10px 14px;font-style:italic;
+  text-align:left;color:#caff17;border-radius:18px 18px 4px 18px;
+  border:1px solid #c8ffff;background:var(--aero-glass),#002759;box-shadow:var(--aero-rim);pointer-events:none}
+.chat-orb[data-left=true] .chat-orb-hint{left:calc(100% + 9px);right:auto;border-radius:18px 18px 18px 4px}
+.chat-orb-hint bdi {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px;font:550 14px/1.3 var(--aero-font);color:white}
+body:has(dialog[open], [aria-modal=true], input:focus, textarea:focus) .chat-orb {display:none}
+@media (max-width:360px), (max-height:510px){.chat-orb{width:48px;height:48px}}
+@media (prefers-reduced-motion:no-preference){
+ .chat-orb:active{transform:scale(.94)}
+ .chat-orb-hint,.chat-orb>strong{animation:chat-pop .32s cubic-bezier(.15,1.5,.4,1)}
+ @keyframes chat-pop {from{opacity:0;transform:translateY(4px) scale(.8)}to{opacity:1;transform:none}}
+}
+.chat-orb-glass:not(:has(.chat-orb-runner)) .chat-orb-tail {inset:23%;width:54%;height:54%;color:#053156}

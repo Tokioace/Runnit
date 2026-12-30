@@ -1,3 +1,4 @@
+import { ChatOrb } from './ChatOrb';
 import { useRivalInbox } from '../hooks/useRivalInbox';
 import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { useMemo, useState } from 'react';
@@ -167,6 +168,7 @@ export default function DashboardScreen({ displayName, userId, sessionSignal, se
   return <>
     <HomeView key={userId ?? 'guest'} userId={userId ?? undefined} name={name} account snapshot={snapshot} accountAlerts={alerts}
       failed={!!error} refresh={refresh} load={accountStandings} sessionSignal={sessionSignal} selectSolo={selectSolo}/>
+    {userId && sessionSignal && <ChatOrb userId={userId} session={sessionSignal} inbox={inbox}/>}
     <Nav userId={userId ?? undefined} account/>
   </>;
 }

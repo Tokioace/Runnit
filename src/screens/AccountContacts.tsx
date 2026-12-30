@@ -1,3 +1,4 @@
+import { takeChat, cancelChatEntry } from '../lib/chatEntry';
 import { useRivalInbox } from '../hooks/useRivalInbox';
 import type { RivalInbox } from '../db/rivalInbox';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -181,6 +182,17 @@ export default function AccountContacts({userId,session}:Props) {
       lifecycle.current = undefined;
     };
   },[load,chat]);
+  const fromBubble=query.get('open')==='inbox';
+  useEffect(()=>{
+    if(!fromBubble || !rows || !inbox || busy || confirmation || chat || planning ||
+      !lifecycle.current?.available() || rows!==currentRows.current) return;
+    const peer=takeChat(session,rows,inbox);
+    if(peer)select({peer,owner:session});
+    navigate(peer ? {tab:'contacts',chat:'1'} : {tab:'contacts'},{replace:true});
+  },[fromBubble,rows,inbox,busy,confirmation,chat,planning,session,navigate]);
+  useEffect(()=>{
+    if(!fromBubble)cancelChatEntry(session);
+  },[session,fromBubble]);
   if (session.aborted) return null;
   if (chat && planning) return <AccountPlans key={chat.version} userId={userId} session={session} peer={chat}/>;
   if (chat) return <AccountChat key={chat.version} userId={userId} session={session} peer={chat}/>;
