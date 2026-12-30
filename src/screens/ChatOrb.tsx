@@ -100,6 +100,8 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
     window.addEventListener('pagehide',cancelGesture);
     document.addEventListener('visibilitychange',cancelGesture);
     document.addEventListener('pause',cancelGesture);
+    // Capacitor can resume without a preceding pause or pointercancel.
+    document.addEventListener('resume',cancelGesture);
     return ()=>{
       clearTimeout(gesture.current?.timer);
       gesture.current=undefined;
@@ -109,6 +111,7 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
       window.removeEventListener('pagehide',cancelGesture);
       document.removeEventListener('visibilitychange',cancelGesture);
       document.removeEventListener('pause',cancelGesture);
+      document.removeEventListener('resume',cancelGesture);
     };
   },[session]);
   useEffect(()=>{

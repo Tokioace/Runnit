@@ -200,7 +200,8 @@ function mount(t,inbox){
     '../street/motion/bubbleSound':{playBubbleSound:effect=>sounds.push(effect)},
     'lucide-react':{MessageCircleMore:'svg'},
   }
-  load(exports,name=>deps[name],Object.assign(new EventTarget(),{querySelector:()=>null}),new EventTarget())
+  const document=Object.assign(new EventTarget(),{querySelector:()=>null})
+  load(exports,name=>deps[name],document,new EventTarget())
   t.after(()=>layouts.forEach(effect=>effect.cleanup?.()))
   const render=(pathname,search='')=>{
     location={pathname,search}
@@ -215,8 +216,26 @@ function mount(t,inbox){
   assert.ok(portrait.portrait && portrait.imageOnly)
   const touch=(x=0,y=0)=>({clientX:x,clientY:y,isPrimary:true,pointerId:1,button:0,currentTarget:{setPointerCapture(){}}})
   const click=()=>handlers.onClick({stopPropagation(){},preventDefault(){}})
-  return {session,handlers,touch,click,routes,sounds,render}
+  return {session,handlers,touch,click,routes,sounds,render,document}
 }
+
+test('a lone native resume retires a held drag before the next finger taps the orb',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const {handlers,touch,click,session,routes,sounds,document}=mount(t,{unread:1})
+  handlers.onPointerDown(touch())
+  t.mock.timers.tick(positions.holdToDismissMs)
+  handlers.onPointerMove(touch(75,136))
+  // The WebView can return without a pause, visibility change or pointercancel.
+  document.dispatchEvent(new Event('resume'))
+  const fresh={...touch(),pointerId:2}
+  handlers.onPointerDown(fresh)
+  handlers.onPointerUp(fresh)
+  click()
+  assert.deepEqual(routes,['/rivals?tab=contacts&open=inbox'])
+  assert.deepEqual(sounds,['tap'])
+  assert.equal(entry.isChatDismissed(session.signal),false)
+  assert.deepEqual(positions.chatPosition('owner',session.signal),{x:.25,y:.75})
+})
 
 test('switching rival tabs cancels an unfinished tap or drag, but the next tap still opens chat',t=>{
   const {render,touch,click,session,routes,sounds}=mount(t,{unread:1})
