@@ -1,5 +1,22 @@
 # Lokale Abnahme für Street Rivals
 
+## Persönlicher Runner und Chat im lokalen Designzweig
+
+Für den Offline-Browserlauf auf `experiment/runnit-personal-aero` werden Konten, Zeitlisten, Nachrichten und alle Schreibantworten im Browser simuliert. Ein grüner Lauf belegt die Bedienung mit diesen Daten. Apple, Push, echte Konten und der Server bleiben unberührt.
+
+```sh
+VITE_RUNNIT_PODIUM_ENABLED=true RUNNIT_NATIVE_BACKEND_MODE=offline node scripts/build-native-preview-web.mjs
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-menus
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-chat --bubble
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-inbox
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-contacts.mjs dist /tmp/runnit-kontakte
+```
+
+1. Die Bubble mit dem Finger in die Bildschirmmitte ziehen und loslassen. Ohne Einrasten und ohne den Chat zu öffnen muss sie an dieser Stelle bleiben. Zwischen Home, Karte, Rennen, Rangliste, Rivalen, Profil und den Untermenüs wechseln. Die Bubble erneut verschieben und die App öffnen. Bei Drehung, auf kleinen Geräten und an den Rändern müssen Zahl und Schaltfläche erreichbar bleiben. Während einer Messung, im offenen Chat, beim Tippen und über Dialogen muss die Bubble pausieren. Nach Schließen des Tutorials die letzte Position prüfen.
+2. Im Profil auf die verschobene Bubble tippen. Bei genau einem bestätigten ungelesenen Gespräch muss dieses öffnen, sonst die Kontakte. Nachrichten erst nach sichtbarer Anzeige als gelesen bestätigen. Vorschautext ist freiwillig. Bei Kontowechsel, Verbindungsverlust und Widerruf auf alte Inhalte prüfen.
+3. In der synthetischen 60-m-Rangliste die drei Runner und die Zeiten prüfen. Danach vom eigenen Rang 280 zur Zeit auf Rang 279 springen. Unter Freigaben einen gespeicherten Look teilen und wieder entfernen. Vor einer Aktivierung den SQL-Kandidaten samt Widerruf und Löschung ausschließlich im dafür vorgesehenen isolierten Testschema prüfen.
+4. Beide Creator-Modelle mit den neuen Gesichtern und Haaren im Profil und Replay vergleichen. Auf der Karte Standort, Richtung, Gehen, Laufen, Stillstand, veraltetes GPS und die Rückkehr zur flachen Ansicht prüfen. Synthetische Stadtbilder und simulierte Positionen ersetzen die iPhone-Prüfung vor Ort nicht.
+
 ## Start A finden
 
 Bei einer privaten Strecke mit freier Sicht prüfen, dass vor der Standortfreigabe keine Kompassabfrage erscheint. Außerhalb des Startkreises müssen „DU“, „A“, Luftlinie und Norden sichtbar sein. Bei verweigertem Kompass bleibt Norden oben. Nach Freigabe das Telefon im Stand flach drehen und links, rechts und geradeaus prüfen. Bei ungenauer oder veralteter Position muss die Richtung verschwinden. Abbrechen und den automatischen Wechsel in den Lauf getrennt prüfen.

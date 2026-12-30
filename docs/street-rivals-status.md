@@ -1,10 +1,25 @@
 # RUNNIT Street Rivals · Integration in die reguläre App
 
-Stand 28. Dezember 2026 · Audio nach dem internen Update · `develop`
+Stand 30. Dezember 2026 · interner Korrekturstand auf `develop` · Design separat auf `experiment/runnit-personal-aero`
 
 **Bewertbar sind die Bedienung und das Zusammenspiel der Funktionen mit Testkonten.** Für eine sportlich verbindliche oder öffentlich verfügbare App fehlen insbesondere die Messabnahme auf iPhones, die Integration mit dem echten Konten- und Wertungssystem und die finale Medienproduktion.
 
+## Lokale Designabnahme
+
+Ziel bleibt eine vollständig geprüfte App vor dem externen TestFlight. Die folgenden Änderungen sind lokale Entwürfe. Die Bildfreigabe des Eigentümers steht aus. Die [Offline-Prüfung](street-qa.md#persönlicher-runner-und-chat-im-lokalen-designzweig) verwendet simulierte Konten und Positionen.
+
+- Die Chat-Bubble ist in jedem angemeldeten Menü frei verschiebbar. Ihre relative Position bleibt pro Konto auf dem Gerät erhalten. Zahl und freiwillige Kurzvorschau stammen aus dem Postfach. Der direkte Sprung prüft die aktuelle Verbindung zum Kontakt. Ohne passendes Porträt erscheint das Chatsymbol. Keine Push-Benachrichtigungen.
+- Das Podest zeigt freigegebene Looks und den eigenen Runner. Die eigene Zeile bleibt auch auf Rang 280 erreichbar. Der Pfeil vergleicht bestätigte Abrufe derselben Liste in dieser Sitzung. Die mehrseitige Abfrage und die separate Look-Freigabe bleiben mit `VITE_RUNNIT_PODIUM_ENABLED` standardmäßig aus. Ältere Server liefern weiter ihre begrenzte Liste. Große Ranglisten brauchen noch einen Laufzeittest.
+- Der Creator bietet je Modell neun Gesichter und zehn Frisuren. Die persönliche Darstellung in der 3D-Ansicht und im Replay verwendet dieselben Optionen. Die vereinfachte Darstellung ohne 3D nähert neue Gesichtsformen mit vorhandenen Vorlagen an.
+- Die Karte zeigt helle Glastürme auf vorhandenen Gebäudegrundrissen, einen persönlichen Standort-Runner und eine flache Ansicht. Zur Abnahme stehen Richtung, Bewegung, Akkulast und Orientierung an Start A am echten Gerät aus.
+
+Für Podest, Vorschautext und zusätzliche private Replay-Optionen liegen SQL-Kandidaten vor. Noch keine Ausführung der neuen Datenbanktests im isolierten Gesamtschema, keine Aktivierung und keine Änderung realer Konten.
+
 ## Internes Update nach 1490
+
+[1499](https://github.com/Tokioace/Runnit/actions/runs/52743056993) erhielt keinen macOS-Runner. [1500](https://github.com/Tokioace/Runnit/actions/runs/52745893309) hat am 30.12.2026 um 12:13 UTC RUNNIT 1.1 (1500) für `app.runnit.ios` erfolgreich signiert und hochgeladen. Die einzige Apple-Warnung 90725 betrifft das ab April 2027 erforderliche iOS-27-SDK. Apple-Verarbeitung, Sichtbarkeit in der internen Gruppe und die Prüfung auf dem iPhone sind offen.
+
+[PR #917](https://github.com/Tokioace/Runnit/pull/917) enthält die Korrekturen für Start A, Diagnoseexport, Absage über Karte und Liste sowie Audio. [PR #918](https://github.com/Tokioace/Runnit/pull/918) aktualisiert die betroffenen iOS-Buildabhängigkeiten. Auf `develop` wurden beide bis `c6266bfd` integriert. Die vier Designbereiche sind separat.
 
 Beim Warten auf Start A zeigt die App Entfernung und Richtung aus dem letzten gültigen GPS-Punkt. Die Darstellung ist zunächst nach Norden ausgerichtet. Erst nach Antippen und bei zuverlässiger absoluter Ausrichtung zeigt sie einen Drehhinweis. Die Startregel bleibt unverändert. Simulierte Tests ersetzen keine Kompassprüfung am Gerät.
 

@@ -1,22 +1,24 @@
 # RUNNIT · Verbindliche Übergabe für die einzige iOS-Beta
 
-Stand 28.12.2026 · [PR #914](https://github.com/Tokioace/Runnit/pull/914) in `develop` integriert · Audio nach TestFlight 1.1 (1490)
+Stand 30.12.2026 · interner Upload 1.1 (1500) · separate lokale Designabnahme
 
 ## Jetzt einsteigen
 
 Neuere Entscheidungen des Eigentümers haben Vorrang. Dieser Einstieg ersetzt frühere Reihenfolgen und Fortschrittsmeldungen. Die bisherigen detaillierten Regeln, Prüfmatrizen und Messnachweise bleiben im [Archiv bis V171](docs/archive/agents-2026-12-13-v171.md) erhalten. Nur die für die Aufgabe benötigten Abschnitte nachlesen. Den aktuellen Stand laufend hier und in [Street Rivals](docs/street-rivals-status.md) aktualisieren. Keine parallelen Schlachtpläne.
 
 - Die ursprüngliche [verbindliche Produktvision](https://github.com/Tokioace/Runnit/blob/791291a45eaebbe094c0743c5c52087537871a88/RUNNIT-MASTER-PROMPT.md) aus `docs/runnit-next-gen-master-prompt` vollständig lesen. Ergänzend gilt der [Entwicklungsauftrag](docs/next-gen-master-prompt.md). Die damalige Beschränkung auf eine Webkopie ist durch den Auftrag zur Integration in die bestehende iOS-App überholt.
-- Letzter bestätigter Apple-Upload [Workflow 1490](https://github.com/Tokioace/Runnit/actions/runs/52231558113) von `bf4be25b`, RUNNIT 1.1 (1490), `app.runnit.ios`. Das Update auf einem iPhone gelang laut Rückmeldung mit erhaltenen Daten. Das belegt keine allgemeine Verfügbarkeit.
-- GitHub-Basis `develop` bei `bf4be25b` (#916), `main` bei `0b03b406`. Beide vor Arbeit erneut abgleichen. Keine direkte Übernahme von main über einen alten Checkout. #888 und #465 kollidieren mit develop. Vorhandene Orientierungsexporte (#890, #891, #899) und das Layout aus #466 vor jeder Übernahme prüfen. Keine alte Änderung blind erneut anwenden. Alle fünf lokalen Art-Stränge sind patchgleich in der gemeinsamen Historie enthalten.
+- Letzter bestätigter Apple-Upload [Workflow 1500](https://github.com/Tokioace/Runnit/actions/runs/52745893309) von `c6266bfd`, RUNNIT 1.1 (1500), `app.runnit.ios`. Signierung und Upload erfolgreich. Apple-Verarbeitung und Installation auf dem iPhone offen. Die Rückmeldung zum gelungenen Update mit erhaltenen Daten betrifft 1490.
+- GitHub-Basis `develop` bei `c6266bfd` (#918 nach #917), letzter dokumentierter Stand von `main` bei `0b03b406`. Beide vor Arbeit erneut abgleichen. Keine direkte Übernahme von main über einen alten Checkout. #888 und #465 kollidieren mit develop. Vorhandene Orientierungsexporte (#890, #891, #899) und das Layout aus #466 vor jeder Übernahme prüfen. Keine alte Änderung blind erneut anwenden. Alle fünf lokalen Art-Stränge sind patchgleich in der gemeinsamen Historie enthalten.
 - V172 Webcode `ab542e0b`, iOS-Vorbereitung `d7d1773f`. [CI 962](https://github.com/Tokioace/Runnit/actions/runs/49171097358) hat ein Offline-Projekt erzeugt und synthetische Swift-Tests ausgeführt. Kein IPA, kein Apple-Upload. Die CodeQL-Befunde dieses Zwischenstands wurden in `b6be9a71` und `cdd9649b` nachbearbeitet. In [CI 963](https://github.com/Tokioace/Runnit/actions/runs/49171893646) waren Projektvorbereitung und synthetische Swift-Tests erneut erfolgreich. Der aktuelle PR-Head und seine Checks sind maßgeblich.
 - Vor der nächsten Änderung den offenen Entwurf samt Annotationen prüfen. Gescheiterte Checks zuerst im selben Zweig korrigieren. Bei grünem Stand sofort den folgenden Integrationsschritt im Zweig umsetzen.
 
 ## Nächster verbindlicher Schritt
 
-Für die interne Folgeversion von 1490 die [Startsuche](docs/street-qa.md#start-a-finden), Absage, Diagnose und Audio auf dem iPhone prüfen. Der Auftrag gilt für ein internes TestFlight-Update. Keine externe Verteilung oder Änderung von Testergruppen.
+Für 1500 die [Startsuche](docs/street-qa.md#start-a-finden), Absage auf Karte und Liste, Diagnoseexport und Audio auf dem iPhone prüfen. Der interne Upload ist erfolgt. Keine externe Verteilung oder Änderung von Testergruppen.
 
-Nach dem Update blieben Intro-Musik, Sprecher, Starttaste und Countdown auf einem iPhone stumm. Die Menümusik funktioniert laut korrigierter Rückmeldung. Für die [Audioprüfung](docs/street-qa.md#ton-nach-dem-testflight-update) die eingebetteten Dateien, die Wiedergabe und die Stummschaltung getrennt prüfen. Der nächste interne Upload ist für den gemeinsamen Prüfstand beauftragt. Die bestehende Beta, Testgruppen und `main` unverändert lassen.
+Der Nutzer möchte für den externen TestFlight alle neun Bereiche einschließlich iPhone- und Feldtests abnehmen. Aktuell haben Rangliste, Karte, Creator und Chat mit dem persönlichen Runner Priorität. Den [lokalen Designstand](docs/street-rivals-status.md#lokale-designabnahme) auf `experiment/runnit-personal-aero` mit echten Bildschirmaufnahmen zur Freigabe zeigen. Die Chat-Bubble muss in jedem angemeldeten Menü frei verschiebbar sein. Externen Test erst nach ausdrücklicher Freigabe starten.
+
+Nach dem Update auf 1490 blieben Intro-Musik, Sprecher, Starttaste und Countdown auf einem iPhone stumm. Die Menümusik funktioniert laut korrigierter Rückmeldung. Für die [Audioprüfung](docs/street-qa.md#ton-nach-dem-testflight-update) die eingebetteten Dateien, die Wiedergabe und die Stummschaltung getrennt prüfen. Die bestehende Beta, Testgruppen und `main` unverändert lassen.
 
 Der [Simulatorlauf 1480](https://github.com/Tokioace/Runnit/actions/runs/52178903666) auf `798b3ca4` bestätigte das Offline-Update aus 951 einschließlich Testsitzung, 75-m-Archiv und Abmeldung. Die neun Aufnahmen aus den beiden Diagnosepaketen wurden geprüft. [Wiederaufnahme nach verlorener Zielantwort](docs/street-qa.md#anzeige-der-zielbestätigung-aus-951) zusätzlich mit der 60-m-Serverabfrage prüfen. Für den signierten Test auf dem iPhone müssen die bisherige Installation, das Konto und die gespeicherten Läufe erhalten bleiben. Der Simulatorlauf belegt weder die Signatur noch die Verteilung von 1.1.
 
