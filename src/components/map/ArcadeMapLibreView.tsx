@@ -1,3 +1,5 @@
+import { addEventBeacon } from './eventBeacon';
+import { createEventCamera } from '../../lib/eventCamera';
 import MapRunner from './MapRunner';
 import type { MapStride } from '../../lib/mapRunnerMotion';
 import { isSprintDistance } from '../../lib/sprintDistance';
@@ -202,6 +204,7 @@ function markerElement(kind: 'gps' | 'runner' | 'run', color: string, isDemo = f
   el.dataset.baseLabel = label;
   if (kind !== 'gps') el.appendChild(markerGlyph(kind));
   else { el.tabIndex = -1; el.setAttribute('role','img'); }
+  if (kind === 'run' && !isDemo) addEventBeacon(el);
   return el;
 }
 
@@ -233,9 +236,15 @@ function detailElement(run: ArcadeVectorRun, onJoin: () => void, onCancel: () =>
   const distance = run.distanceAwayMeters;
   const distanceText = distance == null || !Number.isFinite(distance) ? 'Entfernung nicht verfügbar' :
     distance >= 1000 ? (distance / 1000).toFixed(1).replace('.', ',') + ' km entfernt' : Math.round(distance) + ' m entfernt';
-  addLine('⌖ ' + distanceText);
-  if (isSprintDistance(run.distanceMeters)) addLine('♧ 1/2 · ' + run.distanceMeters + ' m · ' + (run.hostUsername ? '@'+run.hostUsername : 'Ein Platz frei'));
-  else addLine('Sage das offene Duell ab, um ein neues zu starten.');
+  if (isSprintDistance(run.distanceMeters)) {
+    const sprint = document.createElement('span');
+    sprint.textContent = run.distanceMeters + ' m';
+    title.append(' ', sprint);
+    addLine((run.hostUsername ? '@' + run.hostUsername + ' · ' : '') + '1/2 · ' + distanceText, 'event-runner');
+  } else {
+    addLine(distanceText);
+    addLine('Sage das offene Duell ab, um ein neues zu starten.');
+  }
   if (run.isDemo) addLine('DEMO · FIKTIVER GEGNER', 'runnit-gl-demo-status');
   if (run.isOwn) addLine('DEIN OFFENES RENNEN', 'runnit-gl-own-status');
   // One server-authoritative mini countdown for BOTH own and foreign races.
@@ -281,6 +290,7 @@ export default function ArcadeMapLibreView({
   const mapRef = useRef<GLMap | null>(null);
   const gpsMarkerRef = useRef<Marker | null>(null);
   const [runnerAnchor,setRunnerAnchor] = useState<HTMLButtonElement>();
+  const eventCameraRef = useRef<ReturnType<typeof createEventCamera>>();
   const activeRunPopupRef = useRef<Popup | null>(null);
   const hostPopupRef = useRef<Popup | null>(null);
   const hostSelectionMarkerRef = useRef<Marker | null>(null);
@@ -523,6 +533,13 @@ export default function ArcadeMapLibreView({
     const requested = previousRecenter.current !== recenterTick;
     // A locate tap replaces the watch. Center on an existing position now
     // and follow the first incoming fix once, unless the user has panned.
+    if (!requested && (eventCameraRef.current?.flying || activeRunPopupRef.current)) {
+      recenterDeadline.current = 0;
+      if (pin && finiteCoords(pin)) firstGPS.current = true;
+      if (ipCoords && finiteCoords(ipCoords)) firstIP.current = true;
+      return;
+    }
+    if (requested) eventCameraRef.current?.cancel();
     const followFix = !requested && performance.now() < recenterDeadline.current;
     if (requested) recenterDeadline.current = performance.now() + 20000;
     if (pin && finiteCoords(pin)) {
@@ -642,6 +659,7 @@ export default function ArcadeMapLibreView({
       const button = shell.firstElementChild as HTMLElement | null;
       if (button) {
         button.style.transform = 'scale(' + scale + ')';
+        if (button.classList.contains('event-beacon')) button.style.setProperty('--event-zoom', String(scale));
         button.style.pointerEvents = opacity >= 0.8 ? 'auto' : 'none';
       }
     };
@@ -999,7 +1017,7 @@ export default function ArcadeMapLibreView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, playerMarkerKey]);
 
-  // Pink race pins own a geographically anchored popup for exactly THAT run.
+  // Event beacons own a geographically anchored popup for exactly THAT run.
   // Unlike the previous combined effect, GPS updates do not destroy or move it.
   useEffect(() => {
     const map = mapRef.current;
@@ -1008,7 +1026,10 @@ export default function ArcadeMapLibreView({
     const current = () => active && mapRef.current === map && latestViewRef.current === 'map';
     const markers: Marker[] = [];
     const visibleMarkers: Array<{ id: string; marker: Marker; point: MapCoordinate; isDemo: boolean; isOwn: boolean }> = [];
+    const camera = createEventCamera(map);
+    eventCameraRef.current = camera;
     const closePopup = () => {
+      camera.cancel();
       activeRunPopupRef.current?.remove();
       activeRunPopupRef.current = null;
     };
@@ -1030,29 +1051,12 @@ export default function ArcadeMapLibreView({
       markers.push(marker);
       visibleMarkers.push({ id: originalRun.id, marker, point: originalRun.location, isDemo: originalRun.isDemo, isOwn: originalRun.isOwn });
 
-      el.addEventListener('click', (event) => {
-        // Prevent MapLibre's background-click handler from instantly closing it.
-        event.preventDefault();
-        event.stopPropagation();
+      const openDetails = (back?: () => void) => {
         if (!current()) return;
-
-        const groupCount = Number(el.dataset.groupCount || '0');
-        if (groupCount > 1) {
-          // Keep geographic anchors intact. Reveal individual flags with zoom;
-          // exact coordinate duplicates open the searchable list at street scale.
-          if (map.getZoom() < 17.2) {
-            map.easeTo({
-              center: eventPopupLngLat(originalRun),
-              zoom: Math.min(map.getZoom() + 1.7, 18),
-              duration: 340,
-            });
-          } else {
-            callbacks.current.onOpenRunGroup();
-          }
-          return;
-        }
         const selectedRun = liveRunsRef.current.find(run => run.id === originalRun.id);
-        if (!selectedRun || !finiteCoords(selectedRun.location)) return;
+        if (!selectedRun || !finiteCoords(selectedRun.location) ||
+            selectedRun.location.lat !== originalRun.location.lat || selectedRun.location.lng !== originalRun.location.lng ||
+            selectedRun.isDemo !== originalRun.isDemo || selectedRun.isOwn !== originalRun.isOwn) return;
         // Do not briefly expose a join action on a race whose server deadline
         // has already passed but whose status-change event is still in flight.
         if (!selectedRun.isDemo && selectedRun.expiresAt &&
@@ -1094,9 +1098,9 @@ export default function ArcadeMapLibreView({
         const expiryBox = detail.querySelector<HTMLElement>('.runnit-gl-run-expiry');
         const action = detail.querySelector<HTMLButtonElement>('.runnit-gl-run-cta');
         const popup = new Popup({
-          className: 'runnit-gl-race-popup' + (selectedRun.isOwn ? ' is-own-popup' : ''),
+          className: 'runnit-gl-race-popup' + (selectedRun.isOwn ? ' is-own-popup' : '') + (back ? ' event-landing' : ''),
           maxWidth: selectedRun.isOwn ? '242px' : '290px',
-          offset: 23,
+          offset: back ? 78 : 23,
           closeButton: true,
           closeOnClick: false,
           closeOnMove: false,
@@ -1125,15 +1129,25 @@ export default function ArcadeMapLibreView({
           if (!document.hidden) updatePopupClock();
         };
         popup.setPadding({ top: 190, right: 18, bottom: 155, left: 18 });
+        let returnOnClose = false;
         popup.on('close', () => {
+          el.classList.remove('is-viewing');
           if (expiryInterval !== null) window.clearInterval(expiryInterval);
           expiryInterval = null;
           document.removeEventListener('visibilitychange', onPageVisible);
           if (activeRunPopupRef.current !== popup) return;
           activeRunPopupRef.current = null;
           if (mapRef.current === map) setPopupVisible(false);
+          if (returnOnClose && current()) back?.();
         });
         popup.addTo(map);
+        if (back) {
+          el.classList.add('is-viewing');
+          const close = popup.getElement().querySelector<HTMLButtonElement>('.maplibregl-popup-close-button');
+          close?.setAttribute('aria-label', 'Event schließen und zur vorherigen Ansicht zurückkehren');
+          // MapLibre also fires close on expiry, cleanup and data updates.
+          close?.addEventListener('click', () => { returnOnClose = true; }, {capture: true});
+        }
         activeRunPopupRef.current = popup;
         setPopupVisible(true);
         callbacks.current.onSelectRun(selectedRun.id);
@@ -1143,7 +1157,7 @@ export default function ArcadeMapLibreView({
           document.addEventListener('visibilitychange', onPageVisible);
           updatePopupClock();
         }
-        if (!popupCurrent()) return;
+        if (!popupCurrent() || back) return;
 
         // Leave room ABOVE the event for the entire detail card and BELOW it
         // for the bottom dock. Never pan towards the runner's GPS position.
@@ -1159,12 +1173,48 @@ export default function ArcadeMapLibreView({
             point.x < 35 || point.x > clientWidth - 35) {
           map.easeTo({ center: eventPosition, offset: [0, targetY - clientHeight / 2], duration: 260 });
         }
+      };
+      el.addEventListener('click', (event) => {
+        // Prevent MapLibre's background-click handler from instantly closing it.
+        event.preventDefault();
+        event.stopPropagation();
+        if (!current()) return;
+
+        if (el.classList.contains('is-approaching') || el.classList.contains('is-viewing')) return;
+        const groupCount = Number(el.dataset.groupCount || '0');
+        if (groupCount > 1) {
+          camera.cancel();
+          // Keep geographic anchors intact. Reveal individual flags with zoom;
+          // exact coordinate duplicates open the searchable list at street scale.
+          if (map.getZoom() < 17.2) {
+            map.easeTo({
+              center: eventPopupLngLat(originalRun),
+              zoom: Math.min(map.getZoom() + 1.7, 18),
+              duration: 340,
+            });
+          } else {
+            callbacks.current.onOpenRunGroup();
+          }
+          return;
+        }
+        const run = liveRunsRef.current.find(item => item.id === originalRun.id);
+        if (!run || !finiteCoords(run.location)) return;
+        if (run.isDemo || (run.expiresAt && !openEventMsLeft(run.expiresAt))) {
+          openDetails();
+          return;
+        }
+        closePopup();
+        hostPopupRef.current?.remove();
+        hostPopupRef.current = null;
+        recenterDeadline.current = 0;
+        camera.visit(eventPopupLngLat(run), el, openDetails);
       });
     }
     visibleRunsRef.current = visibleMarkers;
     refreshVisiblePins();
     return () => {
       active = false;
+      if (eventCameraRef.current === camera) eventCameraRef.current = undefined;
       visibleRunsRef.current = [];
       map.off('click', onMapBackgroundClick);
       closePopup();
@@ -1176,6 +1226,7 @@ export default function ArcadeMapLibreView({
 
   useEffect(() => {
     if (view === 'list') {
+      eventCameraRef.current?.cancel();
       activeRunPopupRef.current?.remove();
       activeRunPopupRef.current = null;
       hostPopupRef.current?.remove();

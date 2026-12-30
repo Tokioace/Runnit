@@ -390,3 +390,90 @@
   padding:4px 8px; font:italic 850 12px/1 var(--aero-font,system-ui);letter-spacing:.04em;
   border-radius:12px; background:#003c89;color:white; border:1px solid #fff; box-shadow:0 2px 5px #00336363;
 }
+
+/* Only the card travels on arrival. MapLibre owns the outer anchor and
+   the live countdown can update without replaying the entrance. */
+.runnit-map-arcade .maplibregl-popup.runnit-gl-race-popup.event-landing .maplibregl-popup-content {
+  color: #fff;
+  padding: 9px;
+  border: 1.5px solid #d6fcff;
+  border-radius: 23px;
+  background:
+    linear-gradient(167deg, #ddfbff5c, transparent 26%),
+    radial-gradient(ellipse at 92% -20%, #14b6fd 0%, transparent 52%),
+    linear-gradient(166deg, #075e95, #032c56 40%, #031e42 78%, #005884);
+  box-shadow: inset 0 2px 3px #ffffffad, inset 0 -2px 5px #1bbcff8c,
+    0 1px 0 1px #034678, 0 8px 18px #01174169;
+}
+.runnit-map-arcade .event-landing .maplibregl-popup-close-button {
+  top: 8px;
+  right: 8px;
+  width: 40px;
+  height: 40px;
+  font: 400 26px/1 system-ui,sans-serif;
+  border-radius: 50%;
+  border: 1px solid #b5edff;
+  background: linear-gradient(#226893, #032951 70%, #09669b);
+  box-shadow: inset 0 2px 4px #bdf5ff99, 0 2px 4px #001c3d66;
+}
+.runnit-map-arcade .event-landing .runnit-gl-run-details {
+  padding: 3px;
+  font-family: var(--aero-font,system-ui),sans-serif;
+}
+.runnit-map-arcade .event-landing .runnit-gl-run-details .runnit-gl-run-title {
+  margin: 0 42px 6px 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 22px;
+  line-height: 1.4;
+  text-shadow: 0 2px 2px #001f45;
+  letter-spacing: -.025em;
+}
+.runnit-map-arcade .event-landing .runnit-gl-run-title span {
+  padding: 2px 9px;
+  color: #062342;
+  border-radius: 13px 5px;
+  background: linear-gradient(#faffcd, #bcfc02 75%, #a9e321);
+  box-shadow: 0 2px 4px #00173055, inset 0 1px white;
+  font-size: 16px;
+  text-shadow: none;
+  white-space: nowrap;
+}
+.runnit-map-arcade .event-landing .runnit-gl-run-details .event-runner {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+.runnit-map-arcade .event-landing .runnit-gl-run-expiry {
+  border-radius: 14px;
+}
+.runnit-map-arcade .event-landing .runnit-gl-run-expiry > span {
+  font-size: 11px;
+}
+.runnit-map-arcade .event-landing .runnit-gl-run-expiry > time {
+  font-size: 21px;
+}
+.runnit-map-arcade .event-landing .runnit-gl-run-details .runnit-gl-run-cta {
+  min-height: 46px;
+  font-size: 16px;
+  border-radius: 15px;
+  box-shadow: inset 0 3px 4px #ffffffcc, inset 0 -3px 5px #00144044, 0 2px 4px #001633;
+}
+.runnit-map-arcade .event-landing .runnit-gl-run-cta:disabled {
+  color: #e6f4ff;
+  border-color: #9abdd1;
+  background: #315774;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .event-landing .maplibregl-popup-content {
+    transform-origin: 50% 95%;
+    animation: runnit-event-arrive .32s cubic-bezier(.15,.83,.31,1.08) both;
+  }
+}
+@keyframes runnit-event-arrive {
+  from { opacity: 0; transform: translateY(22px) scale(.93) }
+  to { opacity: 1; transform: translateY(0) scale(1) }
+}

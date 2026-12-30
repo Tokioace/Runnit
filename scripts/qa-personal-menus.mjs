@@ -11,6 +11,7 @@ const savedLook=process.argv.includes('--look')
 const medals=process.argv.includes('--medals')
 const turning=process.argv.includes('--turn')
 const eventFlight=process.argv.includes('--event')
+const still=eventFlight && process.argv.includes('--still')
 const alley=eventFlight||turning||process.argv.includes('--alley')
 const root=resolve(process.argv[2]||'dist')
 const out=resolve(process.argv[3])
@@ -29,7 +30,7 @@ const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try {
   const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,
-    reducedMotion:turning||eventFlight?'no-preference':'reduce',serviceWorkers:'block',deviceScaleFactor:medals?3:turning?1.5:alley||savedLook?2:1})
+    reducedMotion:turning||(eventFlight&&!still)?'no-preference':'reduce',serviceWorkers:'block',deviceScaleFactor:medals?3:turning?1.5:alley||savedLook?2:1})
   const page=await context.newPage()
   page.setDefaultTimeout(eventFlight?90000:25000)
   let published=null,own=2,navigationOnly=false
@@ -375,6 +376,11 @@ try {
       })
       assert.ok(Math.hypot(before[0]-before[2],before[1]-before[3])>70)
       assert.equal(await popup.count(),0)
+      if(still)await flag.evaluate(button=>{
+        button.addEventListener('click',()=>{
+          window.qaInstant=!!document.querySelector('.runnit-gl-race-popup')
+        },{once:true})
+      })
       await flag.tap()
       await popup.waitFor()
       await capture('event-open')
@@ -383,7 +389,10 @@ try {
         return {flight:window.qaFlight.flight,at:window.qaFlight.read()}
       })
       console.log('Flight',flight,'event pixels',before.slice(0,2),at.slice(0,2))
-      assert.ok(flight.approach && !flight.early && flight.arrival-flight.approach>500)
+      if(still){
+        assert.ok(await page.evaluate(()=>window.qaInstant),'Reduced motion must open the event on the same click')
+        assert.equal(await popup.evaluate(el=>el.getAnimations({subtree:true}).length),0)
+      }else assert.ok(flight.approach && !flight.early && flight.arrival-flight.approach>500)
       assert.ok(Math.abs(at[0]-195)<3 && Math.abs(at[0]-before[0])>50)
       assert.ok(await flag.evaluate(el=>el.classList.contains('is-viewing') && !el.classList.contains('is-approaching')))
       const details=await popup.innerText()
