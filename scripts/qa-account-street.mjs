@@ -3354,7 +3354,8 @@ try {
   assert.equal(records.status(),200)
   await page.locator('.account-rankings .soc-open-cup').getByText('Noch keine öffentliche Zeit über 100 m.',{exact:true}).waitFor()
   await page.locator('.account-rankings').getByRole('button',{name:'100 m',pressed:true}).waitFor()
-  assert.equal(await page.locator('.account-rankings a.ranking-duel').getAttribute('href'),'/map?distance=100')
+  await page.locator('.account-rankings .ranking-more summary').tap()
+  assert.equal(await page.getByRole('link',{name:'1v1 · 100 Meter – Duellkarte öffnen',exact:true}).getAttribute('href'),'/map?distance=100')
   // Only a rounded search point may leave the picker. Consent to load the
   // map and inspection on site are separate from creating the local draft.
   await page.goto(origin+'/races?distance=60&mode=solo')

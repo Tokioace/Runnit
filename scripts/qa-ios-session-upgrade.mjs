@@ -314,7 +314,10 @@ try{
           assert.equal(await board.locator('.soc-tabs button[aria-pressed=true]').textContent(),'60 m')
           assert.equal(await board.locator('.soc-line[data-rank] bdi').textContent(),'NeonRush')
           assert.equal(await board.locator('.soc-line[data-rank] strong').textContent(),'8,42 s')
-          assert.equal(await board.locator('.ranking-tools a,.soc-board-lock').count(),4)
+          assert.ok(await board.locator('.ranking-more:not([open]) > summary').isVisible())
+          assert.equal(await board.locator('.ranking-tools a').count(),4)
+          assert.ok(await board.locator('.ranking-tools').isHidden())
+          assert.ok(await board.locator('.soc-board-lock').isVisible())
           assert.doesNotMatch(await board.innerText(),/AeroPilot|Dein Rang|75 m/)
         }
         if(label==='account-profile')await checkTimes(page)

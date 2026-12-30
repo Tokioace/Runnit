@@ -11,7 +11,8 @@ import { assertOfflineAccount, hasFullBoard, rankingConsentReads } from './ios-c
 
 const accountId='00000000-0000-4000-8000-000000000953';
 const privacyPath='/profile?classic=1&privacy=ranking&distance=60';
-const privacyLink=()=>ready('.ranking-tools a[href="'+privacyPath+'"]');
+const rankingOptions=()=>ready('.ranking-more:not([open]) > summary');
+const privacyLink=()=>ready('.ranking-more[open] .ranking-tools a[href="'+privacyPath+'"]');
 const key='sb-runnit-preview-auth-token';
 type Bridge=Parameters<typeof runPreviewSmoke>[0];
 type Surface='account-verify'|'account-home'|'account-sprint'|'account-routes'|'account-rankings'|'account-profile'|'account-creator'|'account-exit';
@@ -215,7 +216,8 @@ export async function startAccountSmoke():Promise<void>{
         board.querySelectorAll('.soc-row').length===1 && row.querySelector('bdi')?.textContent==='NeonRush' &&
         row.querySelector('strong')?.textContent==='8,42 s' &&
         !board.querySelector('.soc-earned,.soc-standing,.soc-match,.ranking-retry,.soc-rank-loading') &&
-        !board.textContent?.includes('AeroPilot') && !!privacyLink() &&
+        !board.textContent?.includes('AeroPilot') && !!rankingOptions() &&
+        board.querySelectorAll('.ranking-tools a').length===4 &&
         !!ready('.soc-results a.soc-board-lock[href="'+privacyPath+'"]');
     }
     if(surface==='account-creator'){
@@ -362,6 +364,7 @@ export async function startAccountSmoke():Promise<void>{
   await marker('account-rankings');
   // Absence from the board cannot prove privacy. Read the actual setting
   // through the restored account's UI without changing its publication choice.
+  (await until(rankingOptions)).click();
   const privacy=await until(privacyLink);
   const priorReads=rankingConsentReads();
   privacy.click();

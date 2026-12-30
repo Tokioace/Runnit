@@ -897,12 +897,15 @@ async function checkGuestDuel(page,origin,capture,session) {
     empty=state==='empty'
     await page.goto(origin+'/leaderboard?distance=60&invite=discard')
     await page.locator(empty?'.soc-unclaimed':'.soc-row').first().waitFor()
+    const options=page.locator('.ranking-more summary')
+    await options.tap()
     const action=page.locator(empty?'.soc-unclaimed a':'.ranking-duel')
     const next='/login?next=%2Fmap%3Fdistance%3D60'
     assert.equal(await action.getAttribute('href'),next)
     const rankingLogin=page.getByRole('link',{name:'Ranglisten-Login',exact:true})
     assert.equal(await rankingLogin.getAttribute('href'),'/login?next=%2Fleaderboard%3Fdistance%3D60')
     await capture('guest-'+state)
+    if(empty)await options.tap()
     await action.tap()
     await page.waitForURL(origin+next)
     assert.deepEqual(await page.evaluate(()=>window.qaMapWatches()),[])
@@ -1054,11 +1057,14 @@ async function main(){
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),scene+' overflow at '+width)
         if(scene==='guest-empty'||scene==='guest-listed'){
           assert.ok(await page.getByRole('link',{name:'Ranglisten-Login',exact:true}).evaluate(el=>{
-            const row=el.parentElement
-            const r=el.getBoundingClientRect()
-            return r.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
-              [...row.children].every(link=>Math.abs(link.getBoundingClientRect().y-r.y)<2)
-          }),'Both login destinations must fit alongside the records link')
+            const links=[...el.closest('.ranking-tools').querySelectorAll('a')]
+            return links.length===4 && links.every(link=>{
+              const r=link.getBoundingClientRect()
+              return r.height>=44 && link.scrollWidth<=link.clientWidth+1 &&
+                r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight &&
+                link.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+            })
+          }),'Both login destinations, records and routes must be reachable in the open menu')
         }
         if(['map-poor','map-stale','map-ready'].includes(scene)){
           // Check both sizes after layout. Even with weak GPS a runner
