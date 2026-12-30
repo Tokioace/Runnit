@@ -42,6 +42,14 @@ STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-ersatz-netz --replace --reconnect
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-gasse --alley
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-strassen --street-names
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-kamera --street-names --follow --day
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-tore --editor-map --guidance --lights --night
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-himmel --sky --quarters --sunrise
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-wetter --weather --quarters --quarter
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-gelaende --relief --quarters --night
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-gewitter --traffic --quarters --night
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-film --traffic --film --quarters --night
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-route-approach.mjs dist /tmp/runnit-anlauf --compact --day
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-planen --editor-map
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-planen-klein --editor-map --compact
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-gps-kreis --street-names --guidance
@@ -142,6 +150,12 @@ Beim Eintreffen einer Nachricht im Profil bleiben Level, XP, Bestzeit und der Cr
 62. Mit `--street-names --guidance` einen simulierten Standort mit ±12 m in 3D, gedreht und flach prüfen. Der Bodenkreis liegt mittig am GPS-Punkt, ist in der Schräge verkürzt und in 2D rund. In 2D um 12 Pixel schieben. Mindestens zwei freie Schriftzüge müssen sich mit der Straße verschieben und beim Loslassen dort bleiben. Weiterhin jeden Namen höchstens einmal anzeigen.
 63. Mit `--editor-map --guidance` eine breite manuelle Strecke anlegen und umkehren. Die Pfeile müssen die Richtung wechseln. A, B und die Kartenwerkzeuge müssen erreichbar bleiben. Die Chatblase auf den Pfeil ziehen und loslassen. Ein verdeckter Pfeil muss ausweichen oder verschwinden. Gleich danach muss der erste Tipp auf den 3D-Schalter in die flache Karte wechseln. Es bleibt bei einer expliziten Standortabfrage.
 64. Auf dem iPhone mit echten Straßen wiederholen. Auch eine kurvige Strecke, denselben Hin- und Rückweg und einen schwachen GPS-Empfang prüfen. Ein abgelaufener Standort darf keinen Genauigkeitskreis behalten. Den Kreis nicht als Aussage über die gemessene Sprintdistanz werten.
+65. Mit `--follow` langsame Bewegung, manuelles Schwenken und erneutes Zentrieren nachstellen. Mit `--lights` beide Glastore, Richtungstausch, Lichtspur und flache Ansicht prüfen. Den Anlauf bei 320 und 390 Pixeln gemäß [Start A finden](#start-a-finden) wiederholen.
+66. Mit `--quarters --sky` und jeweils `--day`, `--sunrise`, `--sunset`, `--night` oder `--quarter` dieselben Teststraßen rendern. Anzeigen von Sonne, Mondphase und Sternen sowie Licht an Fassaden, Ufer und Straßen vergleichen. Die Autos bewegen sich nur in der geneigten Detailkarte. Bei reduzierter Bewegung muss die Szene ruhig bleiben.
+67. Mit `--weather` alle acht simulierten Wetterlagen durchlaufen. Vor Einwilligung keine Abfrage. In der Anfrage ausschließlich gerundete Ortsdaten ohne Konto, Cookie oder Referrer. Bei bedecktem Himmel keine Himmelskörper. Mit `--traffic` laufende Fluganimationen und den stummen Blitz prüfen. Auf dem Gerät zusätzlich Bildrate, Hintergrund, Schließen, Kartenwechsel und die Einstellung „Bewegung reduzieren“ prüfen.
+68. Mit `--relief` die im Browser dekodierten Höhen der synthetischen Testkacheln und die Rückkehr zur flachen Karte prüfen. Auf dem iPhone die Geländeoption separat aktivieren. An einer bekannten Steigung, in Seenähe und an der Küste die Bodenhöhe, Wassergrenzen, Gebäude, GPS und Tore prüfen. Die Höhendaten dürfen keine Zeitmessung oder Wertung verändern. Bei Ausfall der Höhenquelle müssen Straßen und Runner verfügbar bleiben.
+69. Dieselbe Szene mit `--sky --quarters --day` und `--sky --quarters --night` ansehen. Mit zusätzlichem `--neon` ein zweites Outfit prüfen. Modell, Kleidung, Schuhe und Farben müssen erhalten bleiben. Nachts leuchten die vorhandenen Textilfarben ohne zusätzliche Bänder. Die Freigabe von Fotos bleibt beim Nutzer.
+70. `--traffic --film` braucht Chromium und ffmpeg. In einem leeren Ausgabeordner starten. Der Export setzt die tatsächlichen Animationen der Testkarte für sechs Sekunden auf je 60 Zeitpunkte pro Sekunde und prüft 360 unterschiedliche Fahrzeugpositionen. Die MP4 enthält keine Tonspur. Für die Laufzeitmessung auf dem iPhone durch zwei Viertel gehen, die Karte drehen und wieder zentrieren. Bildrate, Wärmeentwicklung und Übergänge an Straßen- und Kachelgrenzen prüfen.
 
 Für Standardansicht, Ortswahl und Scrollgriff jeweils das zuletzt erstellte Paket verwenden. Die folgenden Befehle in einem separaten Arbeitsverzeichnis mit unverändertem Lockfile ausführen.
 
@@ -188,7 +202,9 @@ Die Rückmeldung bezieht sich auf diese vier Abläufe. Die Messgenauigkeit bei 5
 
 ## Start A finden
 
-Bei einer privaten Strecke mit freier Sicht prüfen, dass vor der Standortfreigabe keine Kompassabfrage erscheint. Außerhalb des Startkreises müssen „DU“, „A“, Luftlinie und Norden sichtbar sein. Bei verweigertem Kompass bleibt Norden oben. Nach Freigabe das Telefon im Stand flach drehen und links, rechts und geradeaus prüfen. Bei ungenauer oder veralteter Position muss die Richtung verschwinden. Abbrechen und den automatischen Wechsel in den Lauf getrennt prüfen.
+Im lokalen Designzweig nach der Sicherheitsbestätigung „Start A finden“ wählen. Vor dem Laden der Karte die lokale Skizze prüfen. Nach dem Laden müssen sich eigener Runner und A gemeinsam im Ausschnitt befinden. Manuell verschieben, über „Start A zeigen“ die automatische Kamera wieder aktivieren. Erst in Startnähe darf A leuchten, sich bei normaler Bewegung drehen und auf Tippen die Startlobby öffnen. Die Annäherung zählt nicht zur Laufzeit. Weggehen, GPS-Verlust und eine veraltete Position müssen die Freigabe zurücknehmen. Nach „Lauf starten“ muss ein neuer GPS-Punkt bei A eintreffen. Bei Abbruch keine Zeit speichern.
+
+Für den früheren internen Build 1500 gilt weiterhin die dort bestätigte Suche mit Richtung, optionaler Kompassfreigabe und automatischem Start. Das ist kein Gerätetest der neuen Lobby.
 
 Während der Diagnosevorbereitung die Ergebnisansicht schließen oder einen zweiten Lauf starten. Die Aktion muss bis zur Rückkehr aus dem Teilen warten. Danach müssen die Schaltflächen auch bei abgebrochener Freigabe funktionieren.
 
