@@ -197,7 +197,10 @@ function mount(t,inbox){
     'react-router-dom':{useNavigate:()=>route=>routes.push(route),useLocation:()=>location},
     '../lib/chatPosition':positions,'../lib/chatEntry':entry,'../street/motion/Runner':{default:()=>null},
     '../lib/chatTransition':{openBubble:(_el,_session,open)=>open()},
-    '../street/motion/bubbleSound':{playBubbleSound:effect=>sounds.push(effect)},
+    '../street/motion/bubbleSound':{playBubbleSound(effect,signal){
+      assert.equal(signal,session.signal)
+      sounds.push(effect)
+    }},
     'lucide-react':{MessageCircleMore:'svg'},
   }
   const document=Object.assign(new EventTarget(),{querySelector:()=>null})

@@ -52,8 +52,8 @@ function synth(ctx:AudioContext,kind:Kind){
 
 let active:{kind:Kind;at:number;stop:()=>void}|undefined
 
-export function playBubbleSound(kind:Kind):void {
-  if(typeof document==='undefined'||!buttonsEnabled()||!raceSoundAllowed())return
+export function playBubbleSound(kind:Kind,session:AbortSignal):void {
+  if(session.aborted||typeof document==='undefined'||!buttonsEnabled()||!raceSoundAllowed())return
   const foreground=raceForeground()
   if(!foreground.visible())return
   const at=performance.now()
@@ -71,6 +71,7 @@ export function playBubbleSound(kind:Kind):void {
     clearTimeout(deadline)
     unwatch()
     unsubscribe()
+    session.removeEventListener('abort',stop)
     ctx.removeEventListener('statechange',interrupt)
     if(src){
       src.onended=null
@@ -85,6 +86,9 @@ export function playBubbleSound(kind:Kind):void {
     else if(gain)gain.gain.value=value
   })
   active={kind,at,stop}
+  // The audio context outlives a login. Retire this source even if the
+  // gesture is still waiting for the context to resume.
+  session.addEventListener('abort',stop,{once:true})
   const start=()=>{
     if(active?.stop!==stop)return
     clearTimeout(deadline)

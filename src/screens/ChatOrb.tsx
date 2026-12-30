@@ -123,7 +123,7 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
         suppress.current=false;
       }
       if(document.hidden||document.querySelector('.orb-passage')||!area.current?.getClientRects().length)return;
-      playBubbleSound('incoming');
+      playBubbleSound('incoming',session);
       bob(true);
     });
     show(changed);
@@ -138,7 +138,7 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
   const dismiss=(animate:boolean)=>{
     suppress.current=true;
     dismissChat(session);
-    playBubbleSound('dismiss');
+    playBubbleSound('dismiss',session);
     saveChatPosition(userId,session,chatSpawn);
     move(chatSpawn);
     setTarget(animate?'gone':undefined);
@@ -214,7 +214,7 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
         event.stopPropagation();
         if(session.aborted || suppress.current){event.preventDefault();return;}
         if(document.querySelector('.orb-passage'))return;
-        playBubbleSound('tap');
+        playBubbleSound('tap',session);
         show(false);
         openBubble(event.currentTarget,session,()=>{
           if(unread)requestChat(session);

@@ -37,11 +37,41 @@ function fixture(rate=48000){
     },
   }
   load(exports,name=>deps[name],doc,{now:()=>state.time})
-  return Object.assign(state,{play:exports.playBubbleSound,ctx,
+  const login=new AbortController()
+  return Object.assign(state,{play:(kind,session=login.signal)=>exports.playBubbleSound(kind,session),ctx,
     unlock:async()=>{ctx.state='running';pending.resolve();await pending.promise},
     setVolume(value){state.volume=value;effects.forEach(fn=>fn(value))},
   })
 }
+
+test('switching accounts ends the previous chat sound and lets the next account chime immediately',()=>{
+  const f=fixture(),first=new AbortController(),second=new AbortController()
+  f.play('incoming',first.signal)
+  const [old]=f.played
+  first.abort()
+  assert.ok(old.stopped && old.closed && old.output.closed)
+  assert.equal(f.effects.size,0)
+  f.play('incoming',second.signal)
+  assert.equal(f.played.length,2)
+  f.play('tap',first.signal)
+  assert.equal(f.played.length,2)
+  assert.equal(f.played[1].stopped,undefined)
+  second.abort()
+  assert.ok(f.played[1].stopped)
+})
+
+test('a late audio unlock cannot start an old account’s tap or dismissal',async()=>{
+  for(const kind of ['tap','dismiss']){
+    const f=fixture(),first=new AbortController()
+    f.ctx.state='suspended'
+    f.play(kind,first.signal)
+    assert.equal(f.resumes,1)
+    first.abort()
+    await f.unlock()
+    assert.equal(f.played.length,0)
+    assert.equal(f.effects.size,0)
+  }
+})
 
 test('the original tap has a soft stereo tail, incoming has two quiet transients and no clipping',()=>{
   for(const rate of [44100,48000]){
@@ -96,7 +126,7 @@ test('dismissal plays a single lower 150 ms plop with no tail or second hit',()=
 
 test('muted, hidden or native paused menus stay silent and arrivals cannot unlock audio',()=>{
   const f=fixture()
-  const all=()=>['tap','dismiss','incoming'].forEach(f.play)
+  const all=()=>['tap','dismiss','incoming'].forEach(kind=>f.play(kind))
   f.buttons=false;all()
   f.buttons=true;f.setVolume(0);all()
   f.setVolume(1);f.doc.visibilityState='hidden';all()

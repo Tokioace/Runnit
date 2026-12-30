@@ -45,7 +45,10 @@ function mount(t,online=true){
   t.after(()=>slots.forEach(slot=>slot.cleanup?.()))
   const imports={
     react:hooks,'react/jsx-runtime':jsx,'../lib/contactRefresh':contact,'../lib/visibleRefresh':visible,
-    '../street/motion/bubbleSound':{playBubbleSound:kind=>sounds.push(kind)},
+    '../street/motion/bubbleSound':{playBubbleSound(kind,signal){
+      assert.equal(signal,auth.signal)
+      sounds.push(kind)
+    }},
     '../street/social/RankingUI':{Screen:'main'},'lucide-react':{LockKeyhole:'i',Send:'i',Flag:'i'},
     'react-router-dom':{Link:'a'},'../lib/supabaseClient':{},
     '../db/rivalReporting':{

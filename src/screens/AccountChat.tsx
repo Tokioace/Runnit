@@ -127,7 +127,7 @@ export default function AccountChat({userId,session,peer}:Props) {
         // A reconnect or focus refresh can receive a new message before
         // the next poll. The first page of this visit only sets a baseline.
         if(previous!==undefined && result.messages.some(row=>row.sender_id===peer.id && row.id>previous)){
-          playBubbleSound('incoming');
+          playBubbleSound('incoming',session);
         }
       }
       display(result);
