@@ -1,7 +1,7 @@
 import {useMemo,useSyncExternalStore} from 'react';
 import {matchesArt,preferenceKey,profileLook} from './settings.ts';
 
-type View='profile'|'inline'|'theater'|'map'|'off';
+type View='profile'|'inline'|'theater'|'map'|'podium'|'off';
 const empty={saved:undefined,change:0};
 const inactive={subscribe:()=>()=>{},snapshot:()=>empty};
 
@@ -22,7 +22,7 @@ export function outfitStore(userId?:string,view:View='profile') {
       repaint();
     }
     // The profile also needs a fresh image after exporting the same kit.
-    // Map and replay GL scenes only depend on the 12 outfit IDs.
+    // Map, replay and podium GL scenes only depend on the 12 outfit IDs.
     function changed() { refresh(!profile); }
     // A save can precede React's subscription or happen while the WebView
     // is suspended. Keep an unchanged runner's live rendering intact.

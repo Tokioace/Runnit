@@ -19,6 +19,9 @@ const regionsOff=process.argv.includes('--regions-off')
 const noWebGL=process.argv.includes('--no-webgl')
 const turning=process.argv.includes('--turn')
 const eventFlight=process.argv.includes('--event')
+const collide=process.argv.includes('--collide')
+if(collide)assert.ok(eventFlight && process.argv.includes('--rotate') && process.argv.includes('--locate'),
+  'Use --collide with --event --rotate --locate')
 const eventGroup=eventFlight && process.argv.includes('--group')
 const ownEvent=eventFlight && process.argv.includes('--own')
 const still=eventFlight && process.argv.includes('--still')
@@ -170,6 +173,11 @@ try {
     [preferenceKey(sub,'runner'),JSON.stringify(look)],
     [preferenceKey(sub,'chatPreview'),'on'],
   ])
+  // A legal portrait drop puts the badge over the GPS button after a
+  // 390×844 → 844×390 rotation. Only project it clear for this layout.
+  const preferred=JSON.stringify({x:.935,y:.215})
+  const positionKey=preferenceKey(sub,'chatPosition')
+  if(collide)await page.evaluate(([key,value])=>localStorage.setItem(key,value),[positionKey,preferred])
   const orb=page.locator('.chat-orb')
   const point=async()=>{
     await orb.waitFor()
@@ -851,6 +859,22 @@ try {
     await portrait()
     await capture('private')
     assert.equal(published,null)
+    // An updated local portrait does not change the body on the podium.
+    // Recreating even identical pixels briefly drops the pose on WebKit.
+    const pose=page.locator('.podium-place.soc-earned .podium-pose')
+    await pose.evaluate(el=>el.decode())
+    const stayed=await pose.evaluate(async(el,key)=>{
+      const source=el.currentSrc
+      const nextPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+      window.dispatchEvent(new StorageEvent('storage',{key}))
+      await nextPaint()
+      if(!el.isConnected || source!==el.currentSrc)return false
+      window.dispatchEvent(new Event('runnit:outfit'))
+      await nextPaint()
+      return el.isConnected && source===el.currentSrc
+    },keys[1])
+    assert.ok(stayed,'Unchanged outfit discarded the rendered podium pose')
+    await portrait()
     // Simulate reopening the board on the same device without 3D support.
     // Sharing the same outfit must not replace the owner's image by initials.
     leaders[own-1]=kit
@@ -1112,7 +1136,7 @@ try {
       }),String(target)+' outside the screen or obstructed')
       await reachable(flag)
       const compass=page.locator('.map-compass')
-      await reachable(compass)
+      if(!collide)await reachable(compass)
       if(viewport.width===320)assert.ok(await compass.evaluate(el=>{
         const tool=el.getBoundingClientRect()
         const gps=document.querySelector('[data-street-map]>span[role=status]').getBoundingClientRect()
@@ -1204,6 +1228,17 @@ try {
       const locate=process.argv.includes('--locate')
       if(locate){
         const button=page.getByRole('button',{name:'Meinen Standort anzeigen'})
+        if(collide){
+          assert.ok(await button.evaluate((el,point)=>{
+            const button=el.getBoundingClientRect()
+            const area=document.querySelector('.chat-orb-area').getBoundingClientRect()
+            const orb=document.querySelector('.chat-orb').getBoundingClientRect()
+            const x=area.left+area.width*point.x+orb.width/2
+            const y=area.top+area.height*point.y+orb.height/2
+            return x>button.left && x<button.right && y>button.top && y<button.bottom
+          },JSON.parse(preferred)),'Fixture must target the location button before projection')
+          await unobstructed('.runnit-map-locate-slot button')
+        }
         await reachable(button)
         await button.tap()
       }else await popup.locator('.maplibregl-popup-close-button').tap()
@@ -1227,6 +1262,10 @@ try {
       await page.locator('.runnit-gl-gps:not([data-warning]) .map-athlete[data-live]').waitFor()
       await capture('event-return')
       await near(restingOrb.x,restingOrb.y)
+      if(collide){
+        await unobstructed('.map-compass','.runnit-gl-tilt-button','.runnit-map-locate-slot button')
+        assert.equal(await page.evaluate(key=>localStorage.getItem(key),positionKey),preferred)
+      }
       assert.ok(await flag.evaluate(el=>!el.matches('.is-approaching,.is-viewing')))
       assert.ok(fixes.length && fixes.every(([lat,lng])=>lat===center.latitude && lng===center.longitude))
       assert.deepEqual(errors,[])

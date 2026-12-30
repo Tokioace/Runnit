@@ -49,7 +49,9 @@ function Figure({score,look,local=false}:{score:Place;look?:Look;local?:boolean}
 }
 
 function OwnerFigure({score}:{score:Place}) {
-  const {saved}=useSavedOutfit(score.id);
+  // The fallback Runner watches image exports separately. Keep the pose
+  // until the saved look itself changes.
+  const {saved}=useSavedOutfit(score.id,'podium');
   // The published pose still wins. Only an identical saved outfit may
   // supply the owner's verified Creator image while 3D is unavailable.
   const local=!score.look || matchesArt(score.look,saved,null);

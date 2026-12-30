@@ -52,6 +52,7 @@ export type ChatCorner={
   rail?:Bounds;
   ranking?:boolean;
   eventPanel?:Bounds;
+  mapTools?:readonly Bounds[];
   studio?:{header:Bounds;gallery:Bounds;sets:Bounds};
 };
 
@@ -74,14 +75,26 @@ export function clearChatCorner(point:ChatPoint,corner?:ChatCorner):ChatPoint {
   // Include the tail and reserve the badge footprint even with no unread mail.
   const overlaps=(box?:Bounds,left=x,top=y)=>box && left-4<box.right && left+diameter+5>box.left &&
     top-6<box.bottom && top+diameter+4>box.top;
-  // Keep the entire close button clear, not just its centre. Project only
-  // while the card is open. Leave the light in the middle of the map free.
-  const panel=corner.eventPanel;
-  if(panel && overlaps(panel)){
+  // A rotation can put the same saved position on a different control.
+  // Reserve the entire tool column (the compass can sit below the 3D button).
+  const {eventPanel:panel,mapTools=[]}=corner;
+  if(overlaps(panel) || mapTools.some(box=>overlaps(box))){
     const right=area.left+area.width;
-    if(right-8>=panel.right)return chatSpawn;
-    const above=panel.top-diameter-12;
-    return {x:point.x<.5?0:1,y:unit((above-area.top)/area.height)};
+    const clear=(left:number,top:number)=>!overlaps(panel,left,top) &&
+      !mapTools.some(box=>overlaps(box,left,top));
+    const onCard=panel && overlaps(panel);
+    const sideCard=panel && right-8>=panel.right;
+    if(onCard && sideCard && clear(right,area.top+area.height*chatSpawn.y))
+      return chatSpawn;
+    const left=onCard?(sideCard || point.x>=.5?right:area.left):x;
+    const below=Math.max(...mapTools.map(box=>box.bottom))+10;
+    if(mapTools.length && below<=area.top+area.height && clear(left,below))
+      return moveChat(point,left-x,below-y,area);
+    // A compact portrait may not fit a full bubble between tools and card.
+    // Stay on a free outer edge above it, without moving onto the beacon.
+    const above=Math.max(area.top,(panel?.top??y+diameter+12)-diameter-12);
+    for(const edge of point.x<.5?[area.left,right]:[right,area.left])
+      if(clear(edge,above))return {x:edge===right?1:0,y:unit((above-area.top)/area.height)};
   }
   // Keep the entire swatch strip and collection button usable. This slot
   // is under the model switch and next to the gallery, above the portrait.

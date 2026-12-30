@@ -47,6 +47,69 @@ test('a map event keeps its full touch area while the orb preserves its resting 
   assert.equal(positions.clearChatCorner(clear,wide),clear)
 })
 
+test('a saved bubble leaves Locate reachable after rotating an open map event',()=>{
+  const saved=Object.freeze({x:.96,y:.206})
+  const landscape={
+    // 844 × 390, 47 px side insets, 21 px bottom inset and a 56 px dock.
+    area:{left:59,top:12,width:670,height:233},diameter:56,
+    mapTools:[{left:693,right:741,top:64,bottom:112}],
+    eventPanel:{left:47,right:337,top:66,bottom:305},
+  }
+  const portrait={
+    area:{left:12,top:59,width:314,height:622},diameter:52,
+    mapTools:[{left:261,right:309,top:171,bottom:219}],
+    eventPanel:{left:40,right:350,top:510,bottom:705},
+  }
+  assert.equal(positions.clearChatCorner(saved,portrait),saved)
+  for(const view of [landscape,{...landscape,eventPanel:undefined},{
+    area:{left:12,top:12,width:248,height:431},diameter:48,
+    mapTools:[{left:193,right:241,top:124,bottom:172}],
+    eventPanel:{left:13,right:307,top:224,bottom:463},
+  }]){
+    const point=view.diameter===48?{x:.77,y:.25}:view.eventPanel?saved:{x:.94,y:.206}
+    const p=positions.clearChatCorner(point,view)
+    const {area,diameter}=view
+    const x=area.left+p.x*area.width,y=area.top+p.y*area.height
+    assert.ok(p.x>=0 && p.x<=1 && p.y>=0 && p.y<=1)
+    for(const box of [...view.mapTools,view.eventPanel].filter(Boolean)){
+      assert.ok(x-4>=box.right || x+diameter+5<=box.left || y-6>=box.bottom || y+diameter+4<=box.top)
+    }
+    assert.equal(positions.clearChatCorner(p,view),p)
+    assert.equal(positions.clearChatCorner(point),point)
+  }
+  assert.equal(positions.clearChatCorner(saved,portrait),saved)
+})
+
+test('moving out of a side card also clears Locate on a short landscape display',()=>{
+  const view={area:{left:12,top:12,width:488,height:184},diameter:56,
+    eventPanel:{left:10,right:249,top:66,bottom:256},mapTools:[{left:454,right:502,top:64,bottom:112}]}
+  const p=positions.clearChatCorner({x:.18,y:.65},view)
+  assert.equal(p.x,1)
+  assert.ok(view.area.top+p.y*view.area.height-6>view.mapTools[0].bottom)
+  assert.equal(positions.clearChatCorner(p,view),p)
+  assert.equal(positions.clearChatCorner(positions.chatSpawn,{...view,eventPanel:undefined}).x,1)
+})
+
+test('a bubble displaced by Locate, tilt or compass clears every other map control',()=>{
+  const area={left:12,top:12,width:314,height:702}
+  const mapTools=[
+    {left:261,right:309,top:124,bottom:172},
+    {left:317,right:365,top:124,bottom:172},
+    {left:317,right:365,top:180,bottom:228},
+  ]
+  const corner={area,diameter:52,mapTools}
+  for(const point of [{x:.935,y:.215},{x:.99,y:.16},{x:.78,y:.181},{x:.87,y:.14}]){
+    const safe=positions.clearChatCorner(point,corner)
+    const x=area.left+safe.x*area.width,y=area.top+safe.y*area.height
+    assert.notEqual(point,safe)
+    for(const box of mapTools)
+      assert.ok(x-4>=box.right || x+52+5<=box.left || y-6>=box.bottom || y+52+4<=box.top)
+    assert.equal(positions.clearChatCorner(safe,corner),safe)
+    assert.equal(positions.clearChatCorner(point),point)
+  }
+  assert.equal(positions.clearChatCorner(positions.chatSpawn,corner),positions.chatSpawn)
+})
+
 test('Home keeps Crew and the map clear without replacing the saved position',()=>{
   const area={left:12,top:12,width:314,height:702}
   const corner={area,diameter:52,crew:{left:334,top:16,right:381,bottom:60},

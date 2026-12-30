@@ -23,10 +23,14 @@ export function MenuChatOrb({userId,session}:Props) {
   const {pathname}=useLocation();
   const [blocked,block]=useState(()=>!!document.querySelector(occupied));
   const [eventPanel,setEventPanel]=useState<Element|null>(null);
+  const [mapTools,setMapTools]=useState<readonly Element[]>([]);
   useLayoutEffect(()=>{
     const update=()=>{
       block(!!document.querySelector(occupied));
       setEventPanel(pathname==='/map'?document.querySelector('.runnit-gl-race-popup.event-landing'):null);
+      const tools=pathname==='/map'?[...document.querySelectorAll(
+        '.runnit-map-locate-slot button,.runnit-gl-tilt-button,.map-compass,.st-gps-refresh')]:[];
+      setMapTools(current=>current.length===tools.length && current.every((el,i)=>el===tools[i])?current:tools);
     };
     update();
     if(!['/map','/rivals','/ghost-run'].includes(pathname))return;
@@ -38,10 +42,10 @@ export function MenuChatOrb({userId,session}:Props) {
     return ()=>observer.disconnect();
   },[pathname]);
   const inbox=useRivalInbox(userId,session,'summary',!blocked);
-  return blocked?null:<ChatOrb userId={userId} session={session} inbox={inbox} eventPanel={eventPanel}/>;
+  return blocked?null:<ChatOrb userId={userId} session={session} inbox={inbox} eventPanel={eventPanel} mapTools={mapTools}/>;
 }
 
-export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalInbox;eventPanel?:Element|null}) {
+export function ChatOrb({userId,session,inbox,eventPanel,mapTools}:Props & {inbox?:RivalInbox;eventPanel?:Element|null;mapTools?:readonly Element[]}) {
   const navigate=useNavigate();
   const {pathname,search}=useLocation();
   const area=useRef<HTMLDivElement>(null);
@@ -82,12 +86,14 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
     const header=document.querySelector('.run-atelier .kit-studio header');
     const gallery=document.querySelector('.run-atelier .kit-gallery');
     const sets=header?.querySelector('.kit-collection');
-    if(!root || !orb || !(crew || socialTitle || ranking || header || eventPanel)){setCorner(undefined);return;}
+    if(!root || !orb || !(crew || socialTitle || ranking || header || eventPanel || mapTools?.length)){setCorner(undefined);return;}
     const map=document.querySelector('.sr-head .sr-area');
     const rail=ranking?.querySelector('.ranking-rail, .record-tabs, .ranking-consent input');
     const measure=()=>setCorner({
       area:root.getBoundingClientRect(),diameter:orb.getBoundingClientRect().width,
       eventPanel:eventPanel?.getBoundingClientRect(),
+      mapTools:mapTools?.filter(el=>el.getClientRects().length && getComputedStyle(el).visibility!=='hidden')
+        .map(el=>el.getBoundingClientRect()),
       crew:crew?.getBoundingClientRect(),map:map?.getBoundingClientRect(),
       socialTitle:socialTitle?.getBoundingClientRect(),
       rail:rail?.getBoundingClientRect(),ranking:!!ranking,
@@ -97,9 +103,9 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
     });
     measure();
     const observer=new ResizeObserver(measure);
-    for(const element of [root,crew,socialTitle,map,ranking,rail,header,gallery,sets,eventPanel])if(element)observer.observe(element);
+    for(const element of [root,crew,socialTitle,map,ranking,rail,header,gallery,sets,eventPanel,...(mapTools??[])])if(element)observer.observe(element);
     return ()=>observer.disconnect();
-  },[pathname,search,hidden,expired,eventPanel]);
+  },[pathname,search,hidden,expired,eventPanel,mapTools]);
   useLayoutEffect(()=>{
     const retire=()=>{cancelGesture();expire(true);};
     session.addEventListener('abort',retire);
