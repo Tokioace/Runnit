@@ -9,6 +9,7 @@ VITE_RUNNIT_PODIUM_ENABLED=true RUNNIT_NATIVE_BACKEND_MODE=offline node scripts/
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-menus
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-podest --medals
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-anprobe --fitting
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-runner-switch.mjs dist /tmp/runnit-kontowechsel
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-gruppe --event --group
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-gruppe-ruhig --event --group --still
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-chat.mjs dist /tmp/runnit-eingang --audio
@@ -80,6 +81,10 @@ Beim Eintreffen einer Nachricht im Profil bleiben Level, XP, Bestzeit und der Cr
 34. Mit `--fitting` eine neue Identität auslosen, Kleidung mischen und „Sunset Club“, „Midnight Jam“ und „Coastline“ anprobieren. Modell, Gesicht, Frisur, Körperbau, Haut- und Haarfarbe müssen im 3D-Modell gleich bleiben. „Runner übernehmen“ muss erreichbar bleiben. Erst „Look speichern“ darf den bisherigen lokalen Look ersetzen.
 35. Mit `--event --group` drei benachbarte Rennen mit dem eigenen in der Mitte öffnen. Die Gruppe zeigt zuerst eine 3. Nach dem Antippen muss jede Flagge einzeln erreichbar sein. Beim Herauszoomen in vier Richtungen je 21 Pixel vom Mittelpunkt prüfen. Ein Tipp 18 Pixel seitlich muss die Gruppe vergrößern. Der Standort bleibt gleich. Mit `--still` wiederholen.
 36. Mit `--audio` im offenen Direktchat die Verbindung unterbrechen und eine neue Nachricht empfangen. Beim Wiederverbinden muss der Eingangston einmal starten und enden. Bei Erstabruf, unveränderter Wiederholung und eigener Antwort muss er ausbleiben. Eine weitere Nachricht mit demselben Text und neuer ID löst ihn erneut aus. Die Web-Audio-Prüfung zählt Starts und Enden im Browser. Lautstärke und Wiedergabe auf dem iPhone separat prüfen.
+37. Im Paket mit aktivierter Ortswahl und Podest die Rekorde auf demselben Gerät mit zwei Testkonten und als Gast öffnen. Nur A stimmt der automatischen Ortswahl zu. Bei erteilter Geräteberechtigung muss A nach der Rückkehr Berlin sehen, B und der Gast die globale Liste ohne automatische Standortabfrage. Die eigene Zeile und der private Runner gehören ausschließlich zum aktiven Konto. Beim Gast fehlen beide. Die manuelle Ortssuche bleibt für Gäste möglich. Nach Widerruf in A erneut testen. Auch eine alte geräteweite Einstellung darf keine Abfrage auslösen.
+38. Mit `--region-consent` zusätzlich eine manuelle Standortabfrage offen halten. Vor der Antwort von A zu B wechseln, ohne die Seite neu zu laden. Die verspätete Position darf weder an die Ortssuche gehen noch die globale Liste von B verändern. Im Test werden sämtliche Netzwerkantworten abgefangen. Auf dem iPhone mit erteilter und verweigerter Standortberechtigung wiederholen.
+39. Mit `qa-runner-switch.mjs` einen ungespeicherten Entwurf im Creator und ein geöffnetes Ghost-Replay bei erneuter Anmeldung, Wechsel des Kontos und Abmeldung prüfen. Beide Testkonten haben dieselben synthetischen 60-m-Zeiten. Das alte Modell darf in keinem der sechs Fälle erhalten bleiben. Die gespeicherten Looks und Spuren beider Konten müssen unverändert bleiben.
+40. Mit `tests/mapAccountIsolation.test.mjs` einen Netzwechsel während des Ladens von eigenen und regionalen Rennen vormerken und die Sitzung beenden. Die erste Abfrage muss abbrechen, eine zweite darf nicht mehr starten. Mit `tests/bubbleSound.test.mjs` das Sitzungsende während des Tons und vor einer verzögerten Audiofreigabe prüfen. Auf dem iPhone müssen beide Situationen ohne Nachklang der alten Sitzung funktionieren. Der erste Eingangston des neuen Kontos darf nicht unterdrückt werden.
 
 Für Standardansicht, Ortswahl und Scrollgriff jeweils das zuletzt erstellte Paket verwenden. Die folgenden Befehle in einem separaten Arbeitsverzeichnis mit unverändertem Lockfile ausführen.
 
@@ -89,6 +94,8 @@ STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-rankings.mjs dist /t
 VITE_RUNNIT_PODIUM_ENABLED=true VITE_BETA_REGIONS_ENABLED=true RUNNIT_NATIVE_BACKEND_MODE=offline node scripts/build-native-preview-web.mjs
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-region --regions
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-region-flach --regions --no-webgl
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-ortskonto --region-consent
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-ortskonto-flach --region-consent --no-webgl
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-griff --scrollbar
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-griff-flach --scrollbar --no-webgl
 ```

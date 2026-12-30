@@ -20,6 +20,17 @@ Ziel bleibt eine vollständig geprüfte App vor dem externen TestFlight. Die fol
 - Das Kartenmodell nutzt dieselbe Sonnenrichtung wie die Fassaden. Himmelslicht und reflektiertes Licht hellen die Vorderseite auf. Die Figur wirft aus der aktuellen Pose einen Schatten auf den Boden. Der weiße Umriss und das leuchtende Podest entfallen. Die Beleuchtung gilt nur auf der Karte. Die gespeicherten Farben des Creators bleiben erhalten.
 - Nach der Abmeldung lädt die öffentliche Rangliste unabhängig von der beendeten Sitzung. Bei unvollständigen Looks ergänzt der Creator fehlende Gesichter und Frisuren passend zum Modell. Explizit gespeicherte Kombinationen bleiben erhalten. Bei 60 synthetischen GPS-Meldungen am selben Punkt ohne Rennen aktualisierte die Karte die Datenquelle nur einmal. Die Akkulast auf dem iPhone ist offen.
 
+### Kontowechsel bei `061061cd`
+
+Die [Prüfungen 37 bis 40](street-qa.md#persönlicher-runner-und-chat-im-lokalen-designzweig) trennen lokale Browserbelege mit simulierten Konten, automatisierte Tests und ausstehende Geräteprüfungen. Der Stand ist lokal. In 1.1 (1500) war die optionale Ortswahl ausgeschaltet.
+
+- **Rangliste** (`d9c1fdb8`). Im lokalen Browser übernahm B vor der Korrektur die automatische Standortsuche von A. Die Freigabe gehört jetzt nur zum angemeldeten Konto auf diesem Gerät. Eine alte geräteweite Freigabe wird ignoriert. In der Browserprüfung waren bei B und beim Gast keine automatischen Standortabfragen zu beobachten. Die verspätete Position von A erreichte nach dem Wechsel im offenen Menü auch die simulierte Ortssuche nicht. Die privaten Podestmodelle waren jeweils nur im eigenen Konto sichtbar.
+- **Karte** (`760c4ed6`). Bei einem Netzwechsel während einer offenen Abfrage startete nach Abmeldung eine weitere Abfrage für das alte Konto. In den Tests der beiden Kartenmodi brechen laufende Anfragen für eigene und regionale Events sofort ab. Der vorgemerkte Abruf entfällt. Es gab keinen Beleg dafür, dass ein anderes Konto die Ergebnisse sehen konnte.
+- **Chat** (`36278d81`). Die Sitzung beendet einen laufenden Ton und verhindert den Start nach einer verspäteten Audiofreigabe. Die automatisierten Tests prüfen auch den ersten Ton des nächsten Kontos. Der separate Browserlauf zur Netzrückkehr registrierte zwei Eingangstöne für zwei neue Nachrichten.
+- **Creator und Ghost** (`061061cd`). Sechs Browserfälle bestätigten, dass offene Entwürfe und das Vollbild bei neuer Sitzung, Kontowechsel und Abmeldung verschwinden. Das sichtbare 3D-Modell entsprach dem jeweiligen gespeicherten Look. Die synthetischen Spuren und Looks blieben erhalten. Als Gast blieb die Auswahl „60 m · Ghost“ ohne persönliche Zeit oder Modell sichtbar.
+
+3.437 Node-Tests, Typprüfung, beide Web-Builds und Offline-Paketprüfung bestanden. 81 iOS-Paketprüfungen bestanden, zwei benötigten Swift und wurden übersprungen. Die Abnahme der Bilder und der Nachweis auf echten Geräten mit zwei Konten stehen weiter aus.
+
 ### Stand bei `bd301fea`
 
 Diese vier Änderungen liegen im lokalen Designzweig. [Die Browserprüfungen](street-qa.md#persönlicher-runner-und-chat-im-lokalen-designzweig) verwenden synthetische Konten, Platzierungen, Nachrichten und Kartendaten. Die Bildfreigabe und die Prüfung auf dem iPhone stehen aus. Die Bestätigung von 1.1 (1500) gilt weiterhin für die vier dort getesteten Korrekturen.
