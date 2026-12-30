@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Crown } from 'lucide-react';
 import { formatRaceSeconds } from '../../lib/raceTimeDisplay';
 import './social.css';
@@ -48,16 +48,18 @@ type ScreenProps = {
   title:string;
   scene:Scene;
   back?:string;
+  previous?:boolean;
   caption?:ReactNode;
   children:ReactNode;
 };
 
-export function Screen({title,scene,back='/',caption,team,className,children}:ScreenProps) {
+export function Screen({title,scene,back='/',previous,caption,team,className,children}:ScreenProps) {
+  const navigate=useNavigate();
   return <main className={'aero-page soc-scene soc-'+scene+(className?' '+className:'')}>
     <div className="aero-wrap soc">
       {scene==='chat'&&<img className="soc-brand" src="/street/wordmark.svg" alt="RUNNIT" width="840" height="216"/>}
       <header className="soc-head">
-        <Link to={back} aria-label="Zurück" className="aero-glass"><ArrowLeft/></Link>
+        <Link to={back} onClick={previous?event=>{event.preventDefault();navigate(-1);}:undefined} aria-label="Zurück" className="aero-glass"><ArrowLeft/></Link>
         {team&&<span className="soc-team-emblem" aria-hidden="true"/>}
         <div>
           <h1 className="aero-title">{title}</h1>

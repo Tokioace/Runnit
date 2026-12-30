@@ -15,7 +15,7 @@ const historyURL = new URL('hooks/useRunnerHistory.ts',root).href;
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (context.parentURL?.startsWith(root.href) && specifier.startsWith('.') && !specifier.endsWith('.css')) {
-      if (/\/(RaceCrest|AccountContacts|AccountCalendar|AccountCrews|AccountCrewChat|AccountSocial|RankingUI|Runner|AccountChat|AccountReport|AccountPlans|AccountDuelCheckIn)$/.test(specifier)) specifier += '.tsx';
+      if (/\/(RaceCrest|AccountContacts|AccountCalendar|AccountCrews|AccountCrewChat|AccountSocial|RankingUI|Runner|AccountChat|ChatLobby|AccountReport|AccountPlans|AccountDuelCheckIn)$/.test(specifier)) specifier += '.tsx';
       else if (!specifier.endsWith('.ts')) specifier += '.ts';
     }
     return next(specifier, context);
@@ -107,6 +107,17 @@ test('a contact deep link needs a live account session and never supplies an act
   assert.doesNotMatch(html,/stranger|Annehmen|Bestätigen/);
   session.abort();
   assert.doesNotMatch(screen(session.signal),/account-contacts|Aktualisieren/);
+});
+
+test('a restored lobby never accepts a peer or a chat action from the URL',()=>{
+  const session=new AbortController();
+  const render=()=>renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=contacts&open=inbox&chat=1&peer=stranger'},
+    h(Screen,{userId:'owner',sessionSignal:session.signal})));
+  const html=render();
+  assert.match(html,/chat-lobby/);
+  assert.doesNotMatch(html,/stranger|account-chat|soc-conversation|textarea/);
+  session.abort();
+  assert.doesNotMatch(render(),/chat-lobby|account-chat/);
 });
 
 test('a rematch cannot be rehydrated from a route or another login, even for the same account',()=>{

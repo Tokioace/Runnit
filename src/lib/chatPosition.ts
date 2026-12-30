@@ -111,7 +111,7 @@ export function clearChatCorner(point:ChatPoint,corner?:ChatCorner):ChatPoint {
 
 export function chatMenu(path:string,query:URLSearchParams) {
   if(path==='/routes' && query.has('run'))return false;
-  if(path==='/rivals' && query.get('chat')==='1')return false;
+  if(path==='/rivals' && (query.get('chat')==='1' || (query.get('tab')==='contacts' && query.get('open')==='inbox')))return false;
   return ['/leaderboard','/profile','/runner','/dna','/stats','/races','/map','/routes',
     '/rivals','/settings','/ghost-run'].includes(path);
 }

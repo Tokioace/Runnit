@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {setImmediate} from 'node:timers/promises'
 import ts from 'typescript'
 import * as visible from '../src/lib/visibleRefresh.ts'
-import {dismissChat,isChatDismissed,newChatPreview,requestChat,takeChat} from '../src/lib/chatEntry.ts'
+import {dismissChat,isChatDismissed,newChatPreview} from '../src/lib/chatEntry.ts'
 import {preferenceKey} from '../src/street/motion/settings.ts'
 
 // Drive the production effect with delayed responses and no live account.
@@ -12,23 +12,27 @@ const source=readFileSync(new URL('../src/hooks/useRivalInbox.ts',import.meta.ur
 const load=new Function('exports','require','window','document','navigator',ts.transpileModule(source,{
   compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS},
 }).outputText)
-function mount(t){
+function mount(t,mode='summary'){
   t.mock.timers.enable({apis:['setTimeout']})
   const window=Object.assign(new EventTarget(),{setTimeout})
   const document=Object.assign(new EventTarget(),{visibilityState:'visible'})
-  const state={pref:'on',calls:[],network:{onLine:true},session:new AbortController().signal},exports={}
+  const login=new AbortController()
+  const state={pref:'on',calls:[],network:{onLine:true},session:login.signal},exports={}
   const imports={
     react:{useState:()=>[undefined,next=>{state.inbox=next?.data}],useEffect:start=>t.after(start())},
     '../street/motion/settings':{preferenceKey,readPref:()=>state.pref},
     '../lib/visibleRefresh.ts':visible,'../lib/supabaseClient.ts':{},
-    '../db/rivalInbox.ts':{rivalInbox:(_,scope,mode)=>{
+    '../db/rivalInbox.ts':{rivalInbox:(_,scope,mode,activity)=>{
       const task=Promise.withResolvers()
-      state.calls.push({...task,mode,signal:scope.signal})
+      state.calls.push({...task,mode,activity,...scope})
       return task.promise
     }},
   }
   load(exports,key=>imports[key],window,document,state.network)
-  exports.useRivalInbox('owner',state.session,'summary',true)
+  exports.useRivalInbox('owner',state.session,mode,mode==='list'?[]:true)
+  state.logout=()=>login.abort()
+  state.scene=event=>document.dispatchEvent(new Event(event))
+  state.page=event=>window.dispatchEvent(new Event(event))
   state.reconnect=()=>{
     state.network.onLine=true
     window.dispatchEvent(new Event('online'))
@@ -63,13 +67,44 @@ for(const phase of ['before','during'])test('reconnect revives a dismissed orb a
   await setImmediate()
   assert.equal(newChatPreview(session,state.inbox),true)
   assert.equal(isChatDismissed(session),false)
-  const first={id:'a',version:'1',state:'accepted'},second={id:'b',version:'2',state:'accepted'}
-  const fresh={threads:[{peer_id:'a',version:'1',unread:0,plan:true},{peer_id:'b',version:'2',unread:1,plan:false}]}
-  assert.equal(takeChat(session,[first,second],fresh),undefined)
-  requestChat(session)
-  assert.equal(takeChat(session,[first,second],fresh),second)
+  assert.ok(calls.every(call=>call.mode==='preview' && call.activity && call.session===session))
   t.mock.timers.tick(30000)
   assert.equal(calls.length,count+2)
+})
+
+test('a lobby with one sender polls only counts, never previews or receipts, even after pause and Back',async t=>{
+  const state=mount(t,'list')
+  const {calls,session}=state
+  const data={requests:0,plans:0,unread:2,threads:[{peer_id:'a',version:'1',unread:2,plan:false}]}
+  calls[0].resolve({...data,preview:'Private'})
+  await setImmediate()
+  assert.equal(state.inbox.preview,undefined)
+  assert.deepEqual(state.inbox.threads,data.threads)
+  t.mock.timers.tick(30000)
+  state.scene('pause')
+  assert.equal(state.inbox,undefined)
+  assert.ok(calls[1].signal.aborted)
+  state.reconnect()
+  assert.equal(calls.length,2)
+  state.scene('resume')
+  calls[2].resolve(data)
+  calls[1].resolve({...data,unread:7})
+  await setImmediate()
+  assert.equal(state.inbox,data)
+  state.page('pagehide')
+  assert.equal(state.inbox,undefined)
+  state.page('pageshow')
+  assert.equal(calls.length,4)
+  state.logout()
+  assert.ok(calls[3].signal.aborted)
+  calls[3].resolve(data)
+  await setImmediate()
+  state.reconnect()
+  t.mock.timers.tick(60000)
+  assert.equal(state.inbox,undefined)
+  assert.equal(calls.length,4)
+  assert.ok(calls.every(call=>call.mode==='list' && call.activity===false &&
+    call.userId==='owner' && call.session===session))
 })
 
 test('switching off previews on the same settings screen clears visible text immediately',async t=>{

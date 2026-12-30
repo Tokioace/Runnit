@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { MessageCircleMore, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { dismissChat, isChatDismissed, newChatPreview, requestChat } from '../lib/chatEntry';
+import { dismissChat, isChatDismissed, newChatPreview } from '../lib/chatEntry';
 import { openBubble } from '../lib/chatTransition';
 import { playBubbleSound } from '../street/motion/bubbleSound';
 import { chatPosition, chatSpawn, clearChatCorner, holdToDismissMs, insideChatTarget, moveChat, saveChatPosition, type ChatCorner, type ChatPoint } from '../lib/chatPosition';
@@ -18,7 +18,7 @@ type Gesture={id:number;start:ChatPoint;preferred:ChatPoint;x:number;y:number;dr
 const occupied='.account-chat,.race-arcade-screen,.runnit-map-locate-slot [aria-busy=true],'+
   '.runnit-ghost-page[data-sprint]:not([data-sprint=idle],[data-sprint=error])';
 export function MenuChatOrb({userId,session}:Props) {
-  const {pathname,search}=useLocation();
+  const {pathname}=useLocation();
   const [blocked,block]=useState(()=>!!document.querySelector(occupied));
   const [eventPanel,setEventPanel]=useState<Element|null>(null);
   useLayoutEffect(()=>{
@@ -35,10 +35,7 @@ export function MenuChatOrb({userId,session}:Props) {
     observer.observe(document.body,{subtree:true,childList:true,attributeFilter:['data-sprint','aria-busy']});
     return ()=>observer.disconnect();
   },[pathname]);
-  // The contact list must resolve the fresh tap first. If that read fails,
-  // the button remains available to return to the ordinary lobby.
-  const opening=pathname==='/rivals' && new URLSearchParams(search).get('open')==='inbox';
-  const inbox=useRivalInbox(userId,session,'summary',!blocked && !opening);
+  const inbox=useRivalInbox(userId,session,'summary',!blocked);
   return blocked?null:<ChatOrb userId={userId} session={session} inbox={inbox} eventPanel={eventPanel}/>;
 }
 
@@ -170,7 +167,7 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
   return <div ref={area} className="chat-orb-area" data-dismiss={target}>
     {!hidden && <button type="button" data-quiet="" className={'chat-orb'+(arrived?' orb-arrived':'')} style={{left:x*100+'%',top:y*100+'%'}}
       onAnimationEnd={event=>{if(event.animationName==='orb-bob')bob(false);}}
-      aria-label={unread?'Chat öffnen · '+label:'Chats öffnen'}
+      aria-label={unread?'Chat-Lobby öffnen · '+label:'Chat-Lobby öffnen'}
       aria-description="Ziehen oder mit Pfeiltasten verschieben. Zum Ausblenden gedrückt halten und auf das Kreuz ziehen oder die Entfernen-Taste drücken."
       onContextMenu={event=>event.preventDefault()}
       onDragStart={event=>event.preventDefault()}
@@ -217,8 +214,7 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
         playBubbleSound('tap',session);
         show(false);
         openBubble(event.currentTarget,session,()=>{
-          if(unread)requestChat(session);
-          navigate('/rivals?tab=contacts'+(unread?'&open=inbox':''));
+          navigate('/rivals?tab=contacts&open=inbox',{state:{fromChatOrb:true}});
         });
       }}>
       <span className="chat-orb-glass" aria-hidden="true">

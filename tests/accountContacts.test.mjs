@@ -12,7 +12,7 @@ const root=new URL('../src/',import.meta.url)
 const hooks=registerHooks({
   resolve(specifier,context,next){
     if(context.parentURL?.startsWith(root.href)&&specifier.startsWith('.')&&!/\.(css|tsx?)$/.test(specifier))
-      specifier+=/\/(RankingUI|AccountSocial|RaceCrest|Runner|AccountChat|AccountReport|AccountPlans|AccountDuelCheckIn)$/.test(specifier)?'.tsx':'.ts'
+      specifier+=/\/(RankingUI|AccountSocial|RaceCrest|Runner|AccountChat|ChatLobby|AccountReport|AccountPlans|AccountDuelCheckIn)$/.test(specifier)?'.tsx':'.ts'
     return next(specifier,context)
   },
   load(url,context,next){
@@ -29,7 +29,8 @@ const hooks=registerHooks({
   },
 })
 const {default:Screen,ContactList}=await import('../src/screens/AccountContacts.tsx')
-const {ChatLog,ReportForm}=await import('../src/screens/AccountChat.tsx')
+const {default:ChatLobby}=await import('../src/screens/ChatLobby.tsx')
+const {default:AccountChat,ChatLog,ReportForm}=await import('../src/screens/AccountChat.tsx')
 const {appointmentLabel,proposalTimes,PlanSlots,watchPlanBoundary}=await import('../src/screens/AccountPlans.tsx')
 hooks.deregister()
 
@@ -83,6 +84,35 @@ test('only confirmed contacts can open chat, removal warns both parties lose the
   for(const action of ['remove','block']){
     const html=list([peer],{confirmation:{peer,action}})
     assert.match(html,/Chat wird für beide gelöscht/)
+  }
+})
+
+for(const senders of [0,1,2])test('lobby renders a choice and no conversation for '+senders+' unread senders',()=>{
+  const contacts=['Aero','Nova','Sprint','Blocked'].map((name,i)=>({
+    id:'private-'+i,version:'private-v'+i,state:i===3?'blocked':'accepted',name,
+  }))
+  const threads=contacts.slice(1,1+senders).map(peer=>({peer_id:peer.id,version:peer.version,unread:2,plan:false}))
+  const inbox={threads,unread:senders*2,plans:0,requests:0,preview:'private-preview'}
+  const html=renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=contacts&open=inbox'},
+    h(ChatLobby,{contacts,inbox,userId:'private-owner',busy:false,error:'',refresh:()=>{},openChat:()=>assert.fail()})))
+  assert.match(html,/data-inbox-ready/)
+  assert.match(html,/href="\/rivals\?tab=contacts"/)
+  assert.doesNotMatch(html,/private-|Blocked|chat=1|account-chat|textarea/)
+  const rows=html.match(/<button[^>]*class="[^"]*chat-lobby-row[^"]*"[^>]*>.*?<\/button>/g)??[]
+  assert.equal(rows.length,3)
+  const names=rows.map(row=>row.match(/<bdi>([^<]+)<\/bdi>/)?.[1])
+  assert.deepEqual(names.slice().sort(),['Aero','Nova','Sprint'])
+  assert.deepEqual(names.slice(0,senders).sort(),['Nova','Sprint'].slice(0,senders))
+  rows.forEach((row,i)=>assert.equal(/<strong[^>]*>2 neu<\/strong>/.test(row),i<senders))
+})
+
+test('a chat opened from the lobby keeps a distinct Back destination without exposing the peer',()=>{
+  const peer={...available,state:'accepted',version:'private-revision'}
+  for(const fromLobby of [false,true]){
+    const html=renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=contacts&chat=1'},
+      h(AccountChat,{peer,userId:'private-owner',session:new AbortController().signal,fromLobby})))
+    assert.ok(html.includes('href="/rivals?tab=contacts'+(fromLobby?'&amp;open=inbox':'')+'"'))
+    assert.doesNotMatch(html,/private-/)
   }
 })
 

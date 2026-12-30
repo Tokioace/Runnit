@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {newChatPreview,requestChat,takeChat,cancelChatEntry,dismissChat,isChatDismissed} from '../src/lib/chatEntry.ts'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import ts from 'typescript'
+import {newChatPreview,chatLobbyRows,dismissChat,isChatDismissed} from '../src/lib/chatEntry.ts'
 
 test('reading elsewhere can offset a new message with the same preview, even while the orb is dismissed',()=>{
   const {signal}=new AbortController()
@@ -88,25 +91,75 @@ test('only an increase in this login can display a preview, never a remount or m
   assert.equal(update(3),false)
 })
 
-test('the bubble opens exactly one currently eligible conversation only on a fresh tap',()=>{
-  const s=new AbortController(),peer={id:'a',version:'b',state:'accepted'}
-  const thread={peer_id:'a',version:'b',unread:1},inbox={threads:[thread]}
-  const open=()=>takeChat(s.signal,[peer],inbox)
-  assert.equal(open(),undefined)
-  requestChat(s.signal)
-  assert.equal(takeChat(new AbortController().signal,[peer],inbox),undefined)
-  assert.equal(open(),peer)
-  assert.equal(open(),undefined)
-  for(const changed of [{version:'stale'},{id:'other'},{state:'blocked'}]){
-    requestChat(s.signal)
-    assert.equal(takeChat(s.signal,[{...peer,...changed}],inbox),undefined)
+const contacts=Object.freeze(['a','b','c'].map(id=>Object.freeze({id,name:'Runner',state:'accepted',version:'v'+id})))
+const thread=(peer,unread)=>({peer_id:peer.id,version:peer.version,unread,plan:!unread})
+const snapshot=(...threads)=>Object.freeze({requests:0,plans:threads.filter(t=>t.plan).length,
+  threads:Object.freeze(threads.map(t=>Object.freeze(t))),unread:threads.reduce((n,t)=>n+t.unread,0)})
+
+test('the lobby keeps all accepted contacts with zero, one or several senders, unread first',()=>{
+  const [a,b,c]=contacts
+  for(const inbox of [undefined,snapshot(),snapshot(thread(a,0))]){
+    const rows=chatLobbyRows(contacts,inbox)
+    assert.deepEqual(rows.map(row=>row.unread),[0,0,0])
+    assert.deepEqual(new Set(rows.map(row=>row.peer)),new Set(contacts))
   }
-  requestChat(s.signal)
-  assert.equal(takeChat(s.signal,[peer],{threads:[thread,{...thread,peer_id:'second'}]}),undefined)
-  requestChat(s.signal)
-  cancelChatEntry(s.signal)
-  assert.equal(open(),undefined)
-  requestChat(s.signal)
-  s.abort()
-  assert.equal(open(),undefined)
+  const one=chatLobbyRows(contacts,snapshot(thread(a,0),thread(c,2)))
+  assert.equal(one.length,3)
+  assert.equal(one[0].peer,c)
+  assert.deepEqual(one.map(row=>row.unread),[2,0,0])
+  const many=chatLobbyRows(contacts,snapshot(thread(c,5),thread(b,2)))
+  assert.deepEqual(many[2],{peer:a,unread:0})
+  assert.equal(many.length,3)
+  assert.equal(many.find(r=>r.peer===c).unread,5)
+  assert.equal(many.find(r=>r.peer===b).unread,2)
+})
+
+test('old inbox versions, duplicate names and removed or blocked contacts cannot expose a badge',()=>{
+  const [a,b,c]=contacts
+  const inbox=snapshot(thread(a,1),thread(b,3),thread(c,4))
+  const replaced={...a,version:'fresh'}
+  for(const state of ['available','outgoing','incoming','blocked']){
+    const peers=[replaced,{...b,state,version:state==='available'?null:b.version}]
+    assert.deepEqual(chatLobbyRows(peers,inbox),[{peer:replaced,unread:0}])
+  }
+  assert.deepEqual(chatLobbyRows([{...a,version:null}],inbox),[])
+  assert.deepEqual(chatLobbyRows([],inbox),[])
+  assert.deepEqual(chatLobbyRows([b],inbox),[{peer:b,unread:3}])
+  assert.deepEqual(chatLobbyRows([b]),[{peer:b,unread:0}])
+})
+
+// Run the actual lobby controls with duplicate display names. Rendering,
+// filtering and Back must never act as a tap on a conversation.
+const lobby=ts.transpileModule(readFileSync(new URL('../src/screens/ChatLobby.tsx',import.meta.url),'utf8'),{
+  compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX},
+}).outputText
+for(const fromChatOrb of [true,false])test('only an explicit row tap opens chat, Back from '+(fromChatOrb?'orb':'link'),()=>{
+  const opened=[],navigation=[],buttons=[],exports={}
+  let unreadOnly=false
+  const jsx=(type,props)=>{if(type==='button')buttons.push(props)}
+  const deps={
+    react:{useState:()=>[unreadOnly,next=>{unreadOnly=next}]},
+    'react/jsx-runtime':{jsx,jsxs:jsx},'../lib/chatEntry':{chatLobbyRows},
+    'react-router-dom':{useNavigate:()=>(...args)=>navigation.push(args),useLocation:()=>({state:fromChatOrb?{fromChatOrb}:null})},
+  }
+  runInNewContext(lobby,{exports,require:name=>deps[name]??{}})
+  const render=()=>{
+    buttons.length=0
+    exports.default({userId:'owner',contacts,inbox:snapshot(thread(contacts[2],4)),
+      busy:false,error:'',refresh:()=>assert.fail(),openChat:peer=>opened.push(peer)})
+    return buttons.filter(b=>b.className==='chat-lobby-row')
+  }
+  const all=render()
+  assert.equal(all.length,3)
+  buttons.find(b=>b.children?.[0]==='Ungelesen').onClick()
+  const filtered=render()
+  assert.equal(filtered.length,1)
+  assert.deepEqual(opened,[])
+  assert.deepEqual(navigation,[])
+  filtered[0].onClick()
+  assert.equal(opened.length,1)
+  assert.equal(opened[0],contacts[2])
+  buttons.find(b=>b['aria-label']==='Zurück').onClick()
+  assert.deepEqual(structuredClone(navigation),fromChatOrb?[[-1]]:[['/rivals?tab=contacts',{replace:true}]])
+  assert.equal(opened.length,1)
 })

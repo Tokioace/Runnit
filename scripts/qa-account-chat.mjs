@@ -183,6 +183,12 @@ async function run(){
   const posts=thread.locator('.soc-log .soc-post')
   const message=text=>posts.locator('.soc-message').filter({hasText:text})
   const input=thread.getByLabel('Nachricht',{exact:true})
+  const lobbyURL=origin+'/rivals?tab=contacts&open=inbox'
+  // The missing RPC cannot set data-inbox-ready. Wait for the accepted
+  // directory and the glass fallback to lift, not an unavailable count.
+  const lobby=page.locator('.chat-lobby')
+  const lobbyRows=lobby.locator('button.chat-lobby-row')
+  const lobbyRow=lobbyRows.filter({has:page.locator('bdi').filter({hasText:peer.name})})
   const button=label=>thread.getByRole('button',{name:new RegExp('^'+label+'$','i')})
   const openChat=person=>page.locator('.ar-contact').filter({hasText:person.name}).getByRole('button',{name:/^Chat$/i})
   const back=()=>thread.locator('a[href="/rivals?tab=contacts"]').first().click()
@@ -197,9 +203,29 @@ async function run(){
   await page.goto(origin+'/rivals?tab=contacts')
   await openChat(peer).waitFor()
   assert.equal(await openChat(pending).count(),0)
+  // With the optional inbox RPC missing there is no unread projection.
+  // An ordinary accepted contact can still be chosen explicitly. The
+  // reporting gate, private messages and receipts must stay idle until then.
+  const orb=page.locator('.chat-orb')
+  await orb.waitFor()
+  assert.equal(await orb.locator('strong').count(),0)
+  await orb.tap()
+  await page.waitForURL(lobbyURL)
+  await lobbyRow.waitFor()
+  await page.locator('.orb-passage').waitFor({state:'detached'})
+  await page.waitForTimeout(1450)
+  assert.equal(await lobbyRows.count(),1)
+  assert.equal(await lobbyRows.locator('strong').count(),0)
+  assert.equal(await thread.count(),0)
+  assert.equal(gateReady,undefined)
+  assert.equal(reads.length+sends.length,0)
+  assert.deepEqual(errors,[])
+  if(!audioOnly)await capture('chat-lobby-no-inbox',lobbyRow)
+  reporting=audioOnly
+  await lobbyRow.tap()
+  await thread.waitFor()
+  assert.equal(page.url(),origin+'/rivals?tab=contacts&chat=1')
   if(audioOnly){
-    reporting=true
-    await enter()
     await message(latest).waitFor()
     const check=async(count,phase)=>{
       if(count)await page.waitForFunction(n=>window.chatAudio.ends>=n,count)
@@ -236,13 +262,17 @@ async function run(){
     console.log('Direct chat audio OK: 2 incoming starts, none for first load, duplicate or own reply')
     return
   }
-  await enter()
   await thread.getByText('Chat noch nicht verfügbar',{exact:true}).waitFor()
   assert.equal(gateReady,false)
   assert.equal(reads.length+sends.length,0)
   assert.equal(await input.count(),0)
   await capture('chat-unavailable')
-  await back()
+  await thread.locator('[aria-label="Zurück"]').tap()
+  await page.waitForURL(lobbyURL)
+  await lobbyRow.waitFor()
+  await lobby.locator('a[href="/rivals?tab=contacts"]').first().tap()
+  await openChat(peer).waitFor()
+  assert.equal(reads.length+sends.length,0)
   reporting=true
   await enter()
   await message(latest).waitFor()

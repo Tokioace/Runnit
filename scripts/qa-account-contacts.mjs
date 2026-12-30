@@ -145,7 +145,7 @@ try {
   assert.equal(await rows.count(),0)
   assert.equal(new URL(page.url()).searchParams.get('tab'),'contacts')
   // An older server must not strand the chat shortcut or leave an old count.
-  await page.getByRole('button',{name:'Chats öffnen',exact:true}).waitFor()
+  await page.getByRole('button',{name:'Chat-Lobby öffnen',exact:true}).waitFor()
   assert.equal(await page.locator('.chat-orb strong, .chat-orb-hint').count(),0)
   await capture('contacts-unavailable')
 

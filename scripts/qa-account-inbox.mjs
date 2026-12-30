@@ -1,7 +1,7 @@
-// node scripts/qa-account-inbox.mjs dist /tmp/account-inbox [--legacy-1500]
+// node scripts/qa-account-inbox.mjs dist /tmp/account-inbox [--legacy-1500 | --lobby | --replace --reconnect [--film]]
 // Regular offline web build, synthetic account. Intercept all HTTP and sockets.
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 
@@ -12,17 +12,21 @@ const dismissal=replace || process.argv.includes('--dismiss')
 const gestures=process.argv.includes('--gestures')
 const soap=dismissal || process.argv.includes('--soap')
 const reconnect=soap && process.argv.includes('--reconnect')
+const film=process.argv.includes('--film')
 const recovery=process.argv.includes('--recovery')
 const lobby=process.argv.includes('--lobby')
 const bubble=legacy||lobby||soap||recovery||gestures||process.argv.includes('--bubble')
 const summary=legacy?'summary':bubble?'activity_preview':'activity'
 assert.ok(dist && output,'Expected offline preview dist and screenshot directory')
+if(film)assert.ok(replace && reconnect && !resolve(output).startsWith(process.cwd()+sep) &&
+  resolve(output)!==process.cwd(),'Use --film with --replace --reconnect and a temporary output outside the project')
 await mkdir(output,{recursive:true})
 const root=resolve(dist)
 const origin='http://127.0.0.1:4173'
 const service='https://runnit-preview.invalid'
 const home='/home?distance=60&mode=solo'
 const contacts='/rivals?tab=contacts'
+const inboxURL=origin+contacts+'&open=inbox'
 const identity='10000000-0000-4000-8000-000000000001'
 const session_id='20000000-0000-4000-8000-000000000001'
 const payload=Buffer.from(JSON.stringify({sub:identity,session_id})).toString('base64url')
@@ -43,6 +47,81 @@ const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSE
 try {
   for(const [width,height] of [[390,844],[320,568]])await exercise(width,height)
 } finally { await browser.close() }
+
+// Optional evidence from the running app. Keep compositor timestamps and
+// actual source starts on the same epoch clock, including pauses between frames.
+async function recordFilm(context,page,width){
+  const cdp=await context.newCDPSession(page)
+  const dir=resolve(output,'frames-'+width)
+  await mkdir(dir,{recursive:true})
+  const frames=[]
+  cdp.on('Page.screencastFrame',({sessionId,data,metadata})=>{
+    void cdp.send('Page.screencastFrameAck',{sessionId}).catch(()=>{})
+    frames.push({at:metadata.timestamp,data})
+  })
+  await page.evaluate(()=>{
+    const now=()=>(performance.timeOrigin+performance.now())/1000
+    const tape=window.orbTape={sounds:[],events:[],now}
+    for(const type of ['pointerdown','pointerup','click'])document.addEventListener(type,event=>{
+      const el=event.target.closest('.chat-orb,.chat-lobby-row')
+      if(el)tape.events.push({at:now(),type,target:el.matches('.chat-orb')?'orb':'row'})
+    },true)
+    const links=new WeakMap()
+    const connect=AudioNode.prototype.connect
+    AudioNode.prototype.connect=function(...args){
+      links.set(this,args[0])
+      return connect.apply(this,args)
+    }
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args){
+      const at=now()
+      const result=start.apply(this,args)
+      const sample=this.buffer
+      const kind=sample && ({150:'dismiss',309:'incoming',238:'tap'})[Math.round(sample.duration*1000)]
+      if(kind && sample.numberOfChannels===2 && this.context.state==='running'){
+        const gain=links.get(this)?.gain?.value
+        const left=sample.getChannelData(0),right=sample.getChannelData(1)
+        const pcm=new DataView(new ArrayBuffer(sample.length*8))
+        for(let i=0;i<sample.length;i++){
+          pcm.setFloat32(i*8,left[i]*gain,true)
+          pcm.setFloat32(i*8+4,right[i]*gain,true)
+        }
+        const bytes=new Uint8Array(pcm.buffer)
+        let raw=''
+        for(let i=0;i<bytes.length;i+=4096)raw+=String.fromCharCode(...bytes.subarray(i,i+4096))
+        tape.sounds.push({at,kind,duration:sample.duration,rate:sample.sampleRate,gainApplied:gain,pcm:btoa(raw)})
+      }
+      return result
+    }
+  })
+  await cdp.send('Page.startScreencast',{format:'jpeg',quality:96,everyNthFrame:1})
+  await page.waitForTimeout(650)
+  return async()=>{
+    const {events,sounds,end}=await page.evaluate(()=>({
+      events:window.orbTape.events,sounds:window.orbTape.sounds,end:window.orbTape.now()
+    }))
+    await cdp.send('Page.stopScreencast')
+    await cdp.detach()
+    assert.ok(frames.length>1)
+    frames.sort((a,b)=>a.at-b.at)
+    const zero=frames[0].at
+    const timeline={duration:end-zero,frames:[],events:events.map(e=>({...e,at:e.at-zero})),sounds:[]}
+    for(const [i,{at,data}] of frames.entries()){
+      const file=String(i).padStart(5,'0')+'.jpg'
+      await writeFile(resolve(dir,file),Buffer.from(data,'base64'))
+      timeline.frames.push({at:at-zero,file})
+    }
+    for(const {at,kind,pcm,...details} of sounds){
+      const file=kind+'.f32le'
+      assert.ok(details.gainApplied>0 && at>=zero)
+      await writeFile(resolve(dir,file),Buffer.from(pcm,'base64'))
+      timeline.sounds.push({at:at-zero,kind,file,channels:2,format:'f32le',...details})
+    }
+    await writeFile(resolve(dir,'timeline.json'),JSON.stringify(timeline,null,2))
+    assert.deepEqual(sounds.map(s=>s.kind),['dismiss','incoming','tap'])
+    console.log('Film',dir,frames.length,'frames and three bubble sounds with gain applied')
+  }
+}
 
 async function exercise(width,height){
   const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1,
@@ -102,10 +181,9 @@ async function exercise(width,height){
               failNextRead=false
               return route.fulfill({status:403,json:{message:'Contacts unavailable'}})
             }
-            return send({ok:true,contacts:legacy?[peer,incoming,previousPeer]:[peer,incoming]})
+            return send({ok:true,contacts:legacy||lobby||soap?[previousPeer,incoming,peer]:[peer,incoming]})
           }
           if(path==='/rest/v1/rpc/rival_reporting_available'){
-            if(bubble && stage==='contacts')stage='chat'
             assert.equal(stage,'chat')
             assert.deepEqual(args,{})
             reporting=true
@@ -155,12 +233,16 @@ async function exercise(width,height){
               unread:legacyThreads.reduce((n,t)=>n+t.unread,0),threads:action==='list'?legacyThreads:[]})
             // In the replacement case the previous message was read on
             // another device. Its successor has identical text and count.
-            const unread=acknowledged?0:soap?Number(arrived||replace):
+            const skyline=acknowledged?0:soap?Number(arrived||replace):
               lobby && (width===320 ? arrived : !arrived && action==='list') ? 0 : 2
+            const orbit=lobby && arrived && width===390 ? 3 : 0
+            const unread=skyline+orbit
+            const threads=[{peer_id:peer.id,version:peer.version,unread:skyline,plan:true}]
+            if(orbit)threads.unshift({peer_id:previousPeer.id,version:previousPeer.version,unread:orbit,plan:false})
             return send({ok:true,requests:1,plans:1,unread,
               ...(action!=='list'?{latest_us:unread?1798560000000000+Number(arrived):null}:{}),
               ...(action==='activity_preview'?{preview:unread?messages[0].text:null}:{}),
-              threads:action!=='list'?[]:[{peer_id:peer.id,version:peer.version,unread,plan:true}]})
+              threads:action==='list'?threads:[]})
           }
         } catch(error) {
           errors.push(stage+' '+path+' '+error.name)
@@ -173,7 +255,7 @@ async function exercise(width,height){
   })
 
   const privateFields=[identity,session_id,session.access_token,session.refresh_token,session.user.user_metadata.display_name,
-    ...(legacy?[previousPeer.id,previousPeer.version,previousPeer.name]:[]),
+    previousPeer.id,previousPeer.version,previousPeer.name,
     peer.id,peer.version,peer.name,incoming.id,incoming.version,incoming.name,...messages.flatMap(m=>[m.text,m.client_id])]
   await page.addInitScript(tokens=>{
     // Audit even intermediate router entries. Only the non-identifying
@@ -232,7 +314,7 @@ async function exercise(width,height){
       assert.ok(messages.every(row=>!text.includes(row.text)))
     }
     assert.deepEqual(errors,[])
-    await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
+    await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:film?'allow':'disabled'})
   }
   const checkHome=async count=>{
     await page.goto(origin+home)
@@ -291,6 +373,49 @@ async function exercise(width,height){
     assert.equal(await pending.getByRole('button',{name:/^Chat$/i}).count(),0)
     await capture(badge)
   }
+  const room=page.locator('.chat-lobby[data-inbox-ready]')
+  const rows=room.locator('button.chat-lobby-row')
+  const byName=person=>rows.filter({has:page.locator('bdi').filter({hasText:person.name})})
+  const untouched=async()=>{
+    assert.ok(!reporting && !acknowledged && !calls.some(name=>name.startsWith('chat:')))
+    assert.equal(await thread.count(),0)
+    assert.deepEqual(errors,[])
+  }
+  const checkLobby=async(scene,skyline,orbit)=>{
+    await page.waitForURL(inboxURL)
+    await room.waitFor()
+    await page.locator('.orb-passage').waitFor({state:'detached'})
+    assert.equal(await page.locator('.chat-orb').count(),0)
+    assert.ok(calls.includes('contacts:list'))
+    assert.equal(await rows.count(),orbit===undefined?1:2)
+    assert.equal(await byName(incoming).count(),0)
+    for(const [person,count] of [[peer,skyline],[previousPeer,orbit]]){
+      if(count===undefined)continue
+      const row=byName(person)
+      assert.equal(await row.count(),1,person.name)
+      assert.deepEqual(await row.locator('strong').allTextContents(),count?[count+' neu']:[])
+      assert.ok(await row.evaluate(el=>{
+        const r=el.getBoundingClientRect()
+        return r.height>=44 && r.width>=44 && el.scrollWidth<=el.clientWidth+1 &&
+          el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      }),'Unreachable lobby row at '+width)
+    }
+    // Let even a mistakenly mounted conversation exceed its receipt delay.
+    await page.waitForTimeout(1450)
+    assert.equal(page.url(),inboxURL)
+    await untouched()
+    await capture(undefined,scene)
+  }
+  const chooseSkyline=async()=>{
+    await untouched()
+    stage='chat'
+    await byName(peer).tap()
+    await thread.locator('.soc-message').filter({hasText:messages[0].text}).waitFor()
+    assert.equal(page.url(),origin+contacts+'&chat=1')
+    assert.equal(await room.count(),0)
+    assert.ok(reporting && calls.includes('chat:messages'))
+    assert.equal(acknowledged,false)
+  }
   try {
     await page.goto(origin+'/qa-session')
     await page.evaluate(value=>localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(value)),session)
@@ -331,16 +456,14 @@ async function exercise(width,height){
       assert.deepEqual(calls,[...initial,'home:summary','home:summary'])
       assert.ok(!reporting && !acknowledged)
       stage='contacts'
-      const seen=page.waitForResponse(r=>r.url()===service+inbox && r.request().postDataJSON().p_action==='seen')
       await orb.tap()
-      await thread.locator('.soc-message').filter({hasText:messages[0].text}).waitFor()
-      await page.locator('.orb-passage').waitFor({state:'detached'})
-      assert.equal(page.url(),origin+contacts+'&chat=1')
-      assert.ok(calls.includes('contacts:list') && calls.includes('chat:messages'))
+      await checkLobby('legacy-lobby',2,0)
+      const seen=page.waitForResponse(r=>r.url()===service+inbox && r.request().postDataJSON().p_action==='seen')
+      await chooseSkyline()
       assert.equal((await seen).status(),200)
       assert.equal(calls.filter(item=>item==='chat:seen').length,1)
       await capture(undefined,'legacy-chat')
-      console.log('Legacy 1500',width,'OK: equal count stayed hidden, increase restored badge without text, tap opened Skyline, one receipt after',Math.round(seenAge),'ms')
+      console.log('Legacy 1500',width,'OK: equal count stayed hidden, increase restored badge without text, lobby then Skyline, one receipt after',Math.round(seenAge),'ms')
       return
     }
     if(lobby){
@@ -356,21 +479,37 @@ async function exercise(width,height){
       assert.equal(reads(),1)
       arrived=true
       await orb.tap()
-      await page.locator('.orb-passage').waitFor({state:'detached'})
+      const many=width===390
+      await checkLobby('lobby',many?2:0,many?3:0)
       assert.ok(reads()>1,'A tap in Contacts reused a stale unread list')
-      if(width===390){
-        await thread.locator('.soc-message').filter({hasText:messages[0].text}).waitFor()
-        assert.equal(page.url(),origin+contacts+'&chat=1')
-        assert.equal(acknowledged,false)
-        await capture()
-      }else{
-        await page.waitForURL(origin+contacts)
+      const filter=room.getByRole('group',{name:'Chats filtern'})
+      await filter.getByRole('button',{name:/^Ungelesen/}).tap()
+      assert.equal(await rows.count(),many?2:0)
+      if(!many)await room.getByText('Keine ungelesenen Nachrichten.',{exact:true}).waitFor()
+      await filter.getByRole('button',{name:'Alle',exact:true}).tap()
+      assert.equal(await rows.count(),2)
+      await untouched()
+      await room.locator('[aria-label="Zurück"]').tap()
+      await page.waitForURL(origin+contacts)
+      await badge.getByText('Termin',{exact:true}).waitFor()
+      await orb.waitFor()
+      if(many)await orb.locator('strong').filter({hasText:'5'}).waitFor()
+      else assert.equal(await orb.locator('strong').count(),0)
+      await untouched()
+      // Reopen on a confirmed zero or two-sender badge. Only a deliberate
+      // selection of Skyline may open a chat, regardless of Orbit's count.
+      const before=reads()
+      await orb.tap()
+      await checkLobby('lobby-reopened',many?2:0,many?3:0)
+      assert.ok(reads()>before)
+      if(many){
+        await chooseSkyline()
         await page.waitForTimeout(1450)
-        assert.ok(!acknowledged && !calls.includes('chat:messages'))
-        await checkList(false)
+        assert.equal(calls.filter(item=>item==='chat:seen').length,1)
+        await capture()
       }
       assert.deepEqual(errors,[])
-      console.log('Lobby',width,'fresh list after tap,',width===390?'direct chat':'no stale chat or receipt')
+      console.log('Lobby',width,'fresh list after tap and unread-safe exit,',many?'explicit Skyline choice':'zero badge without private reads')
       return
     }
     if(recovery){
@@ -387,15 +526,10 @@ async function exercise(width,height){
       stage='contacts'
       await orb.tap()
       await page.getByRole('button',{name:'Neu laden'}).waitFor()
-      await page.waitForURL(origin+contacts)
+      await page.waitForURL(inboxURL)
       await page.locator('.orb-passage').waitFor({state:'detached'})
       await page.getByRole('button',{name:'Neu laden'}).click()
-      await badge.getByText('2 neu',{exact:true}).waitFor()
-      await page.waitForTimeout(1450)
-      assert.equal(page.url(),origin+contacts)
-      assert.ok(!acknowledged && !calls.includes('chat:messages'))
-      assert.equal(await thread.count(),0)
-      assert.deepEqual(errors,[])
+      await checkLobby('lobby-recovery',2)
       console.log('Recovery',width,'pause and retry stayed out of private chat')
       return
     }
@@ -473,6 +607,7 @@ async function exercise(width,height){
       await page.evaluate(()=>document.fonts.ready)
       await page.waitForTimeout(650)
       assert.equal(await orb.locator('strong').count(),Number(replace))
+      const finishFilm=film?await recordFilm(context,page,width):undefined
       if(dismissal){
         await assertSpawn(orb)
         const f=await finger(orb)
@@ -505,9 +640,10 @@ async function exercise(width,height){
           if(overlay){
             const glass=overlay.querySelector('.orb-film').getBoundingClientRect()
             const covered=overlay.classList.contains('orb-covered')
-            const ready=!!document.querySelector('.account-chat .soc-conversation')
+            const ready=!!document.querySelector('.chat-lobby[data-inbox-ready] button.chat-lobby-row')
             const revealing=overlay.classList.contains('orb-reveal')
-            const exposingList=!!document.querySelector('.account-contacts') && (!covered || getComputedStyle(overlay).opacity!=='1')
+            const wrongScreen=document.querySelector('.ar-contact-list,.account-chat,.account-contacts:not(:has(.chat-lobby))')
+            const exposingList=!!wrongScreen && (!covered || getComputedStyle(overlay).opacity!=='1')
             window.orbTrace.push({width:glass.width,covered,ready,exposingList,revealing})
           }else if(window.orbTrace.length)active=false
           else if(!records.isConnected || profile()!==initial)window.profileShift=true
@@ -517,6 +653,7 @@ async function exercise(width,height){
       })
       // Default to the real 30s poll. Separately reproduce the original
       // reconnect while the slower history refresh is still pending.
+      if(film)await page.waitForTimeout(700)
       arrived=true
       if(reconnect)await page.evaluate(()=>{
         window.dispatchEvent(new Event('offline'))
@@ -532,19 +669,17 @@ async function exercise(width,height){
       stage='contacts'
       await orb.tap()
       await page.locator('.orb-passage').waitFor({state:'attached'})
-      await thread.locator('.soc-message').filter({hasText:messages[0].text}).waitFor()
-      await page.locator('.orb-passage').waitFor({state:'detached'})
+      await checkLobby('arrival-lobby',1,0)
       const trace=await page.evaluate(()=>window.orbTrace)
       assert.ok(trace.some(p=>p.width>height && p.covered && p.ready))
       assert.ok(!trace.some(p=>p.exposingList))
       assert.ok(trace.some(p=>p.revealing) && !trace.some(p=>p.revealing && !p.ready))
-      assert.equal(page.url(),origin+contacts+'&chat=1')
-      assert.equal(await orb.count(),0)
-      assert.ok(!acknowledged)
+      await chooseSkyline()
       await page.waitForTimeout(1450)
       assert.equal(acknowledged,true)
       await capture()
-      console.log('Soap',width,reconnect?'reconnect':'poll','steady profile, frames',trace.length,'direct chat, no contacts flash, verified receipt after reveal')
+      await finishFilm?.()
+      console.log('Soap',width,reconnect?'reconnect':'poll','steady profile, frames',trace.length,'no contacts flash, verified receipt after lobby selection')
       return
     }
     await checkHome(4)
@@ -589,13 +724,10 @@ async function exercise(width,height){
       assert.ok(!acknowledged)
       stage='contacts'
       await orb.tap()
-      await thread.locator('.soc-message').filter({hasText:messages[0].text}).waitFor()
-      await page.locator('.orb-passage').waitFor({state:'detached'})
-      assert.equal(page.url(),origin+contacts+'&chat=1')
-      assert.equal(await orb.count(),0)
-      assert.ok(calls.includes('contacts:list') && calls.includes('chat:messages'))
+      await checkLobby('bubble-lobby',2)
+      await chooseSkyline()
       await capture()
-      console.log('Bubble',width,'direct thread opened, history and ranking actions clean')
+      console.log('Bubble',width,'thread opened after lobby selection, history and ranking actions clean')
       return
     }
     // A private count must disappear while disconnected. Neither an early

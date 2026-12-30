@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
 import ts from 'typescript'
 import * as jsx from 'react/jsx-runtime'
 import * as positions from '../src/lib/chatPosition.ts'
@@ -16,7 +17,8 @@ test('all account menus can show the orb, while a race or conversation owns its 
     '/leaderboard','/stats','/rivals','/rivals?tab=contacts','/rivals?tab=crew','/rivals?tab=calendar','/ghost-run'])
     assert.equal(visible(path),true,path)
   // Home and the coach menu share Dashboard's existing inbox instead.
-  for(const path of ['/home','/coach','/intro','/demo','/start','/routes?run=one','/rivals?tab=contacts&chat=1'])
+  for(const path of ['/home','/coach','/intro','/demo','/start','/routes?run=one','/rivals?tab=contacts&chat=1',
+    '/rivals?tab=contacts&open=inbox'])
     assert.equal(visible(path),false,path)
 })
 
@@ -194,7 +196,10 @@ function mount(t,inbox){
         previous?.cleanup?.()
         layouts[index]={deps,cleanup:run()}
       },useEffect(){}},'react/jsx-runtime':jsx,
-    'react-router-dom':{useNavigate:()=>route=>routes.push(route),useLocation:()=>location},
+    'react-router-dom':{useNavigate:()=>(route,options)=>{
+      assert.deepEqual(options,{state:{fromChatOrb:true}})
+      routes.push(route)
+    },useLocation:()=>location},
     '../lib/chatPosition':positions,'../lib/chatEntry':entry,'../street/motion/Runner':{default:()=>null},
     '../lib/chatTransition':{openBubble:(_el,_session,open)=>open()},
     '../street/motion/bubbleSound':{playBubbleSound(effect,signal){
@@ -240,17 +245,14 @@ test('a lone native resume retires a held drag before the next finger taps the o
   assert.deepEqual(positions.chatPosition('owner',session.signal),{x:.25,y:.75})
 })
 
-test('switching rival tabs cancels an unfinished tap or drag, but the next tap still opens chat',t=>{
+test('switching rival tabs cancels an unfinished tap or drag, but the next tap opens the lobby',t=>{
   const {render,touch,click,session,routes,sounds}=mount(t,{unread:1})
-  const peer={id:'a',version:'b',state:'accepted'}
-  const take=()=>entry.takeChat(session.signal,[peer],{threads:[{peer_id:'a',version:'b',unread:1}]})
   const crew=render('/rivals','?tab=crew')
   crew.onPointerDown(touch())
   const calendar=render('/rivals','?tab=calendar')
   calendar.onPointerUp(touch())
   click()
   assert.deepEqual(routes,[])
-  assert.equal(take(),undefined)
   calendar.onPointerDown(touch())
   calendar.onPointerMove(touch(75,-150))
   const contacts=render('/rivals','?tab=contacts')
@@ -263,13 +265,11 @@ test('switching rival tabs cancels an unfinished tap or drag, but the next tap s
   render('/rivals','?tab=contacts').onPointerUp(touch())
   click()
   assert.deepEqual(routes,['/rivals?tab=contacts&open=inbox'])
-  assert.equal(take(),peer)
+  assert.deepEqual(sounds,['tap'])
 })
 
-test('dragging, pointer cancellation and stale taps cannot open or acknowledge a conversation',t=>{
+test('dragging, pointer cancellation and stale taps cannot enter the lobby',t=>{
   const {handlers,touch,click,session,routes,sounds}=mount(t,{unread:2})
-  const peer={id:'a',version:'b',state:'accepted'}
-  const take=()=>entry.takeChat(session.signal,[peer],{threads:[{peer_id:'a',version:'b',unread:2}]})
   handlers.onPointerDown(touch())
   handlers.onPointerMove(touch(75,-150))
   handlers.onPointerUp(touch(75,-150))
@@ -280,23 +280,28 @@ test('dragging, pointer cancellation and stale taps cannot open or acknowledge a
   click()
   assert.deepEqual(routes,[])
   assert.deepEqual(sounds,[])
-  assert.equal(take(),undefined)
   handlers.onPointerDown(touch())
   handlers.onPointerUp(touch(2,1))
   click()
   assert.deepEqual(routes,['/rivals?tab=contacts&open=inbox'])
   assert.deepEqual(sounds,['tap'])
-  assert.equal(take(),peer)
-  assert.equal(take(),undefined)
   session.abort()
   click()
   assert.equal(routes.length,1)
+  assert.deepEqual(sounds,['tap'])
 })
 
-test('the orb without an inbox response still opens the lobby only',t=>{
-  const {click,routes}=mount(t,undefined)
+for(const senders of [undefined,0,1,2])test('only the lobby opens with '+(senders??'unknown')+' unread senders',t=>{
+  const inbox=senders===undefined?undefined:{
+    requests:1,plans:0,unread:senders*2,
+    threads:Array.from({length:senders},(_,i)=>({peer_id:'private-'+i,version:'v'+i,unread:2,plan:false})),
+  }
+  const {handlers,touch,click,routes,sounds}=mount(t,inbox)
+  handlers.onPointerDown(touch())
+  handlers.onPointerUp(touch())
   click()
-  assert.deepEqual(routes,['/rivals?tab=contacts'])
+  assert.deepEqual(routes,['/rivals?tab=contacts&open=inbox'])
+  assert.deepEqual(sounds,['tap'])
 })
 
 test('cancelling above the cross or dragging past it onto the dock cannot dismiss the orb',t=>{
@@ -349,4 +354,53 @@ test('keyboard dismissal plays the same single pop without opening chat',t=>{
   assert.equal(entry.isChatDismissed(session.signal),true)
   assert.deepEqual(routes,[])
   assert.deepEqual(sounds,['dismiss'])
+})
+
+// Exercise the real transition with reduced motion and a delayed React commit.
+// Neither a previously rendered thread nor ordinary contacts count as the lobby.
+const transition=ts.transpileModule(readFileSync(new URL('../src/lib/chatTransition.ts',import.meta.url),'utf8'),{
+  compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS},
+}).outputText
+for(const end of ['ready','pause','popstate','logout'])test('lobby transition on '+end,t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const session=new AbortController(),exports={},frames=[]
+  const window=Object.assign(new EventTarget(),{setTimeout,matchMedia:()=>({matches:true})})
+  const classList={add(){},remove(){}}
+  const button={isConnected:true,classList,getBoundingClientRect:()=>({left:80,top:50,width:48,height:48})}
+  let pending,covered=false,entries=0,ready=false
+  const document=Object.assign(new EventTarget(),{
+    body:{append:()=>{covered=true}},
+    createElement:()=>({append(){},setAttribute(){},classList,remove(){covered=false}}),
+    querySelector:selector=>selector==='.orb-passage'?covered:
+      selector==='.chat-lobby[data-inbox-ready]'?ready:selector.startsWith('.account-'),
+  })
+  runInNewContext(transition,{exports,window,document,location:{href:'/races'},clearTimeout,
+    requestAnimationFrame:fn=>frames.push(fn),cancelAnimationFrame(){},
+    MutationObserver:class {
+      constructor(fn){pending=fn}
+      observe(){}
+      disconnect(){pending=undefined}
+    },
+  })
+  const enter=()=>entries++
+  exports.openBubble(button,session.signal,enter)
+  exports.openBubble(button,session.signal,enter)
+  assert.equal(entries,1)
+  assert.ok(covered)
+  assert.equal(frames.length,0)
+  if(end==='pause')document.dispatchEvent(new Event('pause'))
+  if(end==='popstate')window.dispatchEvent(new Event('popstate'))
+  if(end==='logout')session.abort()
+  ready=true
+  pending?.()
+  if(end==='ready'){
+    frames.shift()()
+    assert.ok(covered)
+    frames.shift()()
+  }
+  assert.equal(covered,false)
+  assert.equal(pending,undefined)
+  assert.equal(frames.length,0)
+  t.mock.timers.tick(5000)
+  assert.equal(entries,1)
 })

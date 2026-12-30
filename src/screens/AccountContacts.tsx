@@ -1,9 +1,9 @@
-import { takeChat, cancelChatEntry } from '../lib/chatEntry';
+import ChatLobby from './ChatLobby';
 import { useRivalInbox } from '../hooks/useRivalInbox';
 import type { RivalInbox } from '../db/rivalInbox';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { RefreshCw, Shield, UserRoundPlus, UsersRound } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { MessageCircleMore, RefreshCw, Shield, UserRoundPlus, UsersRound } from 'lucide-react';
 import { allowedRivalActions, rivalContacts, RivalContactsUnavailable,
   type RivalContact, type RivalMutation, type RivalState } from '../db/rivalContacts';
 import { supabase } from '../lib/supabaseClient';
@@ -115,14 +115,18 @@ export function ContactList({contacts, inbox, confirmation, busy, choose, submit
 
 export default function AccountContacts({userId,session}:Props) {
   const [query,navigate] = useSearchParams();
-  const [selected,select] = useState<{peer:RivalContact; owner:AbortSignal}>();
-  const planning = query.get('plan')==='1';
-  const chat = (planning || query.get('chat')==='1') && selected?.owner===session ? selected.peer : undefined;
+  const [selected,select] = useState<{peer:RivalContact; owner:AbortSignal; fromLobby?:boolean}>();
+  const lobby = query.get('open')==='inbox';
+  const planning = !lobby && query.get('plan')==='1';
+  const chat = !lobby && (planning || query.get('chat')==='1') && selected?.owner===session ? selected.peer : undefined;
   const flight = useRef<AbortController>();
   const lifecycle = useRef<ReturnType<typeof subscribeContactRefresh>>();
   const currentRows = useRef<RivalContact[]>();
   const [busy, setBusy] = useState(false);
-  const [rows, display] = useState<RivalContact[]>();
+  // The directory and lobby share a route. Never uncover the lobby using
+  // the previous menu's badges before its own list has been confirmed.
+  const [directory, display] = useState<{rows:RivalContact[]; lobby:boolean; owner:AbortSignal}>();
+  const rows=directory?.owner===session && directory.lobby===lobby ? directory.rows : undefined;
   const inbox=useRivalInbox(userId,session,'list',chat?undefined:rows);
   const [error, warn] = useState('');
   const [confirmation, choose] = useState<Confirmation>();
@@ -139,11 +143,10 @@ export default function AccountContacts({userId,session}:Props) {
       const result = await rivalContacts(supabase,{userId,session,signal:request.signal},pending?.action,pending?.peer);
       if (current()) {
         currentRows.current = result;
-        display(result);
+        display({rows:result,lobby,owner:session});
       }
     } catch (e) {
       if (current()) {
-        cancelChatEntry(session);
         display(undefined);
         warn(e instanceof RivalContactsUnavailable ? e.message : pending
           ? 'Änderung nicht bestätigt. Lade zuerst den aktuellen Kontaktstatus.'
@@ -155,7 +158,7 @@ export default function AccountContacts({userId,session}:Props) {
         setBusy(false);
       }
     }
-  }, [userId,session]);
+  }, [userId,session,lobby]);
   useEffect(()=>{
     if (chat) {
       display(undefined);
@@ -170,7 +173,6 @@ export default function AccountContacts({userId,session}:Props) {
     };
     const hide = (offline:boolean)=>{
       retire();
-      cancelChatEntry(session);
       choose(undefined);
       display(undefined);
       setBusy(false);
@@ -184,39 +186,23 @@ export default function AccountContacts({userId,session}:Props) {
       lifecycle.current = undefined;
     };
   },[load,chat]);
-  const fromBubble=query.get('open')==='inbox';
-  useEffect(()=>{
-    if(!fromBubble||session.aborted)return;
-    // A failed read or an old server without an inbox leaves a regular
-    // contacts page. A retry is never a tap on a private conversation.
-    const fallback=()=>{
-      if(session.aborted)return;
-      cancelChatEntry(session);
-      navigate({tab:'contacts'},{replace:true});
-    };
-    if(error || confirmation){fallback();return;}
-    // A tap within the mounted lobby changes only the query. Invalidate
-    // the old directory synchronously before takeChat can use its list.
-    // On a fresh mount (or during a request) load already owns the read.
-    if(currentRows.current)lifecycle.current?.refresh();
-    const timer=window.setTimeout(fallback,1800);
-    return ()=>window.clearTimeout(timer);
-  },[fromBubble,error,confirmation,session,navigate]);
-  useEffect(()=>{
-    if(!fromBubble || error || !rows || !inbox || busy || confirmation || chat || planning ||
-      !lifecycle.current?.available() || rows!==currentRows.current) return;
-    const peer=takeChat(session,rows,inbox);
-    if(peer)select({peer,owner:session});
-    navigate(peer ? {tab:'contacts',chat:'1'} : {tab:'contacts'},{replace:true});
-  },[fromBubble,error,rows,inbox,busy,confirmation,chat,planning,session,navigate]);
-  useEffect(()=>{
-    if(!fromBubble)cancelChatEntry(session);
-  },[session,fromBubble]);
+  const openChat=(peer:RivalContact)=>{
+    if (busy || session.aborted || !lifecycle.current?.available() || confirmation || flight.current ||
+      rows!==currentRows.current || !rows?.includes(peer) || peer.state!=='accepted' || !peer.version) return;
+    currentRows.current=undefined;
+    select({peer,owner:session,fromLobby:lobby});
+    navigate({tab:'contacts',chat:'1'});
+  };
   if (session.aborted) return null;
   if (chat && planning) return <AccountPlans key={chat.version} userId={userId} session={session} peer={chat}/>;
-  if (chat) return <AccountChat key={chat.version} userId={userId} session={session} peer={chat}/>;
+  if (chat) return <AccountChat key={chat.version} userId={userId} session={session} peer={chat} fromLobby={selected?.fromLobby}/>;
+  if (lobby) return <ChatLobby userId={userId} contacts={rows} inbox={inbox} busy={busy} error={error}
+    refresh={()=>lifecycle.current?.refresh()} openChat={openChat}/>;
   return <AccountSocial tab="contacts">
-    <div className="soc-tools" data-inbox-ready={!!error || (!fromBubble && !!rows && !busy) || undefined}>
+    <div className="soc-tools">
+      <Link className="aero-cta" to="/rivals?tab=contacts&open=inbox">
+        <MessageCircleMore size={17} aria-hidden/>Chat-Lobby
+      </Link>
       <button className="aero-button" disabled={busy} onClick={()=>lifecycle.current?.refresh()}>
         <RefreshCw size={17} aria-hidden/>{error?'Neu laden':'Aktualisieren'}
       </button>
@@ -229,11 +215,7 @@ export default function AccountContacts({userId,session}:Props) {
         select({peer,owner:session});
         navigate({tab:'contacts',plan:'1'});
       }}
-      openChat={peer=>{
-        if (!lifecycle.current?.available() || confirmation || !currentRows.current?.includes(peer) || peer.state!=='accepted') return;
-        select({peer,owner:session});
-        navigate({tab:'contacts',chat:'1'});
-      }}
+      openChat={openChat}
       submit={value=>{if(value===confirmation && rows.includes(value.peer)) void load(value);}}/>}
   </AccountSocial>;
 }

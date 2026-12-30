@@ -1,5 +1,3 @@
-import { cancelChatEntry } from './chatEntry.ts';
-
 // One temporary glass layer above the router. No screenshots, profile copies
 // or message text survive the current screen.
 export function openBubble(button:HTMLElement,session:AbortSignal,enter:()=>void) {
@@ -21,7 +19,7 @@ export function openBubble(button:HTMLElement,session:AbortSignal,enter:()=>void
   const halo=add('halo');
   if(!reduced){add('swell');add('swell');}
   const status=add('waiting');
-  status.textContent='Chat wird geöffnet …';
+  status.textContent='Chat-Lobby wird geöffnet …';
   if(!reduced)for(let i=0;i<8;i++)add('bead');
   document.body.append(layer);
   const x=rect.left+rect.width/2-layer.clientWidth/2;
@@ -45,11 +43,8 @@ export function openBubble(button:HTMLElement,session:AbortSignal,enter:()=>void
     document.removeEventListener('resume',cancel);
     button.classList.remove('orb-touched');
     layer.remove();
-    // The conversation's read clock starts only after the glass has lifted.
-    if(entered&&!session.aborted)window.dispatchEvent(new Event('runnit:chat-revealed'));
   };
   function cancel(){
-    cancelChatEntry(session);
     entered=false;
     release();
   }
@@ -79,14 +74,7 @@ export function openBubble(button:HTMLElement,session:AbortSignal,enter:()=>void
   }
   function check(){
     if(closed||!opening)return;
-    const query=new URLSearchParams(location.search);
-    // History can update before React commits the thread. A previous lobby
-    // frame must never uncover its loading screen.
-    const lobby=location.pathname==='/rivals' && query.get('tab')==='contacts' &&
-      !query.has('chat') && !query.has('open');
-    if(document.querySelector('.account-chat .soc-conversation,.account-chat .soc-locked') ||
-      document.querySelector('.account-contacts .account-social-body > [role=alert]') ||
-      (lobby && document.querySelector('.account-contacts [data-inbox-ready]')))reveal();
+    if(document.querySelector('.chat-lobby[data-inbox-ready]'))reveal();
   }
   function cross(){
     if(closed||entered)return;
@@ -96,11 +84,7 @@ export function openBubble(button:HTMLElement,session:AbortSignal,enter:()=>void
     layer.classList.add('orb-covered');
     observer=new MutationObserver(check);
     observer.observe(document.body,{subtree:true,childList:true,attributeFilter:['data-inbox-ready']});
-    timeout=window.setTimeout(()=>{
-      // Never send the user to a late, unexpected thread after showing fallback contacts.
-      cancelChatEntry(session);
-      reveal();
-    },1800);
+    timeout=window.setTimeout(reveal,1800);
     try {enter();check();} catch (error) {cancel();throw error;}
   }
   if(reduced||!film.animate){

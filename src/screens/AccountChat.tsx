@@ -15,12 +15,11 @@ import RaceCrest from '../street/ui/RaceCrest';
 import { Screen } from '../street/social/RankingUI';
 import '../styles/accountChat.css';
 
-type Props = {userId:string; session:AbortSignal; peer:RivalContact};
+type Props = {userId:string; session:AbortSignal; peer:RivalContact; fromLobby?:boolean};
 type Outbound = Readonly<{clientId:string; text:string}>;
 type Page = {messages:RivalMessage[]; more:boolean};
 type View = 'loading'|'ready'|'offline'|'uncertain'|'lost'|'missing'|'hidden'|'report'|'sendingReport'|'reported'|'reportUnknown';
 const stamp = new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-const contacts = '/rivals?tab=contacts';
 
 type Target=Pick<RivalMessage,'sender_id'|'client_id'>;
 type Submission={target:Target; reason:RivalReportReason};
@@ -59,7 +58,8 @@ export function ChatLog({messages,userId,peer,crew,report}:Conversation) {
   </>;
 }
 
-export default function AccountChat({userId,session,peer}:Props) {
+export default function AccountChat({userId,session,peer,fromLobby}:Props) {
+  const contacts = fromLobby?'/rivals?tab=contacts&open=inbox':'/rivals?tab=contacts';
   const [view,show] = useState<View>('loading');
   const [page,display] = useState<Page>();
   const [draft,edit] = useState('');
@@ -247,7 +247,6 @@ export default function AccountChat({userId,session,peer}:Props) {
     const retire=()=>{clearTimeout(timer);controller.abort();};
     window.addEventListener('scroll',schedule,true);
     window.addEventListener('focus',schedule);
-    window.addEventListener('runnit:chat-revealed',schedule);
     window.addEventListener('blur',schedule);
     window.addEventListener('resize',schedule);
     window.addEventListener('pagehide',retire);
@@ -262,7 +261,6 @@ export default function AccountChat({userId,session,peer}:Props) {
       window.removeEventListener('offline',retire);
       window.removeEventListener('scroll',schedule,true);
       window.removeEventListener('focus',schedule);
-      window.removeEventListener('runnit:chat-revealed',schedule);
       window.removeEventListener('blur',schedule);
       window.removeEventListener('resize',schedule);
       document.removeEventListener('visibilitychange',schedule);
@@ -348,7 +346,7 @@ export default function AccountChat({userId,session,peer}:Props) {
   if (session.aborted || peer.state!=='accepted' || !peer.version || peer.id===userId) return null;
   const text = draft.trim();
   const allowed = validRivalText(text);
-  return <Screen title={page?peer.name:'Chat'} scene="chat" className="account-chat" back={contacts}
+  return <Screen title={page?peer.name:'Chat'} scene="chat" className="account-chat" back={contacts} previous={fromLobby}
     caption={<><LockKeyhole size={15} aria-hidden/> Privater Chat</>}>
     {view==='report' && selected && <ReportForm message={selected} cancel={cancelReport} submit={reason=>void sendReport(reason)}/>}
     {view==='sendingReport' && <p role="status">Meldung wird übermittelt …</p>}
@@ -358,7 +356,7 @@ export default function AccountChat({userId,session,peer}:Props) {
         <p role="alert">Meldung nicht bestätigt. Beim erneuten Prüfen wird dieselbe Meldung mit Sperre nochmals angefordert.</p>
         <button className="aero-button" disabled={disconnected} onClick={()=>void sendReport()}>Erneut prüfen</button>
       </>}
-      <Link className="aero-cta" to={contacts}>Zurück zu Kontakten</Link>
+      <Link className="aero-cta" to={contacts}>{fromLobby?'Zurück zur Lobby':'Zurück zu Kontakten'}</Link>
     </section>}
     {view==='reportUnknown' && disconnected && <p role="status">Offline. Prüfe die Meldung nach der Wiederverbindung.</p>}
     {view==='hidden' && disconnected && <p role="status">{pending.current?'Offline. Versand nicht bestätigt. Nach der Wiederverbindung wird der Verlauf geprüft.':'Offline. Der Chat wird nach der Wiederverbindung neu geladen.'}</p>}
@@ -366,7 +364,7 @@ export default function AccountChat({userId,session,peer}:Props) {
     {(view==='missing'||view==='lost') && <section className="aero-glass soc-locked">
       <LockKeyhole size={32} aria-hidden/>
       <h2>{view==='lost'?'Chat nicht verfügbar':'Chat noch nicht verfügbar'}</h2>
-      <Link className="aero-cta" to={contacts}>Zurück zu Kontakten</Link>
+      <Link className="aero-cta" to={contacts}>{fromLobby?'Zurück zur Lobby':'Zurück zu Kontakten'}</Link>
     </section>}
     {(view==='offline'||view==='uncertain') && <section className="aero-glass soc-locked">
       <p role="alert">{view==='uncertain'?'Versand nicht bestätigt. Prüfe zuerst, ob deine Nachricht angekommen ist.':'Chat konnte nicht geladen werden.'}</p>
