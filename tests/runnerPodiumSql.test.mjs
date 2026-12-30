@@ -9,6 +9,7 @@ const read=name=>readFileSync(new URL('../db/release-candidates/'+name,import.me
 const sql=read('runner_podium.sql')
 const owner=sql.split('AS $owner$')[1].split('$owner$;')[0]
 const page=sql.split('AS $page$')[1].split('$page$;')[0]
+const records=sql.split('AS $records$')[1].split('$records$;')[0]
 
 test('the frozen podium array matches every current Creator slot',()=>{
   const sizes=sql.match(/sizes constant integer\[\]:=ARRAY\[([\d,]+)\]/)[1].split(',').map(Number)
@@ -39,4 +40,34 @@ test('paging uses the regional eligibility source and exposes only the ranked pr
   assert.match(page,/FILTER \(WHERE v\.rank_position>p_offset AND v\.rank_position<=p_offset::bigint\+100\)/)
   assert.doesNotMatch(page,/auth\.uid|duel_results|ghost_runs|SELECT u\.\*/)
   assert.match(read('test_runner_podium.sql'),/current_database\(\)<>'runnit_schema_test'[\s\S]*ROLLBACK;\s*DO \$rolled_back\$[\s\S]*Podium fixture rollback incomplete/)
+})
+
+test('record pages use only the five cross-distance regional scores and preserve their ordering',()=>{
+  const regional=read('regional_records.sql')
+  const metrics=['speed','acceleration','wins','streak','duels']
+  const projection=source=>[...source.matchAll(/WHEN '([a-z]+)' THEN (s\.\w+(?:::double precision)?)/g)]
+    .map(([,metric,score])=>[metric,score])
+  assert.deepEqual(projection(records).map(([metric])=>metric),metrics)
+  assert.deepEqual(projection(records),projection(regional).filter(([metric])=>metric!=='times'))
+  assert.match(records,/p_metric IS NULL OR p_metric NOT IN \('speed','acceleration','wins','streak','duels'\)/)
+  assert.match(records,/p_offset IS NULL OR p_offset<0 OR p_offset%100<>0/)
+  assert.match(records,/runnit_private\.validate_ranking_scope\(p_scope,p_country,p_city\)/)
+  assert.match(records,/runnit_private\.beta_record_scores\(50\)/)
+  assert.match(records,/u\.leaderboard_opt_in IS TRUE/)
+  assert.match(records,/WHERE v\.score IS NOT NULL/)
+  assert.match(records,/ORDER BY v\.score DESC NULLS LAST,\s*v\.races DESC,v\.nickname ASC,v\.player_id ASC/)
+  assert.doesNotMatch(records,/auth\.uid|podium_looks|\blook\b|fastest|duel_results|ghost_runs|p_distance_m/i)
+  assert.equal(records.slice(records.indexOf('SELECT jsonb_build_object(')),
+    page.slice(page.indexOf('SELECT jsonb_build_object(')).replace('FROM published v','FROM ranked v'))
+})
+
+test('record paging has the same read-only API and explicit grants as sprint paging',()=>{
+  assert.match(sql,/CREATE FUNCTION public\.list_runnit_record_page\(\s*p_metric text,p_scope text,p_country text,p_city text,p_offset integer\s*\)\s*RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='pg_catalog'/)
+  assert.match(sql,/REVOKE ALL ON FUNCTION public\.list_runnit_record_page\(text,text,text,text,integer\)\s*FROM PUBLIC,anon,authenticated,service_role;/)
+  assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.list_runnit_record_page\(text,text,text,text,integer\) TO anon,authenticated;/)
+  assert.doesNotMatch(records,/\b(?:INSERT|UPDATE|DELETE|MERGE|EXECUTE|TRUNCATE)\b/i)
+  const rehearsal=read('test_runner_podium.sql')
+  assert.match(rehearsal,/FOREACH place IN ARRAY ARRAY\[100,101,280\]/)
+  assert.match(rehearsal,/public\.list_beta_duel_leaderboard\(NULL,100\)/)
+  assert.match(rehearsal,/ROLLBACK;[\s\S]*to_regprocedure\('public\.list_runnit_record_page\(text,text,text,text,integer\)'\) IS NOT NULL/)
 })

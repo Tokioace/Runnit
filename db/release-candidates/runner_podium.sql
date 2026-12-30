@@ -16,7 +16,7 @@ BEGIN
  OR has_schema_privilege('authenticated','runnit_private','USAGE')
  OR has_schema_privilege('anon','runnit_private','USAGE')
  OR EXISTS(SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace
-           AND proname IN ('list_runnit_sprint_page','runnit_podium_look'))
+           AND proname IN ('list_runnit_sprint_page','list_runnit_record_page','runnit_podium_look'))
  THEN RAISE EXCEPTION 'Reviewed ranking and session contracts required'; END IF;
 END
 $guard$;
@@ -148,3 +148,52 @@ $page$;
 REVOKE ALL ON FUNCTION public.list_runnit_sprint_page(integer,text,text,text,integer)
  FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.list_runnit_sprint_page(integer,text,text,text,integer) TO anon,authenticated;
+
+-- Only fastest depends on the distance argument of beta_record_scores.
+-- Match regional records at 50 m without restricting the races to 50 m.
+-- The public projection and its revision never include a podium look.
+CREATE FUNCTION public.list_runnit_record_page(
+ p_metric text,p_scope text,p_country text,p_city text,p_offset integer
+)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='pg_catalog'
+AS $records$
+BEGIN
+ IF p_metric IS NULL OR p_metric NOT IN ('speed','acceleration','wins','streak','duels')
+ OR p_offset IS NULL OR p_offset<0 OR p_offset%100<>0
+ THEN RAISE EXCEPTION 'Invalid record page' USING ERRCODE='22023'; END IF;
+ PERFORM runnit_private.validate_ranking_scope(p_scope,p_country,p_city);
+ RETURN (
+  WITH visible AS (
+   SELECT s.player_id,s.races,s.wins,
+          COALESCE(NULLIF(BTRIM(u.username),''),'Runner')::text AS nickname,
+          CASE p_metric
+           WHEN 'speed' THEN s.speed
+           WHEN 'acceleration' THEN s.acceleration
+           WHEN 'wins' THEN s.wins::double precision
+           WHEN 'streak' THEN s.best_streak::double precision
+           WHEN 'duels' THEN s.races::double precision
+          END AS score
+   FROM runnit_private.beta_record_scores(50) s
+   JOIN public.users u ON u.id=s.player_id
+   LEFT JOIN public.runner_ranking_regions region ON region.user_id=u.id
+   WHERE u.leaderboard_opt_in IS TRUE
+    AND (p_scope='global' OR (region.country_code=p_country AND (p_scope='country' OR region.city_id=p_city)))
+  ), ranked AS (
+   SELECT row_number() OVER (ORDER BY v.score DESC NULLS LAST,
+            v.races DESC,v.nickname ASC,v.player_id ASC) AS rank_position,
+          v.player_id AS user_id,v.nickname AS username,v.score AS metric_value,
+          v.races AS races_count,v.wins AS wins_count
+   FROM visible v WHERE v.score IS NOT NULL
+  )
+  SELECT jsonb_build_object(
+   'total',count(*)::integer,
+   'revision',md5(coalesce(string_agg(md5(to_jsonb(v)::text),'' ORDER BY v.rank_position),'')),
+   'rows',coalesce(jsonb_agg(to_jsonb(v) ORDER BY v.rank_position)
+    FILTER (WHERE v.rank_position>p_offset AND v.rank_position<=p_offset::bigint+100),'[]'::jsonb)
+  ) FROM ranked v
+ );
+END
+$records$;
+REVOKE ALL ON FUNCTION public.list_runnit_record_page(text,text,text,text,integer)
+ FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.list_runnit_record_page(text,text,text,text,integer) TO anon,authenticated;
