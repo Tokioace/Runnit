@@ -1,4 +1,4 @@
-// node scripts/qa-account-inbox.mjs dist /tmp/account-inbox
+// node scripts/qa-account-inbox.mjs dist /tmp/account-inbox [--legacy-1500]
 // Regular offline web build, synthetic account. Intercept all HTTP and sockets.
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -6,6 +6,7 @@ import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 
 const [dist,output]=process.argv.slice(2)
+const legacy=process.argv.includes('--legacy-1500')
 const replace=process.argv.includes('--replace')
 const dismissal=replace || process.argv.includes('--dismiss')
 const gestures=process.argv.includes('--gestures')
@@ -13,8 +14,8 @@ const soap=dismissal || process.argv.includes('--soap')
 const reconnect=soap && process.argv.includes('--reconnect')
 const recovery=process.argv.includes('--recovery')
 const lobby=process.argv.includes('--lobby')
-const bubble=lobby||soap||recovery||gestures||process.argv.includes('--bubble')
-const summary=bubble?'activity_preview':'activity'
+const bubble=legacy||lobby||soap||recovery||gestures||process.argv.includes('--bubble')
+const summary=legacy?'summary':bubble?'activity_preview':'activity'
 assert.ok(dist && output,'Expected offline preview dist and screenshot directory')
 await mkdir(output,{recursive:true})
 const root=resolve(dist)
@@ -31,6 +32,7 @@ const session={access_token:'header.'+payload+'.sig',refresh_token:'qa-refresh-i
 const uuid=n=>'30000000-0000-4000-8000-'+String(n).padStart(12,'0')
 const peer={id:uuid(1),name:'Skyline',version:uuid(2),state:'accepted'}
 const incoming={id:uuid(3),name:'NeonRush',version:uuid(4),state:'incoming'}
+const previousPeer={id:uuid(5),name:'Orbit',version:uuid(6),state:'accepted'}
 const messages=[2,1].map(id=>({id,sender_id:peer.id,client_id:uuid(10+id),
   sent_at:new Date(Date.UTC(2026,11,13,16,id)).toISOString(),
   text:id===2?'Bis gleich am Stadion!':'Heute eine Runde?'}))
@@ -56,6 +58,10 @@ async function exercise(width,height){
   }))
   const older=!bubble && width===320
   let stage='home',reporting=false,acknowledged=false,seenAge
+  // Only the aggregate changes on Home. Neither sender nor text is part
+  // of the 1500 summary, even after switching to a different unread thread.
+  let legacyThreads=[{peer_id:previousPeer.id,version:previousPeer.version,unread:1,plan:false},
+    {peer_id:peer.id,version:peer.version,unread:0,plan:true}]
   const page=await context.newPage()
   page.setDefaultTimeout(10000)
   page.on('pageerror',error=>errors.push(error.name))
@@ -96,7 +102,7 @@ async function exercise(width,height){
               failNextRead=false
               return route.fulfill({status:403,json:{message:'Contacts unavailable'}})
             }
-            return send({ok:true,contacts:[peer,incoming]})
+            return send({ok:true,contacts:legacy?[peer,incoming,previousPeer]:[peer,incoming]})
           }
           if(path==='/rest/v1/rpc/rival_reporting_available'){
             if(bubble && stage==='contacts')stage='chat'
@@ -118,6 +124,12 @@ async function exercise(width,height){
             return send({ok:true,messages,more:false})
           }
           if(path===inbox){
+            // c6266bfd returns HTTP 200 and just {ok:false} for unknown actions.
+            if(legacy && ['activity','activity_preview','preview'].includes(args.p_action)){
+              assert.deepEqual(args,{p_user_id:identity,p_action:args.p_action,p_peer_id:null,p_version:null,p_through:null})
+              calls.push(stage+':'+args.p_action)
+              return send({ok:false})
+            }
             if(args.p_action==='seen'){
               assert.equal(stage,'chat')
               assert.ok(!acknowledged && calls.includes('chat:messages'))
@@ -127,6 +139,7 @@ async function exercise(width,height){
               // receipt on mount or on delivery of the RPC response.
               assert.ok(seenAge>=1100,'Latest incoming message not visible for the reading delay')
               acknowledged=true
+              if(legacy)legacyThreads=[{peer_id:peer.id,version:peer.version,unread:0,plan:true}]
               calls.push('chat:seen')
               return send({ok:true})
             }
@@ -138,6 +151,8 @@ async function exercise(width,height){
             assert.deepEqual(args,{p_user_id:identity,p_action:action,p_peer_id:null,p_version:null,p_through:null})
             if(action==='list')assert.ok(calls.includes(stage+':contacts'))
             calls.push(stage+':'+action)
+            if(legacy)return send({ok:true,requests:1,plans:1,
+              unread:legacyThreads.reduce((n,t)=>n+t.unread,0),threads:action==='list'?legacyThreads:[]})
             // In the replacement case the previous message was read on
             // another device. Its successor has identical text and count.
             const unread=acknowledged?0:soap?Number(arrived||replace):
@@ -158,6 +173,7 @@ async function exercise(width,height){
   })
 
   const privateFields=[identity,session_id,session.access_token,session.refresh_token,session.user.user_metadata.display_name,
+    ...(legacy?[previousPeer.id,previousPeer.version,previousPeer.name]:[]),
     peer.id,peer.version,peer.name,incoming.id,incoming.version,incoming.name,...messages.flatMap(m=>[m.text,m.client_id])]
   await page.addInitScript(tokens=>{
     // Audit even intermediate router entries. Only the non-identifying
@@ -202,7 +218,7 @@ async function exercise(width,height){
   const pending=page.locator('.ar-contact[data-state=incoming]').filter({hasText:incoming.name})
   const badge=accepted.locator('.ar-inbox')
   const thread=page.locator('.account-chat')
-  const capture=async target=>{
+  const capture=async (target,scene=stage)=>{
     await page.evaluate(async()=>{
       await document.fonts.ready
       await Promise.all([...document.images].filter(el=>el.currentSrc).map(el=>el.decode()))
@@ -211,12 +227,12 @@ async function exercise(width,height){
     if(target)await target.scrollIntoViewIfNeeded()
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     assert.ok(await page.evaluate(()=>window.inboxHistoryClean()))
-    if(stage!=='chat' && !(bubble && stage==='home')){
+    if(stage!=='chat' && (legacy || !(bubble && stage==='home'))){
       const text=await page.locator('body').textContent()
       assert.ok(messages.every(row=>!text.includes(row.text)))
     }
     assert.deepEqual(errors,[])
-    await page.screenshot({path:resolve(output,stage+'-'+width+'.png'),animations:'disabled'})
+    await page.screenshot({path:resolve(output,scene+'-'+width+'.png'),animations:'disabled'})
   }
   const checkHome=async count=>{
     await page.goto(origin+home)
@@ -278,7 +294,55 @@ async function exercise(width,height){
   try {
     await page.goto(origin+'/qa-session')
     await page.evaluate(value=>localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(value)),session)
-    if(bubble)await page.evaluate(id=>localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'chatPreview']),'on'),identity)
+    if(bubble && (!legacy || width===390))await page.evaluate(id=>localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'chatPreview']),'on'),identity)
+    if(legacy){
+      await checkHome(3)
+      const orb=page.locator('.chat-orb')
+      assert.equal(await orb.locator('strong').textContent(),'1')
+      assert.equal(await orb.locator('bdi').count(),0)
+      const initial=width===390?['home:activity_preview','home:preview','home:summary']:['home:activity','home:summary']
+      assert.deepEqual(calls,initial)
+      const f=await finger(orb)
+      try{
+        const target=await f.down(true)
+        await f.move(target)
+        await page.locator('[data-dismiss=over]').waitFor()
+        await page.waitForTimeout(240)
+        await f.end()
+      }finally{await f.close()}
+      await orb.waitFor({state:'detached'})
+      const reconnectWith=async unread=>{
+        await context.setOffline(true)
+        await bell(3).waitFor({state:'detached'})
+        legacyThreads=[{peer_id:peer.id,version:peer.version,unread,plan:true}]
+        await context.setOffline(false)
+        await bell(2+unread).waitFor()
+      }
+      // Another device reads Orbit. Skyline sends one message in the same gap.
+      await reconnectWith(1)
+      await capture(undefined,'legacy-same-count')
+      assert.equal(await orb.count(),0,'An unchanged summary cannot identify the new sender')
+      await reconnectWith(2)
+      await orb.locator('strong').waitFor()
+      assert.equal(await orb.locator('strong').textContent(),'2')
+      assert.equal(await orb.locator('bdi').count(),0)
+      await assertSpawn(orb)
+      await capture(undefined,'legacy-arrival')
+      assert.deepEqual(calls,[...initial,'home:summary','home:summary'])
+      assert.ok(!reporting && !acknowledged)
+      stage='contacts'
+      const seen=page.waitForResponse(r=>r.url()===service+inbox && r.request().postDataJSON().p_action==='seen')
+      await orb.tap()
+      await thread.locator('.soc-message').filter({hasText:messages[0].text}).waitFor()
+      await page.locator('.orb-passage').waitFor({state:'detached'})
+      assert.equal(page.url(),origin+contacts+'&chat=1')
+      assert.ok(calls.includes('contacts:list') && calls.includes('chat:messages'))
+      assert.equal((await seen).status(),200)
+      assert.equal(calls.filter(item=>item==='chat:seen').length,1)
+      await capture(undefined,'legacy-chat')
+      console.log('Legacy 1500',width,'OK: equal count stayed hidden, increase restored badge without text, tap opened Skyline, one receipt after',Math.round(seenAge),'ms')
+      return
+    }
     if(lobby){
       // Contacts is already mounted. Its last list can predate the badge
       // (390), or a read on another device can retire the badge (320).
