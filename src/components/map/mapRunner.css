@@ -40,6 +40,27 @@
 .runnit-map-arcade .map-compass small {
   position:absolute;bottom:-1px;right:-1px;background:#ffe860;border-radius:50%;width:18px;color:#053158;font-weight:900;
 }
+/* Keep the street below the controls tappable on short screens. When GPS
+   needs an explicit retry, leave the wider action its original room. */
+@media (max-height:690px) {
+  .runnit-map-arcade:not(:has(.st-gps-refresh)) .map-compass {
+    top:var(--runnit-map-tools-top);right:calc(var(--runnit-map-tools-right) + 112px);
+  }
+  .dark [data-street-map]:has(.map-compass)>span[role=status]:not(:has(.st-gps-refresh)) {
+    max-width:calc(100% - 180px - var(--runnit-map-tools-right));
+    padding-inline:8px;
+  }
+}
+/* On a 320 × 568 display the top of the runner reaches the tool row.
+   Leave a gap over the runner without changing the map projection. */
+@media (orientation:portrait) and (max-height:610px) {
+  .runnit-map-arcade:not(:has(.st-gps-refresh)) .map-compass {
+    right:calc(50% + 5px);width:44px;height:44px;
+  }
+  .dark [data-street-map]:has(.map-compass)>span[role=status]:not(:has(.st-gps-refresh)) {
+    max-width:calc(50% - 67px);
+  }
+}
 .runnit-map-arcade:has(.st-spot[data-active=true]) .map-athlete {opacity:.24}
 @media (max-height:450px) {
   .map-athlete {width:75px}

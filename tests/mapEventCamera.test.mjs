@@ -2,23 +2,24 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createEventCamera} from '../src/lib/eventCamera.ts'
 
-function scene(t,{compact=true,instant=false,tilt=68}={}){
+function scene(t,{compact=true,landscape=false,instant=false,tilt=68}={}){
   const doc=Object.assign(new EventTarget(),{hidden:false,querySelector:()=>null})
   t.after(()=>{delete globalThis.document;delete globalThis.window})
   globalThis.document=doc
-  globalThis.window={matchMedia:()=>({matches:compact})}
+  globalThis.window={matchMedia:query=>({matches:query.includes('landscape')?landscape:compact})}
   const classes=new Set()
   const button={classList:{add:name=>classes.add(name),remove:name=>classes.delete(name)}}
   const flights=[],listeners=new Set()
   const start={lng:10.237,lat:48.761}
-  const container={clientWidth:compact?390:980,clientHeight:800,getBoundingClientRect:()=>({top:0})}
+  const container={clientWidth:landscape?(compact?568:844):(compact?390:980),
+    clientHeight:landscape?330:800,getBoundingClientRect:()=>({top:0})}
   let zoom=16.65,pitch=tilt,here={x:325,y:330}
   const fire=()=>{for(const listener of [...listeners])listener()}
   const land=()=>{
     const f=flights.at(-1)
     zoom=f.zoom
     pitch=f.pitch
-    here={x:container.clientWidth/2,y:400+f.offset[1]}
+    here={x:container.clientWidth/2+f.offset[0],y:container.clientHeight/2+f.offset[1]}
     fire()
   }
   const map={
@@ -67,6 +68,19 @@ test('instant landing stays flat and leaves space above a desktop event',t=>{
   s.pan()
   s.arrivals[0]()
   assert.equal(s.flights.length,1)
+})
+
+test('landscape keeps the beacon beside the card on both sides of the phone breakpoint',t=>{
+  for(const compact of [false,true]){
+    const s=scene(t,{compact,landscape:true})
+    s.visit()
+    const [dx,dy]=s.flights[0].offset
+    assert.ok(dx>60 && dy>=0 && dy<60)
+    s.land()
+    assert.equal(s.arrivals.length,1)
+    s.arrivals[0]()
+    assert.equal(s.flights[1].center,s.start)
+  }
 })
 
 test('an interrupted flight cannot reveal a card or keep old listeners',t=>{
