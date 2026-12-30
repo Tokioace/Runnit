@@ -21,6 +21,7 @@ export const architectureGLSL=buildings.map(([name],i)=>'const int '+name+'='+i+
 
 type Point=readonly [number,number];
 export type Parcel={seed:number;centre:Point;design:number;height:number;convex:boolean;rings:Point[][];
+  residence?:1|2|3;
   district?:'harbour'|'garden'|'centre'};
 
 // A decoration must stay on the actual parcel. A polygon with a courtyard
@@ -112,6 +113,23 @@ export function buildCrown(lot:Parcel,coords:number[],indices:number[],output:nu
   const width=.5+random()*.46;
   const offset=random()*.46-.23;
   const detail=random();
+  // Atrium villas with a panoramic winter garden, and terraced blocks
+  // with floating balconies. Other homes retain the existing sky gardens,
+  // twisted glass fins and suspended pools of this district.
+  if(lot.residence && (lot.seed&3)===0){
+    const material=glass();
+    const count=lot.residence===2?3:2;
+    for(let i=0;i<count;i++){
+      const start=i*.66/count,end=(i+1)*.66/count;
+      const radius=.91-.13*i, x=offset*i*.52;
+      part('column',material,x,0,radius*.92,radius*.82,start-.06,end);
+      part('halo','pearl',x,0,radius,radius*.93,end-.11,end+.036);
+      part('halo','leaf',x,0,radius*.98,radius*.88,end-.054,end+.011);
+    }
+    part('orb','ice',0,0,.57,.53,.55,1);
+    part('arch','chrome',0,0,.63,.04,.5,1,.4);
+    return;
+  }
   // Local landmarks fit inside the same inscribed disc and height budget.
   // Cylindrical glass tanks share a porcelain stem and two polished rims.
   if(lot.district==='harbour' && kind==='OBSERVATORY'){

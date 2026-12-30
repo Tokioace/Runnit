@@ -130,7 +130,7 @@ void crown(float height,float datum){
   }
   vec2 p=extent.xy+mat2(extra.x,extra.y,-extra.y,extra.x)*(xy*edge.xy);
   vec4 foot=matrix*vec4(p,datum,1.);
-  float rise=mix(edge.z,edge.w,z)*min(height,riseLimit(foot,athlete*.48));
+  float rise=mix(edge.z,edge.w,z)*min(height,riseLimit(foot,athlete*(traits.y>=65536.?.70:.48)));
   world=vec3(p,datum+rise);
   gl_Position=matrix*vec4(world,1.);
   local=vec3(xy,z);

@@ -12,6 +12,7 @@ type Lot = {
   convex:boolean;
   design:number;
   height:number;
+  residence?:1|2|3;
 };
 
 // Work in metres around the current camera to avoid large single-precision
@@ -83,6 +84,11 @@ export function blockInstances(lots:Lot[],trees:number[]=[]){
     const {rings,centre,width,depth,design,height,convex}=lot;
     const coords:number[]=[], holes:number[]=[];
     const plan=massing(lot.seed,design);
+    if(lot.residence){
+      // Lower 16 bits retain the original procedural material.
+      plan.traits[1]+=lot.residence*65536;
+      if(plan.deck<1)plan.deck=.46+.24*plan.deck;
+    }
     const {deck,traits}=plan;
     const head=[...centre,height,design,width,depth,Number(convex),deck];
     for(const ring of rings) {

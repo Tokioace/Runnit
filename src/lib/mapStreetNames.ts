@@ -73,6 +73,14 @@ function candidates(out:Placement[],points:XY[],name:string,length:number,area:R
 }
 
 const mounted=new WeakMap<GLMap,()=>void>();
+const landmarks=new WeakMap<GLMap,Rect[]>();
+const refreshNames=new WeakMap<GLMap,()=>void>();
+export function reserveLandmarkSpace(map:GLMap,rects:Rect[]){
+  if(!rects.length&&!landmarks.has(map))return;
+  if(rects.length)landmarks.set(map,rects);
+  else landmarks.delete(map);
+  refreshNames.get(map)?.();
+}
 
 export function installStreetNames(map:GLMap,layers:StreetLayer[]) {
   if(!layers.length)return;
@@ -111,7 +119,7 @@ export function installStreetNames(map:GLMap,layers:StreetLayer[]) {
     if(!dirty||map.isMoving()||!map.getLayer(ids[0]))return;
     const {width,height,left,top}=map.getCanvas().getBoundingClientRect();
     const editor=!!surface.closest('.rt-map');
-    const area={left:10,right:width-10,top:Math.max(editor?10:height<400?68:157,map.getPitch()>60?height*.32:0),
+    const area={left:10,right:width-10,top:Math.max(editor?10:height<400?68:157,map.getPitch()>56?height*.32:0),
       bottom:height-(editor?15:height<400?25:94)};
     const bounds:[[number,number],[number,number]]=[[area.left,area.top],[area.right,area.bottom]];
     const roads=area.bottom>area.top && width>40 && map.getZoom()>=12?
@@ -154,6 +162,7 @@ export function installStreetNames(map:GLMap,layers:StreetLayer[]) {
         const inset=el.classList.contains('map-athlete')?r.width*.26:0;
         return {left:r.left-left+inset,top:r.top-top,right:r.right-left-inset,bottom:r.bottom-top+(inset?31:0)};
       });
+    if(map.getPitch()>0 && map.getZoom()>=15)reserved.push(...landmarks.get(map)??[]);
     const limit=Math.min(10,Math.max(3,Math.round(width*height/56000)));
     const selected=selectStreetNames(options,reserved,limit);
     for(const [name,{node}] of labels)if(!selected.some(label=>label.name===name)){
@@ -179,8 +188,10 @@ export function installStreetNames(map:GLMap,layers:StreetLayer[]) {
     map.off('move',move);map.off('idle',refresh);map.off('moveend',refresh);
     map.off('sourcedata',invalidate);map.off('style.load',reset);map.off('remove',retire);
     mounted.delete(map);
+    refreshNames.delete(map);
   }
   mounted.set(map,retire);
+  refreshNames.set(map,overlay);
   document.addEventListener('runnit:map-overlay',overlay);
   map.on('move',move);map.on('idle',refresh);map.on('moveend',refresh);
   map.on('sourcedata',invalidate);map.on('style.load',reset);map.on('remove',retire);

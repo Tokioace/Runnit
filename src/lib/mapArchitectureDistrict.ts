@@ -34,7 +34,7 @@ export function districtPlan(origin:MercatorCoordinate){
   function apply(lots:Lot[]){
     const classified=lots.map(lot=>{
       const [x,y]=lot.centre;
-      const height=lot.sourceHeight??lot.height;
+      const height=lot.residence?lot.height:lot.sourceHeight??lot.height;
       let district:Parcel['district'];
       let closest=Infinity;
       for(const edge of edges){
@@ -61,7 +61,7 @@ export function districtPlan(origin:MercatorCoordinate){
     const rank=classified.map(lot=>mixParcel(lot.seed^0xb1de));
     return classified.map((lot,i)=>{
       const {district}=lot;
-      if(!district)return lot;
+      if(!district||lot.residence)return lot;
       const choices=families[district];
       const landmark=choices[0];
       let family=choices[rank[i]%choices.length];

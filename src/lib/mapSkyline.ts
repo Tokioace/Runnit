@@ -1,6 +1,10 @@
 import { architecture, crownMaterial, crownVertex, crownVertices, envelopeVertex, nightMaterial } from './mapArchitectureShader.ts';
 import {districtPlan,mappedHeight} from './mapArchitectureDistrict.ts';
 import {groundInstances} from './mapArchitectureGround.ts';
+import {cityLandmarks} from './mapLandmarks.ts';
+import {tileFootprints} from './mapTileFootprints.ts';
+import type {Site} from './mapLandmarkFootprints.ts';
+import {landmarkKind} from './mapLandmarkKind.ts';
 import {mapNight} from './mapSolar.ts';
 import { MercatorCoordinate, type Map as GLMap, type CustomLayerInterface, type MapSourceDataEvent } from 'maplibre-gl';
 import { cityLot, gardenEdge, blockInstances, stride } from './mapBlocks.ts';
@@ -12,7 +16,7 @@ const projections=new WeakMap<GLMap,ArrayLike<number>>();
 export function skylineProjection(map:GLMap){return projections.get(map)}
 const maxLots=480;
 const levels=16;
-type SkylineBlocks=ReturnType<typeof blockInstances>&{groundOffset?:number};
+type SkylineBlocks=ReturnType<typeof blockInstances>&{groundOffset?:number;landmarks?:number};
 
 // A map with a visible GPS runner has one protected contact point. Read the
 // current canvas size, including compact viewports, rather than enlarging or
@@ -99,16 +103,40 @@ ${architecture}
 ${crownVertex}
 ${envelopeVertex}
 void main(){
+  if(pass==5||pass==6){
+    // Per-triangle architecture occupies the same vertex stream as the
+    // other buildings. Scale a whole model as one, never its bell or roof
+    // independently. The fourth component holds its local terrain level.
+    vec4 point=gl_VertexID==0?extent:gl_VertexID==1?edge:extra;
+    vec4 anchor=matrix*vec4(site.xy,traits.w,1.);
+    vec2 gap=(screenAt(anchor)-view.zw)/athlete;
+    float room=mix(.22,1.,smoothstep(.2,.62,length(gap)));
+    float cap=riseLimit(anchor,athlete*.74);
+    float scale=min(growth*room,cap/max(.1,site.z));
+    if(pass==6){
+      gl_Position=matrix*vec4(point.xy+vec2(.48,.33)*point.z*scale,.06,1.);
+      return;
+    }
+    world=vec3(point.xy,point.w+.12+point.z*scale);
+    gl_Position=matrix*vec4(world,1.);
+    palette=traits.xyz;
+    design=site.w;
+    local=vec3(point.xy-site.xy,point.z)/max(site.z,.1);
+    return;
+  }
   float datum=relief?foundation.x:0.;
   if(pass==3){
     float angle=6.2831853*float((gl_VertexID/2)%10)/9.;
     float level=float(gl_VertexID/20+gl_VertexID%2)/5.;
     vec2 dir=vec2(cos(angle),sin(angle));
-    float cone=site.w>.67?1.-level*.61:1.;
+    bool forest=site.w>1.;
+    float type=forest?site.w-1.:site.w;
+    float cone=type>.67?1.-level*.61:1.;
+    if(forest&&type>.59)cone=(1.-level*.78)*(gl_VertexID%2==0?1.27:.91);
     vec2 pos=site.xy+dir*site.z*cone*sin(level*3.14159265);
     vec4 root=matrix*vec4(pos,datum,1.);
     float gap=length((screenAt(root)-view.zw)/athlete);
-    float h=min(site.z*(2.+site.w*1.44)*growth,riseLimit(root,athlete*.28));
+    float h=min(site.z*(2.+type*1.44)*growth,riseLimit(root,athlete*.28));
     gl_Position=matrix*vec4(pos,datum+.1+level*h*smoothstep(.22,.48,gap),1.);
     local=vec3(dir,level);
     design=site.w;
@@ -122,7 +150,7 @@ void main(){
   float room=mix(.10,1.,smoothstep(.20,.68,lane));
   float foreground=mix(.42,1.,smoothstep(-.81,.22,base.y/max(.01,base.w)));
   float height=site.z*growth*foreground*room;
-  float cap=riseLimit(base,athlete*.46);
+  float cap=riseLimit(base,athlete*(traits.y>=65536.?.68:.46));
   height=height*cap/sqrt(height*height+cap*cap);
   design=site.w;
   palette=traits.yzw;
@@ -136,7 +164,7 @@ void main(){
   vec3 form=envelope(building(design),n,t,fract(design*271.));
   vec2 pos=(ground-site.xy)*mix(vec2(1.),form.xy,extent.z);
   vec4 foot=matrix*vec4(site.xy+pos,datum,1.);
-  float rise=t*extent.w*min(height*form.z,riseLimit(foot,athlete*.48));
+  float rise=t*extent.w*min(height*form.z,riseLimit(foot,athlete*(traits.y>=65536.?.70:.48)));
   float baseZ=relief && t==0.?mix(foundation.y,foundation.z,right):datum;
   world=vec3(site.xy+pos,baseZ+rise);
   if(shadow)world=vec3(ground+vec2(.23,.18)*height,.07);
@@ -190,11 +218,37 @@ void main(){
     float light=clamp(.17+local.z*.82+dot(local.xy,vec2(-.34,.10)),0.,1.);
     vec3 leaves=mix(vec3(.015,.31,.23),vec3(.31,.77,.024),light);
     leaves=mix(leaves,vec3(.87,1.,.13),pow(light,4.)*(.46+.47*design));
+    if(design>1.){
+      vec3 tip=mix(vec3(.71,.95,.25),vec3(.08,.72,.56),design-1.);
+      leaves=mix(vec3(.013,.24,.25),tip,light*light);
+    }
     color=scene(mix(leaves,leaves*vec3(.15,.43,.72)+vec3(.01,.038,.11),night));
     return;
   }
   if(pass==2){color=scene(mix(vec3(.03,.25,.52),vec3(.009,.02,.08),night))*.26;return;}
+  if(pass==6){color=scene(mix(vec3(.01,.17,.39),vec3(.003,.01,.05),night))*.31;return;}
   vec3 normal=normalize(cross(dFdx(world),dFdy(world)));
+  if(pass==5){
+    float sun=daylight(vec3(normal.xy,abs(normal.z)));
+    float above=abs(normal.z);
+    float rim=pow(max(0.,1.-abs(normal.y*.80-normal.x*.5+.17)),12.);
+    float ao=.81+.19*smoothstep(.0,.32,local.z);
+    vec3 pearl=palette*mix(vec3(.42,.61,.86),vec3(1.10,1.08,1.03),sun)*ao;
+    pearl+=.13*rim*vec3(.61,.94,1.)+.04*above;
+    vec3 dark=palette*vec3(.18,.37,.61)*(.58+.62*sun)+vec3(.006,.026,.072);
+    // Reflected sky and bands of pearl in the coloured glazing. Preserve
+    // the field markings and grass on horizontal surfaces.
+    float blueGlass=smoothstep(.055,.36,palette.b-palette.r)*(.93-.70*above);
+    float band=local.z+.19*normal.y-.11*normal.x;
+    float spec=pow(max(0.,1.-abs(band-.67)),14.);
+    float skyRef=smoothstep(.41,.6,band)+.17*sin(15.*local.x+local.y*8.);
+    float glint=pow(max(0.,1.-abs(normal.y*.78+normal.x*.56+normal.z*.45-.46)),18.);
+    pearl=mix(pearl,mix(ink,palette*1.14+.09,.19+.67*local.z)+spec*vec3(.39,.66,.85)+
+      skyRef*vec3(.01,.12,.17)+glint*.35,blueGlass);
+    vec3 lamp=palette*(1.4+.12*sun)+.12*vec3(.18,.64,.95)+blueGlass*spec*.38;
+    color=scene(mix(pearl+design*.06,mix(dark,lamp,design),night));
+    return;
+  }
   if(pass==4){
     vec3 glass=glassCrown(normal);
     if(night>0.)glass=mix(glass,crownLights(glass,normal),night);
@@ -203,7 +257,8 @@ void main(){
   }
   float t=local.z;
   int kind=building(design);
-  int skin=int(palette.x);
+  int residence=int(palette.x)>>16;
+  int skin=int(palette.x)&65535;
   int deck=int(palette.y);
   float k=palette.z;
   float sun=daylight(normal);
@@ -302,6 +357,7 @@ void main(){
   glass+=(vec3(.35,.38,.45)*glint+.35*shine)*(.44+.56*detail);
   shell+=.14*glint+.09*horizon;
   float floors=2.+float((skin>>9)&7);
+  if(residence!=0)floors=residence==2?4.+float(skin&3):2.+float(skin&1);
   float story=t*floors;
   float pane=uv.x*(.22+.042*float((skin>>12)&7));
   float mullion=seam(pane,.055);
@@ -347,6 +403,25 @@ void main(){
   }
   if(t>.94 || (t>.08 && t<.123))paint=shell;
   if(t>.91&&t<.94&&(skin&8)>0)paint=accent;
+  if(residence!=0){
+    // Curved white balcony fascias, glass rails, planted edges and
+    // individually lit entrances distinguish homes from office towers.
+    float floorY=fract(story);
+    float bay=residence==3?fract(uv.x/6.):uv.y;
+    float door=abs(bay-.5);
+    if(floorY<.17)paint=mix(porcelain,shell,.32);
+    if(floorY<.035)paint=lagoon;
+    if(floorY>.17&&floorY<.39&&story>=1.){
+      paint=mix(glass,lagoon,.46);
+      if(floorY>.34)paint=porcelain;
+      if(fract(bay*2.+t*.72)<.33&&floorY<.28)paint=vec3(.55,.93,.12);
+    }
+    if(story<1.&&door<.125){
+      paint=mix(blue,ink,.68);
+      if(door>.105||floorY>.78)paint=porcelain;
+      if(floorY>.78&&floorY<.87)paint=lagoon;
+    }
+  }
   paint*=mix(vec3(.52,.73,.85),porcelain,smoothstep(.0,.42,t));
   vec3 wall=mix(mix(deep,sky,.3+.44*sun),paint,.46+.54*detail);
   if(night>0.)wall=mix(wall,windowLights(wall,pane,story,t,flank,glint+.72*shine),night);
@@ -421,6 +496,20 @@ function towerDevice(gl:WebGL2RenderingContext) {
       gl.uniform1i(pass,4);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,crownVertices,blocks.crowns);
     }
+    if(blocks.landmarks){
+      bind(blocks.walls+blocks.roofs+blocks.trees+blocks.crowns,0);
+      gl.disableVertexAttribArray(5);
+      if(!groundOffset){
+        // Project the whole silhouette onto flat streets. Equal-depth
+        // fragments must not darken every successive layer of a roof.
+        gl.depthFunc(gl.LESS);
+        gl.uniform1i(pass,6);
+        gl.drawArraysInstanced(gl.TRIANGLES,0,3,blocks.landmarks);
+        gl.depthFunc(gl.LEQUAL); // MapLibre's 3D depth mode
+      }
+      gl.uniform1i(pass,5);
+      gl.drawArraysInstanced(gl.TRIANGLES,0,3,blocks.landmarks);
+    }
     gl.bindBuffer(gl.ARRAY_BUFFER,null);
     gl.bindVertexArray(null);
   }};
@@ -446,7 +535,7 @@ export function skylineLayer(map:GLMap, footprintLayer:string, tileSource='openm
   };
   const reset=()=>{device=undefined;changed=true;dirty=true;failed=false;};
   const remember=()=>{
-    if(!origin || !blocks.walls || map.getPitch()<=0 || map.getZoom()<15)return;
+    if(!origin || (!blocks.walls&&!blocks.landmarks) || map.getPitch()<=0 || map.getZoom()<15)return;
     const saved=blocks,centre=origin,layer=owner,version=sceneVersion;
     return ()=>{
       if(!mounted || failed || layer!==owner || scenes.get(map)!==remember || blocks===saved || version!==groundVersion)return;
@@ -462,12 +551,12 @@ export function skylineLayer(map:GLMap, footprintLayer:string, tileSource='openm
     dirty=false;
     const center=MercatorCoordinate.fromLngLat(map.getCenter());
     const districts=districtPlan(center);
-    const sites=new Map<string,NonNullable<ReturnType<typeof cityLot>> & {sourceHeight?:number}>();
+    const sites=new Map<string,Site>();
     const canvas=map.getCanvas();
     // At steep pitch the top corners can be above the horizon. Only query
     // the ground so the viewport polygon never wraps onto the far hemisphere.
     const {clientWidth:w,clientHeight:h}=canvas;
-    const bounds:[[number,number],[number,number]]=[[0,map.getPitch()>60?h*.28:0],[w,h]];
+    const bounds:[[number,number],[number,number]]=[[0,map.getPitch()>56?h*.28:0],[w,h]];
     const hits=map.queryRenderedFeatures(bounds,{layers:[footprintLayer]});
     const trees:number[]=[];
     const green=['park','water'].filter(id=>map.getLayer(id));
@@ -480,21 +569,31 @@ export function skylineLayer(map:GLMap, footprintLayer:string, tileSource='openm
         districts.boundary(poly[0],water);
       }
     }
-    for(const hit of hits.slice(0,3200)){
-      const shape=hit.geometry;
-      const polygons=shape.type==='Polygon'?[shape.coordinates]:shape.type==='MultiPolygon'?shape.coordinates:[];
-      for(const polygon of polygons){
-        const lot=cityLot(polygon,center);
-        if(!lot)continue;
-        const key=lot.centre.map(v=>Math.round(v*10)).join(',')+':'+Math.round(lot.width*10);
-        sites.set(key,{...lot,sourceHeight:mappedHeight(hit.properties?.render_height??hit.properties?.height)});
-      }
+    for(const {feature:hit,polygon} of tileFootprints(hits.slice(0,3200))){
+      const lot=cityLot(polygon,center);
+      if(!lot)continue;
+      const p=hit.properties??{};
+      const key=lot.centre.map(v=>Math.round(v*10)).join(',')+':'+Math.round(lot.width*10);
+      sites.set(key,{...lot,kind:landmarkKind(p,'building'),
+        zoningFallback:(!p.building||p.building==='yes')&&(!p.class||p.class==='building'),
+        sourceHeight:mappedHeight(p.render_height??p.height)});
     }
     const distance=(lot:NonNullable<ReturnType<typeof cityLot>>)=>lot.centre[0]**2+lot.centre[1]**2;
     const nearest=Array.from(sites.values()).sort((a,b)=>distance(a)-distance(b)).slice(0,maxLots);
     origin=center;
-    const flat=blockInstances(districts.apply(nearest),trees);
-    blocks=map.getTerrain?.()?groundInstances(flat,origin,map):flat;
+    const {regular,triangles}=cityLandmarks(map,tileSource,origin,nearest,trees);
+    const flat=blockInstances(districts.apply(regular),trees);
+    const buildings=map.getTerrain?.()?groundInstances(flat,origin,map):flat;
+    if(triangles.length){
+      // Ground attributes use a separate tail. Keep that offset in sync.
+      const data=new Float32Array(buildings.data.length+triangles.length);
+      data.set(buildings.data.subarray(0,flat.data.length));
+      data.set(triangles,flat.data.length);
+      const offset=flat.data.length+triangles.length;
+      data.set(buildings.data.subarray(flat.data.length),offset);
+      blocks={...buildings,data,landmarks:triangles.length/stride,
+        groundOffset:buildings===flat?0:offset};
+    }else blocks=buildings;
     sceneVersion=groundVersion;
     changed=true;
     map.triggerRepaint();
@@ -535,7 +634,7 @@ export function skylineLayer(map:GLMap, footprintLayer:string, tileSource='openm
     onRemove:retire,
     render(gl,{defaultProjectionData}){
       if(mounted && map.getPitch()>0 && map.getZoom()>=15)projections.set(map,defaultProjectionData.mainMatrix);
-      if(!mounted||failed||sceneVersion!==groundVersion||(!blocks.walls&&!blocks.trees)||map.getPitch()<=0||map.getZoom()<15)return;
+      if(!mounted||failed||sceneVersion!==groundVersion||(!blocks.walls&&!blocks.trees&&!blocks.landmarks)||map.getPitch()<=0||map.getZoom()<15)return;
       device??=towerDevice(gl);
       if(!device){failed=true;return;}
       const m=defaultProjectionData.mainMatrix, unit=origin.meterInMercatorCoordinateUnits();
