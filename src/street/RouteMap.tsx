@@ -1,4 +1,6 @@
-import MapRunner from '../components/map/MapRunner';
+import { createPortal } from 'react-dom'
+import Runner from './motion/Runner'
+import '../components/map/mapRunner.css'
 import { locationPermission } from '../lib/locationPermission';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { MercatorCoordinate, LngLatBounds, Map as GLMap, Marker, ScaleControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl'
@@ -545,8 +547,12 @@ export default function RouteMap(props: Props) {
       {status === 'offline' && !stops.length && !positioned.current && editable &&
         <p className="rt-plot-hint">Wähle deinen Standort oder gib die Koordinaten für Start A ein.</p>}
       {!supported && <LocalPlot alternatives={alternatives} points={points} pins={pins} position={showLocation ? position : undefined} runout={runout}/>}
+      {/* A single location read has no live gait or heading. Keep the editor
+          on one interactive canvas, with the same signed-in standing frame. */}
       {supported && props.userId && showLocation && position && runnerAnchor && map.current &&
-        <MapRunner key={props.userId} userId={props.userId} map={map.current} anchor={runnerAnchor}/>}
+        createPortal(<span className="map-athlete" aria-hidden="true">
+          <Runner key={props.userId} userId={props.userId}/>
+        </span>,runnerAnchor)}
       {supported && <div className="rt-map-tools">
         <button type="button" aria-label={tilted ? 'In 2D anzeigen' : 'In 3D anzeigen'} aria-pressed={tilted}
           onClick={() => map.current?.easeTo({pitch:tilted ? 0 : coursePitch, bearing:tilted ? 0 : BEARING_DEGREES, duration:300})}>
