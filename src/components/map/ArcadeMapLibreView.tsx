@@ -220,6 +220,24 @@ function markerShell(button: HTMLButtonElement): HTMLDivElement {
   return shell;
 }
 
+// A changing GPS distance or refreshed deadline updates the visible text
+// in place. Retire a marker if its location, host or available action changes.
+function runMarkerIdentity(run: ArcadeVectorRun) {
+  return JSON.stringify([
+    run.id, run.location.lat, run.location.lng, run.isOwn, run.isDemo,
+    run.hostUsername, run.distanceMeters, Boolean(run.expiresAt), run.joinBlocked, run.trainingOnly,
+  ]);
+}
+
+function eventRunnerText(run: ArcadeVectorRun) {
+  const distance = run.distanceAwayMeters;
+  const distanceText = distance == null || !Number.isFinite(distance) ? 'Entfernung nicht verfügbar' :
+    distance >= 1000 ? (distance / 1000).toFixed(1).replace('.', ',') + ' km entfernt' : Math.round(distance) + ' m entfernt';
+  return isSprintDistance(run.distanceMeters)
+    ? (run.hostUsername ? '@' + run.hostUsername + ' · ' : '') + '1/2 · ' + distanceText
+    : distanceText;
+}
+
 function detailElement(run: ArcadeVectorRun, onJoin: () => void, onCancel: () => void) {
   const root = document.createElement('div');
   root.className = 'runnit-gl-run-details' + (run.isOwn ? ' is-own-run' : '');
@@ -233,16 +251,13 @@ function detailElement(run: ArcadeVectorRun, onJoin: () => void, onCancel: () =>
     p.textContent = value;
     root.appendChild(p);
   };
-  const distance = run.distanceAwayMeters;
-  const distanceText = distance == null || !Number.isFinite(distance) ? 'Entfernung nicht verfügbar' :
-    distance >= 1000 ? (distance / 1000).toFixed(1).replace('.', ',') + ' km entfernt' : Math.round(distance) + ' m entfernt';
   if (isSprintDistance(run.distanceMeters)) {
     const sprint = document.createElement('span');
     sprint.textContent = run.distanceMeters + ' m';
     title.append(' ', sprint);
-    addLine((run.hostUsername ? '@' + run.hostUsername + ' · ' : '') + '1/2 · ' + distanceText, 'event-runner');
+    addLine(eventRunnerText(run), 'event-runner');
   } else {
-    addLine(distanceText);
+    addLine(eventRunnerText(run), 'event-distance');
     addLine('Sage das offene Duell ab, um ein neues zu starten.');
   }
   if (run.isDemo) addLine('DEMO · FIKTIVER GEGNER', 'runnit-gl-demo-status');
@@ -292,6 +307,8 @@ export default function ArcadeMapLibreView({
   const [runnerAnchor,setRunnerAnchor] = useState<HTMLButtonElement>();
   const eventCameraRef = useRef<ReturnType<typeof createEventCamera>>();
   const activeRunPopupRef = useRef<Popup | null>(null);
+  const syncRunMarkers = useRef<VoidFunction>();
+  const updateEventDistance = useRef<VoidFunction>();
   const hostPopupRef = useRef<Popup | null>(null);
   const hostSelectionMarkerRef = useRef<Marker | null>(null);
   const atmosphereRef = useRef<HTMLDivElement | null>(null);
@@ -346,10 +363,7 @@ export default function ArcadeMapLibreView({
     person.id, person.location.lat, person.location.lng, person.colorHex, person.source,
   ])), [players]);
   const regionalMarkerKey = useMemo(() => JSON.stringify(regionalRuns.map(run => [run.id, run.location.lat, run.location.lng])), [regionalRuns]);
-  const runMarkerKey = useMemo(() => JSON.stringify(runs.map(run => [
-    run.id, run.location.lat, run.location.lng, run.isOwn, run.isDemo,
-    run.hostUsername, run.distanceMeters, Boolean(run.expiresAt), run.joinBlocked, run.trainingOnly,
-  ])), [runs]);
+  const runMarkerKey = useMemo(() => runs.map(runMarkerIdentity).join('\n'), [runs]);
 
   useEffect(() => {
     if (!canvasRef.current) return;
@@ -1024,11 +1038,12 @@ export default function ArcadeMapLibreView({
     if (!map || !ready) return;
     let active = true;
     const current = () => active && mapRef.current === map && latestViewRef.current === 'map';
-    const markers: Marker[] = [];
-    const visibleMarkers: Array<{ id: string; marker: Marker; point: MapCoordinate; isDemo: boolean; isOwn: boolean }> = [];
+    const markers = new Map<string, Marker>();
+    let selected: Marker | undefined;
     const camera = createEventCamera(map);
     eventCameraRef.current = camera;
     const closePopup = () => {
+      selected = undefined;
       camera.cancel();
       activeRunPopupRef.current?.remove();
       activeRunPopupRef.current = null;
@@ -1041,22 +1056,18 @@ export default function ArcadeMapLibreView({
     };
     map.on('click', onMapBackgroundClick);
 
-    for (const originalRun of runs) {
-      if (!finiteCoords(originalRun.location)) continue;
+    const createMarker = (originalRun: ArcadeVectorRun, key: string) => {
       const el = markerElement('run', originalRun.isOwn ? '#c9ff0b' : '#f13edc', originalRun.isDemo);
       if (originalRun.isOwn) el.classList.add('is-own');
       const marker = new Marker({ element: markerShell(el), anchor: 'bottom' })
         .setLngLat(eventPopupLngLat(originalRun))
         .addTo(map);
-      markers.push(marker);
-      visibleMarkers.push({ id: originalRun.id, marker, point: originalRun.location, isDemo: originalRun.isDemo, isOwn: originalRun.isOwn });
+      const markerCurrent = () => current() && markers.get(key) === marker;
 
       const openDetails = (back?: () => void) => {
-        if (!current()) return;
+        if (!markerCurrent()) return;
         const selectedRun = liveRunsRef.current.find(run => run.id === originalRun.id);
-        if (!selectedRun || !finiteCoords(selectedRun.location) ||
-            selectedRun.location.lat !== originalRun.location.lat || selectedRun.location.lng !== originalRun.location.lng ||
-            selectedRun.isDemo !== originalRun.isDemo || selectedRun.isOwn !== originalRun.isOwn) return;
+        if (!selectedRun || runMarkerIdentity(selectedRun) !== key) return;
         // Do not briefly expose a join action on a race whose server deadline
         // has already passed but whose status-change event is still in flight.
         if (!selectedRun.isDemo && selectedRun.expiresAt &&
@@ -1068,15 +1079,12 @@ export default function ArcadeMapLibreView({
         closePopup();
         hostPopupRef.current?.remove();
         hostPopupRef.current = null;
-        const popupCurrent = () => current() && activeRunPopupRef.current === popup;
+        const popupCurrent = () => markerCurrent() && activeRunPopupRef.current === popup;
         const livePopupRun = () => {
           if (!popupCurrent()) return null;
           const live = liveRunsRef.current.find(run => run.id === selectedRun.id);
           // A pending render may not have cleaned up this popup yet.
-          if (!live || live.joinBlocked !== selectedRun.joinBlocked || live.trainingOnly !== selectedRun.trainingOnly || live.isOwn !== selectedRun.isOwn || live.isDemo !== selectedRun.isDemo ||
-              live.location.lat !== selectedRun.location.lat || live.location.lng !== selectedRun.location.lng ||
-              live.hostUsername !== selectedRun.hostUsername || live.distanceMeters !== selectedRun.distanceMeters ||
-              Boolean(live.expiresAt) !== Boolean(selectedRun.expiresAt)) {
+          if (!live || runMarkerIdentity(live) !== key) {
             popup.remove();
             return null;
           }
@@ -1131,11 +1139,13 @@ export default function ArcadeMapLibreView({
         popup.setPadding({ top: 190, right: 18, bottom: 155, left: 18 });
         let returnOnClose = false;
         popup.on('close', () => {
-          el.classList.remove('is-viewing');
           if (expiryInterval !== null) window.clearInterval(expiryInterval);
           expiryInterval = null;
           document.removeEventListener('visibilitychange', onPageVisible);
           if (activeRunPopupRef.current !== popup) return;
+          el.classList.remove('is-viewing');
+          selected = undefined;
+          updateEventDistance.current = undefined;
           activeRunPopupRef.current = null;
           if (mapRef.current === map) setPopupVisible(false);
           if (returnOnClose && current()) back?.();
@@ -1148,6 +1158,14 @@ export default function ArcadeMapLibreView({
           // MapLibre also fires close on expiry, cleanup and data updates.
           close?.addEventListener('click', () => { returnOnClose = true; }, {capture: true});
         }
+        const distanceLine = detail.querySelector('.event-runner, .event-distance');
+        updateEventDistance.current = () => {
+          const live = livePopupRun();
+          if (!live || !distanceLine) return;
+          const label = eventRunnerText(live);
+          if (distanceLine.textContent !== label) distanceLine.textContent = label;
+        };
+        selected = marker;
         activeRunPopupRef.current = popup;
         setPopupVisible(true);
         callbacks.current.onSelectRun(selectedRun.id);
@@ -1178,12 +1196,11 @@ export default function ArcadeMapLibreView({
         // Prevent MapLibre's background-click handler from instantly closing it.
         event.preventDefault();
         event.stopPropagation();
-        if (!current()) return;
+        if (!markerCurrent()) return;
 
-        if (el.classList.contains('is-approaching') || el.classList.contains('is-viewing')) return;
         const groupCount = Number(el.dataset.groupCount || '0');
         if (groupCount > 1) {
-          camera.cancel();
+          closePopup();
           // Keep geographic anchors intact. Reveal individual flags with zoom;
           // exact coordinate duplicates open the searchable list at street scale.
           if (map.getZoom() < 17.2) {
@@ -1197,8 +1214,9 @@ export default function ArcadeMapLibreView({
           }
           return;
         }
+        if (el.classList.contains('is-approaching') || el.classList.contains('is-viewing')) return;
         const run = liveRunsRef.current.find(item => item.id === originalRun.id);
-        if (!run || !finiteCoords(run.location)) return;
+        if (!run || runMarkerIdentity(run) !== key) return;
         if (run.isDemo || (run.expiresAt && !openEventMsLeft(run.expiresAt))) {
           openDetails();
           return;
@@ -1207,22 +1225,51 @@ export default function ArcadeMapLibreView({
         hostPopupRef.current?.remove();
         hostPopupRef.current = null;
         recenterDeadline.current = 0;
+        selected = marker;
         camera.visit(eventPopupLngLat(run), el, openDetails);
       });
-    }
-    visibleRunsRef.current = visibleMarkers;
-    refreshVisiblePins();
+      return marker;
+    };
+
+    // Keep an unrelated race appearing or expiring from interrupting a visit.
+    syncRunMarkers.current = () => {
+      const remaining = new Set(markers.keys());
+      const visibleMarkers: typeof visibleRunsRef.current = [];
+      for (const run of liveRunsRef.current) {
+        if (!finiteCoords(run.location)) continue;
+        const key = runMarkerIdentity(run);
+        remaining.delete(key);
+        const marker = markers.get(key) ?? createMarker(run, key);
+        markers.set(key, marker);
+        visibleMarkers.push({ id: run.id, marker, point: run.location, isDemo: run.isDemo, isOwn: run.isOwn });
+      }
+      visibleRunsRef.current = visibleMarkers;
+      for (const key of remaining) {
+        const marker = markers.get(key)!;
+        markers.delete(key);
+        if (selected === marker) closePopup();
+        marker.remove();
+      }
+      refreshVisiblePins();
+    };
     return () => {
       active = false;
       if (eventCameraRef.current === camera) eventCameraRef.current = undefined;
+      syncRunMarkers.current = undefined;
+      updateEventDistance.current = undefined;
       visibleRunsRef.current = [];
       map.off('click', onMapBackgroundClick);
       closePopup();
-      for (const marker of markers) marker.remove();
+      for (const marker of markers.values()) marker.remove();
     };
-    // runMarkerKey deliberately excludes distanceAwayMeters and live GPS fixes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+
+  useEffect(() => {
+    syncRunMarkers.current?.();
   }, [ready, runMarkerKey]);
+
+  useEffect(() => { updateEventDistance.current?.(); }, [runs]);
 
   useEffect(() => {
     if (view === 'list') {
