@@ -104,16 +104,19 @@ function overviewWater(){
     geometry:{type:'Polygon',coordinates:[coast]}},{maxZoom:5})
 }
 
-export function createDistrict(origin,center,{overview=false,alley=false,labels=false,quarters=process.argv.includes('--quarters'),
+export function createDistrict(origin,center,{overview=false,alley=false,labels=false,archive,quarters=process.argv.includes('--quarters'),
   places=process.argv.includes('--places')}={}){
   assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
-  const indexes=places?indexesFor(cityBlocks(center)):district(center,alley&&!quarters,labels,quarters)
+  const indexes=archive?indexesFor(archive.layers):places?indexesFor(cityBlocks(center)):district(center,alley&&!quarters,labels,quarters)
   const world=overview?overviewWater():null
   const style={version:8,name:'QA district',sources:{
     openmaptiles:{type:'vector',attribution:'RUNNIT · Synthetische Vektorkarte',tiles:[origin+'/qa/{z}/{x}/{y}.pbf'],minzoom:overview?0:13,maxzoom:16}
   },layers:[{id:'background',type:'background'},fill('landuse_residential','landuse'),fill('park','park'),
     fill('water','water'),fill('building','building'),...roads('path',2),...roads('minor',6),...roads('primary',11)]}
-  if(places){
+  if(archive){
+    style.sources.openmaptiles.attribution='© OpenStreetMap · Monaco 2012'
+    style.layers[1].id='park-landuse'
+  }else if(places){
     style.layers[1].filter=['==',['get','class'],'residential']
     style.layers.splice(2,0,fill('landcover_wood','landcover'),{
       ...fill('landuse_pitch','landuse'),filter:['!=',['get','class'],'residential']

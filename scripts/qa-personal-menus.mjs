@@ -22,7 +22,8 @@ const noWebGL=process.argv.includes('--no-webgl')
 const weather=process.argv.includes('--weather')
 const relief=process.argv.includes('--relief')
 const trafficClip=process.argv.includes('--traffic')
-const climate=weather||relief||trafficClip||process.argv.includes('--sky')
+const monaco=process.argv.includes('--monaco')
+const climate=monaco||weather||relief||trafficClip||process.argv.includes('--sky')
 const follow=process.argv.includes('--follow')
 const lights=process.argv.includes('--lights')
 const turning=process.argv.includes('--turn')
@@ -1328,8 +1329,9 @@ try {
     const {createDistrict}=await import('./street-qa-district.mjs')
     const {crownVertices}=await import('../src/lib/mapArchitectureShader.ts')
     const {mapCanvasSize}=await import('../src/components/map/mapSun.ts')
-    const center={latitude:48.761,longitude:10.237,accuracy:guidance?12:3}
-    const district=createDistrict(origin,center,{alley:!streetNames,labels:streetNames})
+    const archive=monaco?(await import('./qa-monaco.mjs')).monacoFixture():undefined
+    const center=archive?.center??{latitude:48.761,longitude:10.237,accuracy:guidance?12:3}
+    const district=createDistrict(origin,center,{archive,alley:!streetNames,labels:streetNames})
     navigationOnly=true
     await context.route('https://tiles.openfreemap.org/styles/liberty',r=>district.handle(r))
     await context.route(origin+'/qa/**',r=>district.handle(r))
@@ -1460,7 +1462,11 @@ try {
     await page.locator('.runnit-gl-gps:not([data-warning])').waitFor()
     if(sceneOffset)assert.equal(await page.locator('.maplibregl-canvas-container').first()
       .evaluate(el=>el.hasAttribute('data-city-night')),['--night','--dusk','--quarter'].some(v=>process.argv.includes(v)))
-    if(climate){
+    if(archive){
+      assert.equal(count,0)
+      await archive.check(page,capture)
+      assert.deepEqual(errors,[])
+    }else if(climate){
       const chip=page.locator('.map-weather-switch')
       await chip.waitFor({timeout:20000})
       await reachable(chip)
