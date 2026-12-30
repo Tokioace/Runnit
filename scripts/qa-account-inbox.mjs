@@ -1,4 +1,4 @@
-// node scripts/qa-account-inbox.mjs dist /tmp/account-inbox [--legacy-1500 | --lobby | --replace --reconnect [--film]]
+// node scripts/qa-account-inbox.mjs dist /tmp/account-inbox [--legacy-1500 | --lobby | --replace --reconnect [--film] [--crews]]
 // Regular offline web build, synthetic account. Intercept all HTTP and sockets.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -13,6 +13,8 @@ const gestures=process.argv.includes('--gestures')
 const soap=dismissal || process.argv.includes('--soap')
 const reconnect=soap && process.argv.includes('--reconnect')
 const film=process.argv.includes('--film')
+const crews=process.argv.includes('--crews')
+if(crews)assert.ok(replace && reconnect,'Use --crews with --replace --reconnect')
 const recovery=process.argv.includes('--recovery')
 const lobby=process.argv.includes('--lobby')
 const bubble=legacy||lobby||soap||recovery||gestures||process.argv.includes('--bubble')
@@ -37,6 +39,14 @@ const uuid=n=>'30000000-0000-4000-8000-'+String(n).padStart(12,'0')
 const peer={id:uuid(1),name:'Skyline',version:uuid(2),state:'accepted'}
 const incoming={id:uuid(3),name:'NeonRush',version:uuid(4),state:'incoming'}
 const previousPeer={id:uuid(5),name:'Orbit',version:uuid(6),state:'accepted'}
+const member={id:identity,name:'AeroPilot',state:'member'}
+const captain={id:previousPeer.id,name:previousPeer.name,state:'owner'}
+const group={id:uuid(90),revision:uuid(91),title:'Neon Pulse',role:'member',can_report:true,
+  members:[captain,member,{id:peer.id,name:peer.name,state:'member'}]}
+const secondCrew={id:uuid(92),revision:uuid(93),title:'Aero Striders',role:'owner',
+  members:[{...member,state:'owner'},{...captain,state:'member'}]}
+const post={id:15,sender_id:captain.id,client_id:uuid(94),sent_at:'2026-11-13T16:01:00.000Z',
+  text:'Um 18 Uhr vor dem Nordtor?'}
 const messages=[2,1].map(id=>({id,sender_id:peer.id,client_id:uuid(10+id),
   sent_at:new Date(Date.UTC(2026,11,13,16,id)).toISOString(),
   text:id===2?'Bis gleich am Stadion!':'Heute eine Runde?'}))
@@ -63,8 +73,10 @@ async function recordFilm(context,page,width){
     const now=()=>(performance.timeOrigin+performance.now())/1000
     const tape=window.orbTape={sounds:[],events:[],now}
     for(const type of ['pointerdown','pointerup','click'])document.addEventListener(type,event=>{
-      const el=event.target.closest('.chat-orb,.chat-lobby-row')
-      if(el)tape.events.push({at:now(),type,target:el.matches('.chat-orb')?'orb':'row'})
+      const el=event.target.closest('.chat-orb,.chat-lobby-row,.lobby-tabs a,.crew-chat-tools button')
+      if(el)tape.events.push({at:now(),type,target:el.matches('.chat-orb')?'orb':
+        el.matches('.chat-lobby-crew')?'crew':el.matches('.crew-chat-tools button')?'back':
+        el.matches('a')?el.search.includes('tab=crew')?'crews':'private':'row'})
     },true)
     const links=new WeakMap()
     const connect=AudioNode.prototype.connect
@@ -167,6 +179,20 @@ async function exercise(width,height){
       if(req.method()==='POST' && !url.search){
         try {
           const args=req.postDataJSON()
+          if(crews && path==='/rest/v1/rpc/rival_crews'){
+            assert.equal(stage,'groups')
+            assert.deepEqual(args,{p_user_id:identity,p_action:'list',p_crew_id:null,p_revision:null,
+              p_peer_id:null,p_version:null,p_title:null})
+            calls.push('groups:list')
+            return send({ok:true,crews:[secondCrew,group]})
+          }
+          if(crews && path==='/rest/v1/rpc/rival_crew_messages'){
+            assert.equal(stage,'chosen-group')
+            assert.deepEqual(args,{p_user_id:identity,p_crew_id:group.id,p_revision:group.revision,
+              p_action:'list',p_before:null,p_client_id:null,p_text:null})
+            calls.push('groups:messages')
+            return send({ok:true,messages:[post],more:false})
+          }
           if(path==='/rest/v1/rpc/list_beta_runnit_records'){
             assert.equal(args.p_metric,'times')
             assert.ok([50,60,100].includes(args.p_distance_m))
@@ -255,6 +281,7 @@ async function exercise(width,height){
   })
 
   const privateFields=[identity,session_id,session.access_token,session.refresh_token,session.user.user_metadata.display_name,
+    group.id,group.title,group.revision,secondCrew.id,secondCrew.title,secondCrew.revision,post.text,post.client_id,
     previousPeer.id,previousPeer.version,previousPeer.name,
     peer.id,peer.version,peer.name,incoming.id,incoming.version,incoming.name,...messages.flatMap(m=>[m.text,m.client_id])]
   await page.addInitScript(tokens=>{
@@ -383,7 +410,9 @@ async function exercise(width,height){
   }
   const checkLobby=async(scene,skyline,orbit)=>{
     await page.waitForURL(inboxURL)
-    await room.waitFor()
+    // Both tabs can be ready. History may change before React replaces
+    // the crew directory with the freshly confirmed private list.
+    await room.locator('a[href="/rivals?tab=contacts&open=inbox"][aria-current="page"]').waitFor()
     await page.locator('.orb-passage').waitFor({state:'detached'})
     assert.equal(await page.locator('.chat-orb').count(),0)
     assert.ok(calls.includes('contacts:list'))
@@ -674,6 +703,30 @@ async function exercise(width,height){
       assert.ok(trace.some(p=>p.width>height && p.covered && p.ready))
       assert.ok(!trace.some(p=>p.exposingList))
       assert.ok(trace.some(p=>p.revealing) && !trace.some(p=>p.revealing && !p.ready))
+      if(crews){
+        const from=calls.length
+        const crew=room.locator('.chat-lobby-crew').filter({hasText:group.title})
+        stage='groups'
+        await room.getByRole('link',{name:'Crews',exact:true}).tap()
+        await crew.waitFor()
+        await page.waitForTimeout(1400)
+        assert.deepEqual(calls.slice(from),['groups:list'])
+        await untouched()
+        await capture(undefined,'crews-from-bubble')
+        stage='chosen-group'
+        await crew.tap()
+        await thread.locator('.soc-message').filter({hasText:post.text}).waitFor()
+        await page.waitForTimeout(1350)
+        await capture(undefined,'chosen-group')
+        stage='groups'
+        await thread.getByRole('button',{name:'Zur Lobby',exact:true}).tap()
+        await crew.waitFor()
+        await page.waitForTimeout(800)
+        assert.deepEqual(calls.slice(from),['groups:list','groups:messages','groups:list'])
+        stage='contacts'
+        await room.getByRole('link',{name:'Privat',exact:true}).tap()
+        await checkLobby('still-unread',1,0)
+      }
       await chooseSkyline()
       await page.waitForTimeout(1450)
       assert.equal(acknowledged,true)

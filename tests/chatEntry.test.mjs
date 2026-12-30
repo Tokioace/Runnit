@@ -136,7 +136,7 @@ const lobby=ts.transpileModule(readFileSync(new URL('../src/screens/ChatLobby.ts
 for(const fromChatOrb of [true,false])test('only an explicit row tap opens chat, Back from '+(fromChatOrb?'orb':'link'),()=>{
   const opened=[],navigation=[],buttons=[],exports={}
   let unreadOnly=false
-  const jsx=(type,props)=>{if(type==='button')buttons.push(props)}
+  const jsx=(type,props)=>{if(typeof type==='function')return type(props);if(type==='button')buttons.push(props)}
   const deps={
     react:{useState:()=>[unreadOnly,next=>{unreadOnly=next}]},
     'react/jsx-runtime':{jsx,jsxs:jsx},'../lib/chatEntry':{chatLobbyRows},

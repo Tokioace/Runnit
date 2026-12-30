@@ -1,19 +1,23 @@
-// node scripts/qa-account-crew-chat.mjs dist /tmp/account-crew-chat
+// node scripts/qa-account-crew-chat.mjs dist /tmp/account-crew-chat [--lobby]
 // Regular account entry. Synthetic identities and a closed HTTP/WebSocket fixture.
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 import { captureFinishLayout as captureStaticLayout } from './qa-training-progress.mjs'
+import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 
 const { chromium }=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
 const [dist,output]=process.argv.slice(2)
+const lobby=process.argv.includes('--lobby')
 assert.ok(dist&&output,'Expected offline build and screenshot directory')
 await mkdir(output,{recursive:true})
 const root=resolve(dist)
 const origin='http://127.0.0.1:4173'
 const backend='https://runnit-preview.invalid'
 const url=origin+'/rivals?tab=crew'
+const lobbyURL=url+'&open=inbox'
+const chatURL=lobbyURL+'&chat=1'
 const sessionKey='sb-runnit-preview-auth-token'
 const crewsRPC='/rest/v1/rpc/rival_crews'
 const chatRPC='/rest/v1/rpc/rival_crew_messages'
@@ -50,6 +54,23 @@ append(me.id,'Eine lockere Runde zuerst.')
 append(leader.id,'Danach starten wir mit 60 m.')
 let latest=append(peer.id,'Um 18 Uhr vor dem Nordtor?')
 
+// Two active crews, an invitation for the viewer, and a solo crew whose
+// pending invitation must not count as a second active member.
+const manager={...me,state:'owner'}
+const neon={id:crewId,revision,title,role:'member',members:[leader,me,peer],can_report:true}
+const aero={id:uuid(20),revision:uuid(21),title:'Aero Striders',role:'owner',members:[manager,peer,invited]}
+const invitation={id:uuid(22),revision:uuid(23),title:'Private Crew',role:'invited',members:[leader]}
+const solo={id:uuid(24),revision:uuid(25),title:'Solar Drift',role:'owner',members:[manager,invited]}
+const directory=[aero,invitation,solo,neon]
+const conversations=new Map([
+  [neon,history.slice(-4)],
+  [aero,['Morgen zum Fluss?','Ja, um acht am Steg.','Ich bringe die Strecke mit!'].map((text,index)=>({
+    id:41+index,sender_id:index===1?me.id:peer.id,client_id:uuid(210+index),text,
+    sent_at:new Date(Date.UTC(2026,11,13,16,index)).toISOString()
+  }))]
+])
+let chosen
+
 let viewer=owner,alone=true,revoked=false,allowChat=false,proofs=0
 let expectedSend,expectedReport,hold,invalidSender=false
 function roster(){
@@ -77,11 +98,24 @@ async function intercept(route){
   assert.ok(proofs>0)
   proofs--
   const args=req.postDataJSON(),p_user_id=viewer.user.id
+  if(!lobby && path===inboxRPC)return unavailableInbox(route,viewer,'summary',errors)
   if(path===crewsRPC){
     assert.deepEqual(args,{p_user_id,p_action:'list',p_crew_id:null,p_revision:null,p_peer_id:null,p_version:null,p_title:null})
     calls.push('crews')
     if(hold)await hold.promise
-    return route.fulfill({json:{ok:true,crews:roster()}})
+    return route.fulfill({json:{ok:true,crews:lobby?directory:roster()}})
+  }
+  if(lobby){
+    // Exactly one authorized read for the selected row. Neither the global
+    // inbox nor the invitation/contact directory is needed on this route.
+    assert.equal(path,chatRPC)
+    assert.ok(chosen)
+    assert.deepEqual(args,{p_user_id,p_crew_id:chosen.id,p_revision:chosen.revision,
+      p_action:'list',p_before:null,p_client_id:null,p_text:null})
+    const messages=conversations.get(chosen).slice().reverse()
+    chosen=undefined
+    calls.push('list')
+    return route.fulfill({json:{ok:true,messages,more:false}})
   }
   if(path==='/rest/v1/rpc/rival_contacts'){
     assert.equal(viewer,owner)
@@ -130,8 +164,127 @@ async function intercept(route){
   return route.fulfill({json:{ok:true,messages:[row],more:false}})
 }
 
-const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
-try{
+async function exerciseLobby(page){
+  viewer=runner
+  const messages=[...conversations.values()].flat()
+  const tokens=[...directory.flatMap(c=>[c.id,c.revision,c.title,...c.members.flatMap(m=>[m.id,m.name])]),
+    ...messages.flatMap(m=>[m.text,m.client_id])]
+  await page.addInitScript(({key,session,tokens})=>{
+    localStorage.setItem(key,JSON.stringify(session))
+    // Inspect even transient router entries without recording their contents.
+    let clean=true
+    const inspect=()=>{
+      const entry=decodeURIComponent((location.href+' '+JSON.stringify(history.state)).replace(/\+/g,' '))
+      if(tokens.some(token=>entry.includes(token)))clean=false
+    }
+    for(const method of ['pushState','replaceState']){
+      const original=history[method]
+      history[method]=function(...args){
+        const result=original.apply(this,args)
+        inspect()
+        return result
+      }
+    }
+    window.addEventListener('popstate',inspect)
+    window.cleanCrewHistory=()=>{inspect();return clean}
+  },{key:sessionKey,session:viewer,tokens})
+  const room=page.locator('.chat-lobby')
+  const rows=room.locator('button.chat-lobby-crew')
+  const row=crew=>rows.filter({has:page.locator('bdi').filter({hasText:crew.title})})
+  const thread=page.locator('.account-crew-chat')
+  const exit=thread.getByRole('button',{name:'Zur Lobby',exact:true})
+  const header=thread.locator('[aria-label="Zurück"]')
+  const posts=thread.locator('.soc-post .soc-message')
+  const check=async()=>{
+    assert.ok(await page.evaluate(()=>window.cleanCrewHistory()),'Crew metadata in URL or history state')
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Horizontal overflow')
+    assert.deepEqual(errors,[])
+  }
+  const capture=async(name,width)=>{
+    const prepare=async()=>{
+      await page.evaluate(async()=>{
+        await document.fonts.ready
+        await Promise.all([...document.images].filter(el=>el.currentSrc).map(el=>el.decode()))
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+      })
+      await check()
+    }
+    await captureStaticLayout(prepare,()=>page.screenshot({
+      path:resolve(output,name+'-'+width+'.png'),animations:'disabled'
+    }))
+  }
+  const menu=async(restored=false)=>{
+    await row(neon).waitFor()
+    await row(aero).waitFor()
+    // Also let a deferred auto-open or background RPC fail this check.
+    await page.waitForTimeout(380)
+    assert.ok(page.url()===lobbyURL || (restored && page.url()===chatURL))
+    assert.equal(await thread.count(),0)
+    assert.equal(await page.locator('.chat-orb').count(),0)
+    assert.equal(await rows.count(),2)
+    assert.match(await row(neon).locator('small').textContent(),/^3 Runner.*AeroPilot/)
+    assert.match(await row(aero).locator('small').textContent(),/^2 Runner.*Du leitest/)
+    const content=await room.textContent()
+    assert.ok(![solo.title,invitation.title,invited.name,...messages.map(m=>m.text)].some(token=>content.includes(token)))
+    await room.locator('a[href="/rivals?tab=contacts&open=inbox"]').waitFor()
+    await room.locator('a[href="/rivals?tab=crew&open=inbox"][aria-current="page"]').waitFor()
+    await room.locator('a[href="/rivals?tab=crew"]').waitFor()
+    await check()
+  }
+  const enter=async crew=>{
+    const at=calls.length
+    chosen=crew
+    await row(crew).tap()
+    await exit.waitFor()
+    await header.waitFor()
+    await posts.last().waitFor()
+    assert.equal(page.url(),chatURL)
+    assert.equal(await room.count(),0)
+    assert.deepEqual(await posts.allTextContents(),conversations.get(crew).map(m=>m.text))
+    assert.deepEqual(calls.slice(at).filter(call=>call!=='crews'),['list'])
+    assert.equal(chosen,undefined)
+    await check()
+  }
+  for(const [width,height] of [[390,844],[320,568]]){
+    await page.setViewportSize({width,height})
+    const at=calls.length
+    await page.goto(lobbyURL)
+    await menu()
+    assert.deepEqual(calls.slice(at),['crews'])
+    await capture('crew-lobby',width)
+    for(const crew of [aero,neon]){
+      await row(crew).scrollIntoViewIfNeeded()
+      assert.ok(await row(crew).evaluate(el=>{
+        const box=el.getBoundingClientRect()
+        return box.height>=44 && box.width>=44 && el.scrollWidth<=el.clientWidth+1 &&
+          el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+      }),'Crew not reachable at '+width)
+    }
+    await enter(neon)
+    await capture('crew-lobby-neon-pulse',width)
+    await exit.tap()
+    await menu()
+    await enter(aero)
+    await capture('crew-lobby-aero-striders',width)
+    await header.tap()
+    await menu()
+
+    await enter(neon)
+    await page.goBack()
+    await menu()
+    // Same-document navigations can return null from Playwright. Confirm
+    // that Forward actually traversed history before checking the fallback.
+    await Promise.all([page.waitForEvent('framenavigated',frame=>frame.url()===chatURL),page.goForward()])
+    await menu(true)
+    await enter(aero)
+    await page.reload()
+    await menu(true)
+    assert.equal(calls.slice(at).filter(call=>call==='list').length,4)
+    console.log('Crew lobby',width,'OK: two active crews only, explicit reads, safe back/forward and reload')
+  }
+}
+
+async function run(browser){
   const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
     timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
   await context.routeWebSocket('**/*',socket=>socket.close())
@@ -146,6 +299,15 @@ try{
   const page=await context.newPage()
   page.on('pageerror',error=>errors.push(error.name))
   page.setDefaultTimeout(9000)
+  if(lobby){
+    try{await exerciseLobby(page)}
+    catch(error){
+      await page.screenshot({path:resolve(output,'crew-lobby-failure.png')}).catch(()=>{})
+      console.error({calls,errors})
+      throw error
+    }finally{await context.close()}
+    return
+  }
   const panel=page.locator('.account-crews')
   const entry=panel.locator('button.crew-entry')
   const empty=panel.getByRole('textbox',{name:'Crew-Name',exact:true})
@@ -469,4 +631,6 @@ try{
     console.error({calls,errors})
     throw error
   }
-}finally{await browser.close()}
+}
+const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
+try{await run(browser)}finally{await browser.close()}

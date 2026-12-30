@@ -29,7 +29,7 @@ const hooks=registerHooks({
   },
 })
 const {default:Screen,ContactList}=await import('../src/screens/AccountContacts.tsx')
-const {default:ChatLobby}=await import('../src/screens/ChatLobby.tsx')
+const {default:ChatLobby,CrewLobby}=await import('../src/screens/ChatLobby.tsx')
 const {default:AccountChat,ChatLog,ReportForm}=await import('../src/screens/AccountChat.tsx')
 const {appointmentLabel,proposalTimes,PlanSlots,watchPlanBoundary}=await import('../src/screens/AccountPlans.tsx')
 hooks.deregister()
@@ -97,6 +97,7 @@ for(const senders of [0,1,2])test('lobby renders a choice and no conversation fo
     h(ChatLobby,{contacts,inbox,userId:'private-owner',busy:false,error:'',refresh:()=>{},openChat:()=>assert.fail()})))
   assert.match(html,/data-inbox-ready/)
   assert.match(html,/href="\/rivals\?tab=contacts"/)
+  assert.match(html,/href="\/rivals\?tab=crew&amp;open=inbox"/)
   assert.doesNotMatch(html,/private-|Blocked|chat=1|account-chat|textarea/)
   const rows=html.match(/<button[^>]*class="[^"]*chat-lobby-row[^"]*"[^>]*>.*?<\/button>/g)??[]
   assert.equal(rows.length,3)
@@ -104,6 +105,36 @@ for(const senders of [0,1,2])test('lobby renders a choice and no conversation fo
   assert.deepEqual(names.slice().sort(),['Aero','Nova','Sprint'])
   assert.deepEqual(names.slice(0,senders).sort(),['Nova','Sprint'].slice(0,senders))
   rows.forEach((row,i)=>assert.equal(/<strong[^>]*>2 neu<\/strong>/.test(row),i<senders))
+})
+
+test('crew lobby offers only active groups that include this runner, with no membership actions',()=>{
+  const member=(id,state)=>({id:'private-'+id,name:id,state})
+  const self=member('viewer','owner'),other=member('Pilot','member'),pending=member('Invitee','invited')
+  const owner=member('Nova','owner')
+  const crew=(id,title,role,...members)=>({id:'private-'+id,revision:'private-v'+id,title,role,members})
+  const crews=[
+    crew(1,'Sky & Street','owner',self,other,pending),
+    {...crew(2,'Fast Lane','member',owner,member('viewer','member')),can_report:true},
+    crew(3,'Private Crew','invited',owner),
+    crew(4,'Solo Team','owner',self),
+    crew(5,'Still Waiting','owner',self,pending),
+    // A cached group belonging to another login must not become selectable.
+    crew(6,'Former Team','member',owner,other),
+  ]
+  const html=renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=crew&open=inbox'},
+    h(CrewLobby,{userId:self.id,crews,busy:false,error:'',refresh:()=>{},openChat:()=>assert.fail()})))
+  assert.match(html,/class="[^"]*chat-lobby"/)
+  assert.match(html,/data-inbox-ready/)
+  assert.match(html,/href="\/rivals\?tab=crew"/)
+  assert.match(html,/href="\/rivals\?tab=contacts&amp;open=inbox"/)
+  const rows=html.match(/<button[^>]*class="[^"]*chat-lobby-crew[^"]*"[^>]*>.*?<\/button>/g)??[]
+  assert.equal(rows.length,2)
+  // The title and the owner's name can each have an isolated direction.
+  const owned=rows.find(row=>row.includes('<bdi>Sky &amp; Street</bdi>'))
+  const joined=rows.find(row=>row.includes('<bdi>Fast Lane</bdi>'))
+  assert.match(owned,/<small>2 Runner.*Du leitest/)
+  assert.match(joined,/<small>2 Runner.*<bdi>Nova<\/bdi>/)
+  assert.doesNotMatch(html,/private-|Invitee|Private Crew|Solo Team|Still Waiting|Former Team|Annehmen|Ablehnen|chat=1|textarea/)
 })
 
 test('a chat opened from the lobby keeps a distinct Back destination without exposing the peer',()=>{

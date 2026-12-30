@@ -18,7 +18,7 @@ test('all account menus can show the orb, while a race or conversation owns its 
     assert.equal(visible(path),true,path)
   // Home and the coach menu share Dashboard's existing inbox instead.
   for(const path of ['/home','/coach','/intro','/demo','/start','/routes?run=one','/rivals?tab=contacts&chat=1',
-    '/rivals?tab=contacts&open=inbox'])
+    '/rivals?tab=contacts&open=inbox','/rivals?tab=crew&open=inbox'])
     assert.equal(visible(path),false,path)
 })
 

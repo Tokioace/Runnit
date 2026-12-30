@@ -205,3 +205,16 @@ test('crew navigation cannot replay a membership decision or select by URL',()=>
   assert.doesNotMatch(html,/some-id|stranger|Bestätigen|Annehmen|Erstellen/);
   assert.doesNotMatch(render(AbortSignal.abort()),/account-crews|Crews laden/);
 });
+
+test('a crew inbox link always enters the lobby before any group can be selected',()=>{
+  for(const extra of ['','&chat=1','&chat=1&crew=some-id&peer=stranger&action=accept']){
+    const location='/rivals?tab=crew&open=inbox'+extra;
+    const screen=sessionSignal=>renderToStaticMarkup(h(StaticRouter,{location},
+      h(Screen,{userId:'owner',sessionSignal})));
+    const html=screen(new AbortController().signal);
+    assert.match(html,/class="[^"]*chat-lobby"/);
+    assert.match(html,/href="\/rivals\?tab=contacts&amp;open=inbox"/);
+    assert.doesNotMatch(html,/some-id|stranger|Annehmen|Bestätigen|account-crews|account-chat|soc-conversation|textarea/);
+    assert.doesNotMatch(screen(AbortSignal.abort()),/chat-lobby|account-crews|account-chat/);
+  }
+});

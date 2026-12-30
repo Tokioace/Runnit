@@ -42,7 +42,8 @@ export default function AccountRivals({userId, sessionSignal, rematch}:Props) {
     <Link className="aero-button" to="/home">Zurück zu Home</Link>
   </main>;
   if (sessionSignal && query.get('tab')==='crew') {
-    return <AccountCrews key={userId} userId={userId} session={sessionSignal}/>;
+    const lobby=query.get('open')==='inbox';
+    return <AccountCrews key={userId+(lobby?'-lobby':'')} userId={userId} session={sessionSignal} lobby={lobby}/>;
   }
   if (sessionSignal && query.get('tab')==='calendar') {
     return <AccountCalendar key={userId} userId={userId} session={sessionSignal}/>;

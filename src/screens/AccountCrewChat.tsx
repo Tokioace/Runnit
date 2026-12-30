@@ -10,13 +10,13 @@ import AccountReport from './AccountReport';
 import { ChatLog } from './AccountChat';
 import '../styles/accountCrewChat.css';
 
-type Props={crew:RivalCrew;session:AbortSignal;userId:string;back:()=>void;checkChat:Ref<()=>void>};
+type Props={crew:RivalCrew;session:AbortSignal;userId:string;back:()=>void;checkChat:Ref<()=>void>;fromLobby?:boolean};
 type Outgoing={clientId:string;text:string};
 type Request={check:number}|{before:number}|Outgoing|{message:RivalMessage;reason:RivalReportReason};
 type Page={messages:RivalMessage[];more:boolean};
 type View='loading'|'ready'|'retry'|'closed'|'reported'|'reporting';
 
-export default function AccountCrewChat({crew,session,userId,back,checkChat}:Props){
+export default function AccountCrewChat({crew,session,userId,back,checkChat,fromLobby}:Props){
   const [view,state]=useState<View>('loading');
   const [page,show]=useState<Page>();
   const [draft,edit]=useState('');
@@ -155,10 +155,11 @@ export default function AccountCrewChat({crew,session,userId,back,checkChat}:Pro
   const uncertain=pending.current;
   const author=target && crew.members.find(m=>m.id===target.sender_id && m.state!=='invited');
   const count=crew.members.filter(member=>member.state!=='invited').length;
-  return <Screen title="Crew-Chat" team scene="chat" className="account-chat account-crew-chat" back="/rivals"
+  return <Screen title={fromLobby?crew.title:'Crew-Chat'} team scene="chat" className="account-chat account-crew-chat"
+    previous={fromLobby} back={fromLobby?'/rivals?tab=crew&open=inbox':'/rivals'}
     caption={<><LockKeyhole size={15} aria-hidden/>{count} in der Crew</>}>
     <div className="soc-tools crew-chat-tools">
-      <button className="aero-button" onClick={back}><UsersRound size={16} aria-hidden/>Alle Crews</button>
+      <button className="aero-button" onClick={back}><UsersRound size={16} aria-hidden/>{fromLobby?'Zur Lobby':'Alle Crews'}</button>
       {!target && (view==='ready'||view==='retry')&&<button className="aero-button" aria-label="Aktualisieren"
         disabled={busy} onClick={()=>void refresh()}><RefreshCw size={16} aria-hidden/><span>Aktualisieren</span></button>}
     </div>
