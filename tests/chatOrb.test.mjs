@@ -329,7 +329,7 @@ const source=readFileSync(new URL('../src/screens/ChatOrb.tsx',import.meta.url),
 const load=new Function('exports','require','document','window',ts.transpileModule(source,{compilerOptions:{
   target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,
 }}).outputText)
-function mount(t,inbox){
+function mount(t,inbox,crewCounts){
   storage(t)
   const session=new AbortController(),routes=[],sounds=[],exports={}
   const refs=[],layouts=[]
@@ -347,7 +347,7 @@ function mount(t,inbox){
       assert.deepEqual(options,{state:{fromChatOrb:true}})
       routes.push(route)
     },useLocation:()=>location},
-    '../hooks/useChatReceipts':{useCrewInbox:()=>undefined},'../lib/chatPosition':positions,'../lib/chatEntry':entry,'../street/motion/Runner':{default:()=>null},
+    '../hooks/useChatReceipts':{useCrewInbox:()=>crewCounts},'../lib/chatPosition':positions,'../lib/chatEntry':entry,'../street/motion/Runner':{default:()=>null},
     '../lib/chatTransition':{openBubble:(_el,_session,open)=>open()},
     '../street/motion/bubbleSound':{playBubbleSound(effect,signal){
       assert.equal(signal,session.signal)
@@ -448,6 +448,18 @@ for(const senders of [undefined,0,1,2])test('only the lobby opens with '+(sender
   handlers.onPointerUp(touch())
   click()
   assert.deepEqual(routes,['/rivals?tab=contacts&open=inbox'])
+  assert.deepEqual(sounds,['tap'])
+})
+
+for(const unread of [undefined,0,1])test('the orb opens the lobby tab matching its badge with '+(unread??'unavailable')+' private unread',t=>{
+  const inbox=unread===undefined?undefined:{requests:1,plans:0,unread,threads:[]}
+  const counts=new Map([['first',{unread:2,latest_us:20}],['second',{unread:1,latest_us:13}]])
+  const {handlers,touch,click,routes,sounds}=mount(t,inbox,counts)
+  assert.equal(handlers.children[1].props.children,3+(unread??0))
+  handlers.onPointerDown(touch())
+  handlers.onPointerUp(touch())
+  click()
+  assert.deepEqual(routes,[unread?'/rivals?tab=contacts&open=inbox':'/rivals?tab=crew&open=inbox'])
   assert.deepEqual(sounds,['tap'])
 })
 

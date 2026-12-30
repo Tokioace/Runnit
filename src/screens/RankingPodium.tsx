@@ -144,10 +144,10 @@ function Medal({rank}:{rank:number}) {
 }
 
 type Props<Score extends Place>={
-  leaders:Score[];mine?:Score;rival?:Score;changes?:ReadonlyMap<string,number>;
+  leaders:Score[];mine?:Score;rival?:Score;changes?:ReadonlyMap<string,number>;unchecked?:boolean;
   time:(score:Score)=>string; compare?:(id:string)=>void; detail?:(score:Score)=>string;
 };
-export function RankingPodium<Score extends Place>({leaders,mine,rival,time,changes,compare,detail}:Props<Score>) {
+export function RankingPodium<Score extends Place>({leaders,mine,rival,time,changes,compare,detail,unchecked}:Props<Score>) {
   // A published snapshot wins even on its owner's device. A later change
   // in the Creator cannot alter the figure that other viewers see.
   const ownPlace=leaders.find(score=>score===mine);
@@ -176,7 +176,8 @@ export function RankingPodium<Score extends Place>({leaders,mine,rival,time,chan
       </div>)}
     </div>
     {ownPlace && <small className="podium-visibility">
-      {ownPlace.look ? <><Camera size={15} aria-hidden/>Dein Look · Öffentliche Momentaufnahme</> :
+      {unchecked ? 'Dein Look · Freigabe ungeprüft' :
+        ownPlace.look ? <><Camera size={15} aria-hidden/>Dein Look · Öffentliche Momentaufnahme</> :
         <><LockKeyhole size={15} aria-hidden/>Dein Look · Nur für dich</>}
     </small>}
   </div>;

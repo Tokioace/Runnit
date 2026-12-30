@@ -44,7 +44,8 @@ export default function Runner(props: Props) {
   // A well-formed data URL can still contain a truncated image. Retire
   // only this read of this frame, without retaining private image bytes
   // in the error state or overwriting the other cameras on the device.
-  const attempt=useMemo(()=>Symbol(),[frame,camera,userId,look,kit,change]);
+  const [retry,recheck]=useState(0);
+  const attempt=useMemo(()=>Symbol(),[frame,camera,userId,look,kit,change,retry]);
   const [rejected,reject]=useState<symbol>();
   const cached = useMemo(() => {
     if(!kit)return;
@@ -109,6 +110,22 @@ export default function Runner(props: Props) {
   const transient=portraitSrc?{src:portraitSrc,width,height,viewport:camera==='head'?'18 3 124 124':'0 0 '+width+' '+height}:undefined;
   const image=cached??transient??(rendered&&rendered.kit===kit&&rendered.owner===userId&&rendered.cut===camera?
     {src:rendered.src,width,height,viewport:rendered.crop?'18 3 124 124':'0 0 '+width+' '+height}:undefined);
+  // The Creator can repair an image without changing any outfit IDs while
+  // this view is suspended. Retry only a missing read-only frame. A live
+  // renderer or an already verified portrait needs no work on resume.
+  const missing=!image && !!kit && !frame && !look && (imageOnly || !renderMissing);
+  useEffect(()=>{
+    if(!missing)return;
+    function resume(event:Event){
+      if(event.target===document&&!document.hidden)recheck(n=>n+1);
+    }
+    document.addEventListener('resume',resume);
+    document.addEventListener('visibilitychange',resume);
+    return ()=>{
+      document.removeEventListener('resume',resume);
+      document.removeEventListener('visibilitychange',resume);
+    };
+  },[missing]);
   if(image)return <svg viewBox={image.viewport} role="img" aria-label="Persönlicher Runner" className={className}
     data-view={camera} xmlns="http://www.w3.org/2000/svg"><image href={image.src} width={image.width} height={image.height}
       onError={cached?.onError}/></svg>;

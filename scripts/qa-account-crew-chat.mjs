@@ -392,7 +392,11 @@ async function exerciseLobby(page){
     assert.equal(receipts.length,0)
     await capture('crew-only-badge',width)
     const at=calls.length
-    await page.goto(lobbyURL)
+    if(width===320){
+      await page.locator('.chat-orb').tap()
+      await page.waitForURL(lobbyURL)
+      await page.locator('.orb-passage').waitFor({state:'detached'})
+    }else await page.goto(lobbyURL)
     await menu(2,1)
     assert.deepEqual(calls.slice(at).sort(),['crew-counts','crews'])
     await capture('crew-lobby',width)

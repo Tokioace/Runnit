@@ -211,6 +211,16 @@ test('the published snapshot takes precedence on the owner’s podium until with
   }
 })
 
+test('suspending the podium hides public looks without claiming that sharing was withdrawn',()=>{
+  const rows=scores.map(s=>({...s,look:teamLook(1,false)}))
+  const show=mine=>render(h(RankedResults,{board:{scores:rows,mine},distance:100,compare:()=>{},suspended:true}))
+  const mine=show(rows[1])
+  assert.match(mine,/data-source="local"/)
+  assert.doesNotMatch(mine,/data-source="public"|Nur für dich|Öffentliche Momentaufnahme/)
+  assert.match(mine,/Dein Look · Freigabe ungeprüft/)
+  assert.doesNotMatch(show(),/data-source=|podium-visibility/)
+})
+
 test('the complete board keeps the 280th place, the exact next target and all rows reachable',()=>{
   const rows=Array.from({length:281},(_,i)=>({id:'private-'+i,name:'Run'+i,rank:i+1,ms:7000+i*10}))
   rows[280].ms=rows[279].ms+1 // The closest time is behind me, not my next target.

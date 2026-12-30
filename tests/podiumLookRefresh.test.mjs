@@ -13,7 +13,7 @@ const initial=[1,2,3].map(rank=>({
 }))
 function fixture(t,edit,leaders=initial,scope=region) {
   t.mock.timers.enable({apis:['setTimeout']})
-  const calls=[],updates=[],session=new AbortController()
+  const calls=[],updates=[],verified=[],session=new AbortController()
   let visible=true
   const client={rpc(name,args) {
     calls.push({name,args})
@@ -28,9 +28,12 @@ function fixture(t,edit,leaders=initial,scope=region) {
       return {data,error:null}
     }}
   }}
-  const stop=watchPodiumLooks(client,leaders,60,scope,session.signal,rows=>updates.push(rows),()=>visible)
+  const stop=watchPodiumLooks(client,leaders,60,scope,session.signal,(rows,ok)=>{
+    updates.push(rows)
+    verified.push(ok)
+  },()=>visible)
   t.after(stop)
-  return {calls,updates,session,stop,hide(){visible=false},async tick(ms) {
+  return {calls,updates,verified,session,stop,hide(){visible=false},async tick(ms) {
     t.mock.timers.tick(ms)
     await new Promise(resolve=>setImmediate(resolve))
   }}
@@ -54,7 +57,7 @@ test('visible regional checks validate just page zero, with no change notificati
 })
 
 test('only changed looks are replaced, retaining original places, names, times and unchanged object identities',async t=>{
-  const {calls,updates,tick}=fixture(t,(data,n)=>{
+  const {calls,updates,verified,tick}=fixture(t,(data,n)=>{
     data.rows[1].look=look.with(1,1)
     data.rows[2].look=null
     if(n===3) for(const row of data.rows) row.look=null
@@ -69,6 +72,7 @@ test('only changed looks are replaced, retaining original places, names, times a
   assert.equal(updates.length,1)
   await tick(30000)
   assert.deepEqual(updates[1],confirmedLeaders(initial))
+  assert.deepEqual(verified,[true,true])
   await tick(120000)
   assert.equal(calls.length,3)
 })
@@ -81,10 +85,11 @@ for (const [failure,edit] of [
   ['an incomplete page',d=>d.rows.pop()],
   ['a transport error',()=>{throw Error('offline')}],
 ]) test(failure+' retires every public look until a new full read',async t=>{
-  const {calls,updates,tick}=fixture(t,edit)
+  const {calls,updates,verified,tick}=fixture(t,edit)
   await tick(30000)
   await tick(90000)
   assert.deepEqual(updates,[confirmedLeaders(initial)])
+  assert.deepEqual(verified,[false])
   assert.equal(calls.length,1)
 })
 
@@ -150,11 +155,11 @@ test('the rendered podium hides public snapshots immediately and preserves the e
   const code=ts.transpileModule(source.slice(source.indexOf('const foreground=')),{
     compilerOptions:{target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React},
   }).outputText
-  let rendered
+  let rendered,lastCheck
   const document={visibilityState:'visible'},navigator={onLine:true}
   const create=new Function('React','useState','useEffect','RankingPodium','confirmedLeaders','document','navigator',
     code+'\nreturn LivePodium')
-  const Live=create(React,React.useState,React.useEffect,props=>{rendered=props;return null},confirmedLeaders,document,navigator)
+  const Live=create(React,()=>React.useState(lastCheck),React.useEffect,props=>{rendered=props;return null},confirmedLeaders,document,navigator)
   const show=props=>{
     renderToStaticMarkup(React.createElement(Live,{leaders:initial,mine:initial[2],rival:initial[0],time:row=>row,...props}))
     assert.equal(rendered.mine,rendered.leaders[2])
@@ -163,11 +168,21 @@ test('the rendered podium hides public snapshots immediately and preserves the e
     return rendered.leaders.filter(row=>row.look).length
   }
   assert.equal(show({}),2)
+  assert.equal(rendered.unchecked,false)
+  lastCheck={source:initial,rows:confirmedLeaders(initial),verified:false}
+  assert.equal(show({}),0)
+  assert.equal(rendered.unchecked,true)
+  lastCheck.verified=true
+  assert.equal(show({}),0)
+  assert.equal(rendered.unchecked,false)
+  lastCheck=undefined
   assert.equal(show({suspended:true}),0)
+  assert.equal(rendered.unchecked,true)
   assert.equal(show({session:AbortSignal.abort()}),0)
   document.visibilityState='hidden'
   assert.equal(show({}),0)
   document.visibilityState='visible'
   navigator.onLine=false
   assert.equal(show({}),0)
+  assert.equal(rendered.unchecked,true)
 })

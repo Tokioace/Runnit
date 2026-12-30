@@ -482,18 +482,21 @@ const foreground=()=>typeof document==='undefined' || (document.visibilityState=
 function LivePodium({leaders,distance,region,session,suspended,...props}:ComponentProps<typeof RankingPodium<PublicStandings['scores'][number]>>&{
   distance:SprintDistance;region?:SprintRegion;session?:AbortSignal;suspended?:boolean;
 }) {
-  const [update,setUpdate]=useState<{source:typeof leaders;rows:typeof leaders}>();
+  const [update,setUpdate]=useState<{source:typeof leaders;rows:typeof leaders;verified:boolean}>();
   const {p_scope='global',p_city=null,p_country=null}=region??{};
   const hidden=suspended || session?.aborted || !foreground();
   useEffect(()=>{
     if (!podiumEnabled || hidden || !leaders.some(row=>row.look)) return;
     return watchPodiumLooks(supabase,leaders,distance,{p_scope,p_country,p_city},session,
-      rows=>setUpdate({source:leaders,rows}),foreground);
+      (rows,verified)=>setUpdate({source:leaders,rows,verified}),foreground);
   },[leaders,distance,p_scope,p_country,p_city,session,hidden]);
 
-  const rows=hidden ? confirmedLeaders(leaders) : update?.source===leaders ? update.rows : leaders;
+  const latest=update?.source===leaders?update:undefined;
+  const rows=hidden ? confirmedLeaders(leaders) : latest?.rows??leaders;
+  // Hiding unverified images does not confirm a privacy change.
+  const unchecked=latest?.verified===false || (hidden && leaders.some(row=>row.look));
   // The comparison and time formatting still refer to the original board.
   const current=(row?:typeof leaders[number])=>row && (rows[leaders.indexOf(row)]??row);
-  return <RankingPodium {...props} leaders={rows} mine={current(props.mine)} rival={current(props.rival)}
+  return <RankingPodium {...props} leaders={rows} mine={current(props.mine)} rival={current(props.rival)} unchecked={unchecked}
     time={row=>props.time(leaders[rows.indexOf(row)])}/>;
 }

@@ -297,8 +297,11 @@ export function ChatOrb({userId,session,inbox,eventPanel,mapTools,nav}:Props & {
         if(document.querySelector('.orb-passage'))return;
         playBubbleSound('tap',session);
         show(false);
+        // A Crew-only badge should open the list that accounts for it,
+        // even if the private inbox is offline. Never open a thread here.
+        const tab=unread>0 && !inbox?.unread?'crew':'contacts';
         openBubble(event.currentTarget,session,()=>{
-          navigate('/rivals?tab=contacts&open=inbox',{state:{fromChatOrb:true}});
+          navigate('/rivals?tab='+tab+'&open=inbox',{state:{fromChatOrb:true}});
         });
       }}>
       <span className="chat-orb-glass" aria-hidden="true">
