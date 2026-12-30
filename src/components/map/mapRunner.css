@@ -28,7 +28,9 @@
 .map-athlete:not([data-live]) canvas {visibility:hidden}
 .map-athlete svg {height:91%;top:4%}
 .map-athlete svg[data-unavailable] {height:36%;top:50%}
-[data-warning] .map-athlete {opacity:.78}
+/* Keep the silhouette opaque over roofs. The amber base, freshness label
+   and muted kit still distinguish the last known point from live GPS. */
+[data-warning] .map-athlete {filter:saturate(.6) drop-shadow(0 2px 2px #0029546e)}
 [data-warning] .map-athlete::before {background:#fbb74266;box-shadow:0 0 0 2px #9b5505}
 .runnit-map-arcade .map-compass {
   position:absolute;z-index:920;right:var(--runnit-map-tools-right);top:calc(var(--runnit-map-tools-top) + 56px);

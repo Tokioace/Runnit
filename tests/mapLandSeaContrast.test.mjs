@@ -18,7 +18,7 @@ const palette=street=>{
   const layers=[{type:'background',id:'land'},{type:'fill',id:'water',maxzoom:14}]
   const colors={}
   styleDaylight({
-    getStyle:()=>({layers}),getSource:()=>({}),getLayer:id=>id==='runnit-3d-buildings',
+    getStyle:()=>({layers}),getSource:()=>({}),getLayer:id=>id==='runnit-3d-buildings'||id==='runnit-skyline',
     setLight(){},setPaintProperty(id,key,expression){
       if(!['background-color','fill-color'].includes(key))return
       colors[id]=new Map()

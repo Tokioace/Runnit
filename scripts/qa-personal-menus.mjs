@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { teamLook,preferenceKey } from '../src/street/motion/settings.ts'
 import { encodePodiumLook } from '../src/db/sprintPages.ts'
 
+const alley=process.argv.includes('--alley')
 const root=resolve(process.argv[2]||'dist')
 const out=resolve(process.argv[3])
 await mkdir(out,{recursive:true})
@@ -18,12 +19,12 @@ const session={access_token:'header.'+Buffer.from(JSON.stringify({sub,session_id
   refresh_token:'local-fixture',expires_at:Math.floor(Date.now()/1000)+3600,
   user:{id:sub,user_metadata:{display_name:'AeroPilot'},app_metadata:{provider:'email'},aud:'authenticated'}}
 const look={...teamLook(1,true),face:3,hair:7,tint:1,skin:2,accent:1}
-const leaders=[teamLook(0,false),look,{...teamLook(1,false),skin:4,hair:9,face:5,top:4,accent:2,fabric:1}]
+const leaders=[teamLook(0,false),look,{...teamLook(1,false),skin:4,hair:9,face:4,top:4,accent:2,fabric:1}]
 const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try {
   const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,
-    reducedMotion:'reduce',serviceWorkers:'block',deviceScaleFactor:1})
+    reducedMotion:'reduce',serviceWorkers:'block',deviceScaleFactor:alley?2:1})
   const page=await context.newPage()
   page.setDefaultTimeout(25000)
   let published=null,own=2,navigationOnly=false
@@ -97,18 +98,101 @@ try {
     const p=await point()
     assert.ok(Math.abs(p.x-x)<4 && Math.abs(p.y-y)<4,'position '+JSON.stringify(p)+' expected '+[x,y])
   }
+  const crew='.sr-bar a[href="/rivals?tab=crew"]'
+  const routes='.account-rankings .soc-caption a[href="/routes"]'
+  const hundred='.account-rankings .soc-head + .soc-tabs button:last-child'
+  const unobstructed=async(...selectors)=>{
+    for(const selector of selectors){
+      const control=page.locator(selector)
+      await control.waitFor()
+      assert.ok(await control.evaluate(el=>{
+        const box=el.getBoundingClientRect()
+        const hit=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)
+        const parts=document.querySelectorAll('.chat-orb,.chat-orb-tail,.chat-orb>strong')
+        return el.contains(hit) && [...parts].every(part=>{
+          const b=part.getBoundingClientRect()
+          return b.right<=box.left || b.left>=box.right || b.bottom<=box.top || b.top>=box.bottom
+        })
+      }),'Obstructed control '+selector)
+    }
+  }
   const cdp=await context.newCDPSession(page)
-  const drag=async(x,y)=>{
+  const drag=async(x,y,avoid=[])=>{
     const before=page.url(),start=await point()
     const touch=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points})
     await touch('touchStart',[start])
     for(let i=1;i<=6;i++)await touch('touchMove',[{x:start.x+(x-start.x)*i/6,y:start.y+(y-start.y)*i/6}])
+    if(avoid.length){
+      await page.waitForTimeout(80)
+      await near(x,y) // even a colliding destination stays under the fingertip
+    }
     await touch('touchEnd',[])
     await page.waitForTimeout(260)
     assert.equal(page.url(),before)
-    await near(x,y)
+    if(avoid.length)await unobstructed(...avoid)
+    else await near(x,y)
   }
-  try{
+  if(alley){
+    const {createDistrict}=await import('./street-qa-district.mjs')
+    const center={latitude:48.761,longitude:10.237,accuracy:3}
+    const district=createDistrict(origin,center,{alley:true})
+    navigationOnly=true
+    await context.route('https://tiles.openfreemap.org/styles/liberty',r=>district.handle(r))
+    await context.route(origin+'/qa/**',r=>district.handle(r))
+    await context.route(service+'/rest/v1/rpc/get_duels_nearby',r=>r.fulfill({json:[]}))
+    await page.addInitScript(position=>{
+      const send=success=>success({timestamp:Date.now(),coords:{...position,heading:null,speed:null,altitude:null,altitudeAccuracy:null}})
+      Object.defineProperty(navigator,'geolocation',{value:{
+        getCurrentPosition:send,
+        watchPosition(success){
+          setTimeout(()=>send(success),0)
+          return setInterval(()=>send(success),1000)
+        },
+        clearWatch(id){clearInterval(id)}
+      }})
+      window.qaDraws=0
+      const draw=WebGL2RenderingContext.prototype.drawArraysInstanced
+      WebGL2RenderingContext.prototype.drawArraysInstanced=function(mode,start,count,instances){
+        if(mode===this.TRIANGLE_STRIP && count===32 && instances>0)window.qaDraws++
+        return draw.call(this,mode,start,count,instances)
+      }
+    },center)
+    await page.goto(origin+'/map')
+    await page.locator('.map-athlete[data-live]').waitFor()
+    await page.waitForFunction(()=>window.qaDraws>0)
+    assert.ok(district.buildings>0)
+    await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
+    await page.locator('.runnit-gl-gps:not([data-warning])').waitFor()
+    await capture('alley')
+    const ring=page.locator('.runnit-gl-gps')
+    const position=async()=>ring.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return [r.left+r.width/2,r.top+r.height/2]
+    })
+    const before=await position()
+    const rotate=async()=>{
+      await page.mouse.move(186,384)
+      await page.mouse.down({button:'right'})
+      await page.mouse.move(355,384,{steps:10})
+      await page.mouse.up({button:'right'})
+      await page.waitForTimeout(1000)
+    }
+    await rotate()
+    const after=await position()
+    assert.ok(Math.hypot(after[0]-before[0],after[1]-before[1])<3,'GPS marker moved during rotation')
+    await capture('rotated')
+    await page.getByLabel('Zur flachen 2D-Karte wechseln').click()
+    await page.getByLabel('Zur schrägen 3D-Karte wechseln').waitFor()
+    await capture('flat')
+    const draws=await page.evaluate(()=>window.qaDraws)
+    await page.getByLabel('Zur schrägen 3D-Karte wechseln').click()
+    await page.waitForFunction(n=>window.qaDraws>n,draws)
+    await page.setViewportSize({width:320,height:568})
+    await page.locator('.map-athlete[data-live]').waitFor()
+    await capture('compact')
+    assert.deepEqual(errors,[])
+    console.log('Offline app OK: 4 m lane, runner, rotation, 2D, 3D and compact layout')
+  }else try{
     await page.goto(origin+'/home?distance=60&mode=solo')
     await orb.locator('strong').waitFor()
     await orb.locator('bdi').waitFor()
@@ -116,13 +200,19 @@ try {
     await capture('home')
     await drag(139,368)
     await capture('moved')
-    await drag(338,59)
+    await drag(338,59,[crew,'.sr-head .sr-area'])
     await capture('stored')
     await page.locator('.aero-dock a[aria-label="Profil"]').click()
     await page.locator('a[href="/runner"]').first().click()
     await page.getByRole('button',{name:'Gesicht',exact:true}).click()
     await page.locator('.kit-samples[data-section=face]').waitFor()
-    assert.equal(await page.locator('.kit-samples[data-section=face] button').count(),9)
+    const rail=page.locator('.kit-samples')
+    const options=()=>rail.locator('button').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')))
+    const activeOption=()=>rail.locator('[aria-pressed=true]').getAttribute('aria-label')
+    const model=name=>page.locator('.kit-models').getByRole('button',{name,exact:true}).click()
+    const section=name=>page.locator('.kit-options').getByRole('button',{name,exact:true}).click()
+    assert.deepEqual(await options(),['Oval','Rund','Diamant','Herz'])
+    assert.equal(await activeOption(),'Rund')
     await near(338,59)
     await drag(118,121)
     await orb.locator('.chat-orb-runner').waitFor()
@@ -138,6 +228,23 @@ try {
       return shown.length>1 && shown.every(el=>el.querySelector('img')?.naturalWidth)
     },null,{timeout:60000})
     await capture('creator')
+    await section('Haare')
+    assert.deepEqual(await options(),['Ponytail','High Braids','Top Knot','Space Buns','Wave Bob'])
+    assert.equal(await activeOption(),'Space Buns')
+    await model('Mann')
+    await section('Haare')
+    assert.deepEqual(await options(),['Undercut','Locken','Kurz','Buzz Cut','Mohawk'])
+    await rail.getByRole('button',{name:'Mohawk',exact:true}).click()
+    await section('Gesicht')
+    assert.deepEqual(await options(),['Markant','Schmal','Kantig','Lang','Breit'])
+    await rail.getByRole('button',{name:'Kantig',exact:true}).click()
+    for(const [name,face,hair] of [['Frau','Rund','Space Buns'],['Mann','Kantig','Mohawk'],['Frau','Rund','Space Buns']]){
+      await model(name)
+      await section('Gesicht')
+      assert.equal(await activeOption(),face)
+      await section('Haare')
+      assert.equal(await activeOption(),hair)
+    }
     await drag(338,59)
     await page.locator('.aero-dock a[aria-label="Rangliste"]').click()
     await page.locator('.ranking-podium').waitFor()
@@ -146,6 +253,12 @@ try {
     assert.deepEqual(offsets.slice(-3),[0,100,200])
     await page.locator('.podium-champion').waitFor()
     await capture('podium')
+    await page.setViewportSize({width:320,height:568})
+    await capture('podium-compact')
+    await unobstructed(routes,hundred)
+    await page.setViewportSize({width:390,height:844})
+    await page.waitForTimeout(300)
+    await near(338,59)
     own=280
     await page.reload()
     await page.locator('.soc-standing').filter({hasText:'#280'}).waitFor()
@@ -184,7 +297,8 @@ try {
         await page.waitForURL(origin+'/home')
       }
       await orb.locator('strong').waitFor()
-      await near(336,61)
+      if(menu==='coach')await unobstructed(crew,'.sr-head .sr-area')
+      else await near(336,61)
       assert.equal(await orb.count(),1)
       assert.ok(await orb.evaluate(el=>{
         const b=el.getBoundingClientRect()

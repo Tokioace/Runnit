@@ -276,6 +276,7 @@ export default function ArcadeMapLibreView({
   players, runs, regionalRuns, hotspotDemoEnabled, hotspotFocus, onWideViewChange, onCameraChange, onSelectRun, onJoinRun, onCancelRun, onRunExpired, onOpenRunGroup, onGhostClick, onHostAt, onInvalidHostAt,
   onTilesLoaded, onTilesError,
 }: ArcadeMapLibreProps) {
+  const cityPitch=streetMap ? 68 : PITCH_DEGREES;
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<GLMap | null>(null);
   const gpsMarkerRef = useRef<Marker | null>(null);
@@ -349,9 +350,9 @@ export default function ArcadeMapLibreView({
         style: STYLE_URL,
         center: finiteCoords(initialCenter) ? [initialCenter.lng, initialCenter.lat] : [0, 22],
         zoom: initialZoom,
-        pitch: tilted ? PITCH_DEGREES : 0,
+        pitch: tilted ? cityPitch : 0,
         bearing: tilted ? BEARING_DEGREES : 0,
-        maxPitch: 65,
+        maxPitch: streetMap ? 72 : 65,
         // Small, low-density displays benefit most from multisampling.
         canvasContextAttributes: {
           antialias: streetMap && window.devicePixelRatio < 2,
@@ -364,6 +365,7 @@ export default function ArcadeMapLibreView({
       callbacks.current.onTilesError();
       return;
     }
+    if (streetMap) map.setVerticalFieldOfView(65);
     mapRef.current = map;
     if (streetMap) {
       coverage.current = observeCoverage(map, available => {
@@ -380,6 +382,10 @@ export default function ArcadeMapLibreView({
       if (mapRef.current !== map) return;
       try {
         const offline = styleArcadeMap(map, streetMap);
+        if (streetMap && !offline) map.setSky({
+          'sky-color':'#0584ef','horizon-color':'#ceffff','fog-color':'#b3f4ff',
+          'horizon-fog-blend':.18,'sky-horizon-blend':.32,'fog-ground-blend':.58
+        });
         syncRadar(map, latestGpsRef.current);
         syncDistantDots(map, livePlayersRef.current, liveRunsRef.current, latestGpsRef.current, liveRegionalRef.current);
         syncHotspotTestLayers(map, hotspotEnabledRef.current);
@@ -430,10 +436,16 @@ export default function ArcadeMapLibreView({
     const updateAtmosphere = () => {
       // A quiet thematic overlay only: nothing here represents a fake player.
       const zoom = map.getZoom();
+      if (streetMap) {
+        const pitch=map.getPitch();
+        map.getCanvasContainer().style.setProperty('--city-daylight',String(
+          Math.min(1,Math.max(0,zoom-14),Math.max(0,(pitch-58)/10))));
+      }
       if (atmosphereRef.current) atmosphereRef.current.style.opacity =
         String(Math.max(0, Math.min(0.9, (13.3 - zoom) / 5.8)));
     };
     map.on('zoom', updateAtmosphere);
+    map.on('pitch', updateAtmosphere);
     updateAtmosphere();
     map.on('click', COMMUNITY_CLUSTER_LAYER, onCommunityClusterClick);
     map.on('click', COMMUNITY_RACE_DOT_LAYER, onCommunityClusterClick);
@@ -481,6 +493,7 @@ export default function ArcadeMapLibreView({
       map.off('zoomend', onZoomEnd);
       map.off('moveend', onCameraIdle);
       map.off('zoom', updateAtmosphere);
+      map.off('pitch', updateAtmosphere);
       map.off('click', COMMUNITY_CLUSTER_LAYER, onCommunityClusterClick);
       map.off('click', COMMUNITY_RACE_DOT_LAYER, onCommunityClusterClick);
       map.off('click', COMMUNITY_SINGLE_SIGNAL_RING, onCommunityClusterClick);
@@ -517,7 +530,7 @@ export default function ArcadeMapLibreView({
         // Follow the first confirmed fix, unless a drag has cancelled it.
         if (displayPin) recenterDeadline.current = performance.now() + 20000;
         else if (followFix) recenterDeadline.current = 0;
-        map.easeTo({ center: [pin.lng, pin.lat], zoom: Math.max(map.getZoom(), 16.65), pitch: tilted ? PITCH_DEGREES : 0, duration: 450 });
+        map.easeTo({ center: [pin.lng, pin.lat], zoom: Math.max(map.getZoom(), 16.65), pitch: tilted ? cityPitch : 0, duration: 450 });
         firstGPS.current = true;
       }
     } else if (ipCoords && finiteCoords(ipCoords) && !firstIP.current) {
@@ -1204,7 +1217,7 @@ export default function ArcadeMapLibreView({
         : 'Dreidimensionale Karte mit Rennen in deiner Nähe.'} />
       <div ref={atmosphereRef} className={'runnit-gl-distance-atmosphere' + (view === 'list' ? ' is-hidden' : '')} aria-hidden="true" />
       {runnerId && runnerAnchor && userCoords && !displayPin && view==='map' && ready && mapRef.current &&
-        <MapRunner key={runnerId} userId={runnerId} map={mapRef.current} anchor={runnerAnchor}
+        <MapRunner key={runnerId} userId={runnerId} map={mapRef.current} anchor={runnerAnchor} location={userCoords}
           compass={mapped && !popupVisible && !hostPreview} warning={!!pinWarning} stride={stride}/>}
       {streetMap && view === 'map' && ready && mapped && canPickStart &&
         userCoords && mapRef.current && !hostPreview && !popupVisible &&
@@ -1219,7 +1232,7 @@ export default function ArcadeMapLibreView({
         onClick={() => {
           const next = !tilted;
           setTilted(next);
-          mapRef.current?.easeTo({ pitch: next ? PITCH_DEGREES : 0, bearing: next ? BEARING_DEGREES : 0, duration: 350 });
+          mapRef.current?.easeTo({ pitch: next ? cityPitch : 0, bearing: next ? BEARING_DEGREES : 0, duration: 350 });
         }}
       >{tilted ? '3D' : '2D'}</button>}
     </>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Compass } from 'lucide-react';
 import type { Map as GLMap } from 'maplibre-gl';
+import { attachSkylineRunner } from '../../lib/mapSkyline';
 import { runnerYaw, type MapStride } from '../../lib/mapRunnerMotion';
 import { screenHeading } from '../../lib/routeStartGuide';
 import Runner, { useSavedOutfit } from '../../street/motion/Runner';
@@ -10,6 +11,7 @@ import './mapRunner.css';
 type Props={
   map:GLMap;
   anchor:HTMLElement;
+  location:{lat:number;lng:number};
   userId:string;
   stride?:MapStride;
   warning?:boolean;
@@ -17,9 +19,16 @@ type Props={
 };
 type Access='off'|'asking'|'enabled'|'denied';
 
-export default function MapRunner({map,anchor,userId,stride,warning,compass}:Props){
+export default function MapRunner({map,anchor,location,userId,stride,warning,compass}:Props){
   const {saved}=useSavedOutfit(userId);
   const canvas=useRef<HTMLCanvasElement>(null);
+  // Only the rendering layer receives the marker anchor. GPS and routing
+  // continue to use the original fix, even when it falls inside a building.
+  const {lng,lat}=location;
+  useEffect(()=>{
+    const node=canvas.current;
+    if(node)return attachSkylineRunner(map,[lng,lat],node);
+  },[map,lng,lat]);
   const [access,setAccess]=useState<Access>('off');
   const [receiving,setReceiving]=useState(false);
   const heading=useRef<number|null>(null);

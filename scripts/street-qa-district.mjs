@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {GeoJSONVT} from '@maplibre/geojson-vt'
 import {fromGeojsonVt} from '@maplibre/vt-pbf'
 
-function district(center){
+function district(center,alley){
   const xy=([x,y])=>[center.longitude+x/(111195*Math.cos(center.latitude*Math.PI/180)),center.latitude+y/111195]
   const layers={}
   let id=0,seed=2206
@@ -43,6 +43,18 @@ function district(center){
       }
     }
   }
+  if(alley){
+    // Two attached rows on a four-metre lane. The fixture never moves GPS
+    // or injects a fake Runner. The regular district is unchanged.
+    layers.building=layers.building.filter(f=>f.geometry.coordinates[0].every(([x,y])=>
+      Math.abs(x-center.longitude)>.0017 || Math.abs(y-center.latitude)>.0011))
+    layers.transportation=layers.transportation.filter(f=>f.geometry.coordinates.some(([x])=>x!==center.longitude))
+    road('path',[[0,-154],[0,152]])
+    for(const side of [-1,1]) for(let i=-5;i<6;i++)for(let j=0;j<3;j++){
+      const x=side*(2+j*33)-(side===1?0:26)
+      feature('building',box(x,20*i-9,26,20),{render_height:98,render_min_height:0})
+    }
+  }
   return Object.entries(layers).map(([name,features])=>[name,new GeoJSONVT({type:'FeatureCollection',features},{maxZoom:16})])
 }
 const fill=(id,layer)=>({id,type:'fill',source:'openmaptiles','source-layer':layer})
@@ -65,9 +77,9 @@ function overviewWater(){
     geometry:{type:'Polygon',coordinates:[coast]}},{maxZoom:5})
 }
 
-export function createDistrict(origin,center,{overview=false}={}){
+export function createDistrict(origin,center,{overview=false,alley=false}={}){
   assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
-  const indexes=district(center)
+  const indexes=district(center,alley)
   const world=overview?overviewWater():null
   const style={version:8,name:'QA district',sources:{
     openmaptiles:{type:'vector',attribution:'RUNNIT · Synthetische Vektorkarte',tiles:[origin+'/qa/{z}/{x}/{y}.pbf'],minzoom:overview?0:13,maxzoom:16}

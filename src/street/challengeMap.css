@@ -671,3 +671,14 @@
   display:grid;gap:8px;margin-block:8px;padding:12px;
   background:#001f40dc;color:#fff4d1;border:1px solid #ffc96e;border-radius:16px;
 }
+
+/* Distant daylight in the tilted street view. Keep the credits, all pins,
+   controls and route geometry in their native stacking and hit-test order. */
+.dark [data-street-map] .runnit-gl-canvas:not(.is-offline) .maplibregl-canvas-container::after {
+  content:"";position:absolute;inset:0 0 auto;height:25%;pointer-events:none;
+  opacity:var(--city-daylight,0);
+  background:
+    radial-gradient(ellipse 42% 34% at 75% 61%,#fffff8bb,transparent 55%),
+    url('/street/deck.webp') 66% 6% / auto 178% no-repeat,#11baff;
+  mask-image:linear-gradient(#000 56%,#000c 70%,transparent 100%);
+}
