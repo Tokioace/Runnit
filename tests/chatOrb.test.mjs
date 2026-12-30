@@ -61,6 +61,19 @@ test('rotation only offsets a colliding resting point beside Routes and above 10
     assert.equal(positions.clearChatCorner(clear,compact),clear)
 })
 
+test('only the default orb clears the scrollable duel button and rank in the reserved header slot',()=>{
+  const compact={area:{left:12,top:12,width:248,height:431},diameter:48,
+    routes:{left:168,top:14,right:250,bottom:58},hundred:{left:210,top:70,right:306,bottom:114},
+    results:{left:8,right:312,top:169,bottom:496}}
+  const spawn={...positions.chatSpawn}
+  assert.deepEqual(positions.clearChatCorner(spawn,compact),{x:1,y:0})
+  const moved={x:.95,y:.53}
+  assert.equal(positions.clearChatCorner(moved,compact),moved)
+  const tight={...compact,routes:{...compact.routes,right:267}}
+  assert.equal(positions.clearChatCorner(spawn,tight),spawn)
+  assert.equal(positions.clearChatCorner(spawn),spawn)
+})
+
 test('a saved right-edge position keeps the badge and tail off the map and 100 m after rotation',()=>{
   const saved=Object.freeze({x:1,y:.17})
   const home={area:{left:12,top:12,width:314,height:702},diameter:52,

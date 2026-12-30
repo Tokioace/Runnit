@@ -50,13 +50,14 @@ export type ChatCorner={
   map?:Bounds;
   routes?:Bounds;
   hundred?:Bounds;
+  results?:Bounds;
 };
 
 // Keep the user's preferred point across menus and rotation. Only project a
 // resting button that would actually cover one of these corner controls.
 export function clearChatCorner(point:ChatPoint,corner?:ChatCorner):ChatPoint {
   if(!corner)return point;
-  const {area,diameter,crew,map,routes,hundred}=corner;
+  const {area,diameter,crew,map,routes,hundred,results}=corner;
   if(!area.width || !area.height || !diameter)return point;
   const x=area.left+point.x*area.width,y=area.top+point.y*area.height;
   // Include the tail and reserve the badge footprint even with no unread mail.
@@ -72,6 +73,13 @@ export function clearChatCorner(point:ChatPoint,corner?:ChatCorner):ChatPoint {
     const above=map.top-diameter-7;
     const top=above>=area.top && !overlaps(crew,x,above) ? above : map.bottom+9;
     return moveChat(point,0,top-y,area);
+  }
+  // The duel button, rank and medals share one scrolling panel. Keep the
+  // default orb in the reserved slot beside Routes instead of chasing each
+  // row as it scrolls. A manually placed orb keeps its preferred position.
+  if(routes && hundred && point.x===chatSpawn.x && point.y===chatSpawn.y && overlaps(results)){
+    const right=area.left+area.width;
+    if(!overlaps(routes,right,area.top) && !overlaps(hundred,right,area.top))return {x:1,y:0};
   }
   if(routes && hundred && (overlaps(routes) || overlaps(hundred))){
     const left=Math.max(x,routes.right+7),top=Math.min(y,hundred.top-diameter-7);

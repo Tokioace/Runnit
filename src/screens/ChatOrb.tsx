@@ -68,14 +68,16 @@ export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
     if(!root || !orb || !(crew || routes)){setCorner(undefined);return;}
     const map=document.querySelector('.sr-head .sr-area');
     const hundred=document.querySelector('.account-rankings .soc-head + .soc-tabs button:last-child');
+    const results=document.querySelector('.account-rankings .soc-results');
     const measure=()=>setCorner({
       area:root.getBoundingClientRect(),diameter:orb.getBoundingClientRect().width,
       crew:crew?.getBoundingClientRect(),map:map?.getBoundingClientRect(),
       routes:routes?.getBoundingClientRect(),hundred:hundred?.getBoundingClientRect(),
+      results:results?.getBoundingClientRect(),
     });
     measure();
     const observer=new ResizeObserver(measure);
-    for(const element of [root,crew,map,routes,hundred])if(element)observer.observe(element);
+    for(const element of [root,crew,map,routes,hundred,results])if(element)observer.observe(element);
     return ()=>observer.disconnect();
   },[pathname,search,hidden,expired]);
   useLayoutEffect(()=>{
