@@ -79,3 +79,18 @@ test('woodland follows the source polygon, leaving clearings and buildings empty
     assert.ok(!(x>=40&&x<=65&&y>=40&&y<=65))
   }
 })
+
+test('clipped river edges do not plant floating trees, island and bank roots survive',()=>{
+  const tree=(x,y)=>[x,y,3,.9,...Array(16).fill(0)]
+  const layers={water:[area(7,'river',rect(-40,-80,80,160),rect(-9,-12,18,24).reverse())]}
+  const trees=[...tree(-28,0),...tree(0,0),...tree(26,0),...tree(44,0),...tree(54,0)]
+  scene(layers,[cityLot([rect(50,-10,12,20)],origin)],trees)
+  assert.deepEqual(trees,[...tree(0,0),...tree(44,0)])
+})
+
+test('a sports site and an identical untyped building make a single stadium',()=>{
+  const stadium=rect(-90,-60,180,120)
+  const {regular,triangles}=scene({landuse:[area(7,'stadium',stadium)]},[cityLot([stadium],origin)])
+  assert.equal(regular.length,0)
+  assert.ok(triangles.length>2000*stride)
+})

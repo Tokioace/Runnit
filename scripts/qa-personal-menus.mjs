@@ -1365,6 +1365,10 @@ try {
       if(process.argv.includes('--sunset'))await page.locator('.map-sun[data-phase=set]').waitFor()
       if(process.argv.includes('--night')||process.argv.includes('--quarter'))await page.locator('.map-moon').waitFor()
       await capture('sky')
+      if(process.argv.includes('--places')){
+        const {cityViews}=await import('./qa-city-views.mjs')
+        await cityViews(page,out)
+      }
       if(relief){
         const {checkRelief,stopRelief}=await import('./qa-map-relief.mjs')
         console.log('Relief',await checkRelief(page))

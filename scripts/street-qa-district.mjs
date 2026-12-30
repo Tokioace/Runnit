@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import {GeoJSONVT} from '@maplibre/geojson-vt'
 import {fromGeojsonVt} from '@maplibre/vt-pbf'
+import {cityBlocks} from './qa-city-blocks.mjs'
 
 function district(center,alley,labels,quarters){
   const xy=([x,y])=>[center.longitude+x/(111195*Math.cos(center.latitude*Math.PI/180)),center.latitude+y/111195]
@@ -78,6 +79,9 @@ function district(center,alley,labels,quarters){
       feature('building',box(x,20*i-9,26,20),{render_height:98,render_min_height:0})
     }
   }
+  return indexesFor(layers)
+}
+function indexesFor(layers){
   return Object.entries(layers).map(([name,features])=>[name,new GeoJSONVT({type:'FeatureCollection',features},{maxZoom:16})])
 }
 const fill=(id,layer)=>({id,type:'fill',source:'openmaptiles','source-layer':layer})
@@ -100,16 +104,23 @@ function overviewWater(){
     geometry:{type:'Polygon',coordinates:[coast]}},{maxZoom:5})
 }
 
-export function createDistrict(origin,center,{overview=false,alley=false,labels=false,quarters=process.argv.includes('--quarters')}={}){
+export function createDistrict(origin,center,{overview=false,alley=false,labels=false,quarters=process.argv.includes('--quarters'),
+  places=process.argv.includes('--places')}={}){
   assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
-  const indexes=district(center,alley&&!quarters,labels,quarters)
+  const indexes=places?indexesFor(cityBlocks(center)):district(center,alley&&!quarters,labels,quarters)
   const world=overview?overviewWater():null
   const style={version:8,name:'QA district',sources:{
     openmaptiles:{type:'vector',attribution:'RUNNIT · Synthetische Vektorkarte',tiles:[origin+'/qa/{z}/{x}/{y}.pbf'],minzoom:overview?0:13,maxzoom:16}
   },layers:[{id:'background',type:'background'},fill('landuse_residential','landuse'),fill('park','park'),
     fill('water','water'),fill('building','building'),...roads('path',2),...roads('minor',6),...roads('primary',11)]}
+  if(places){
+    style.layers[1].filter=['==',['get','class'],'residential']
+    style.layers.splice(2,0,fill('landcover_wood','landcover'),{
+      ...fill('landuse_pitch','landuse'),filter:['!=',['get','class'],'residential']
+    })
+  }
   // Match Liberty's three name layers. MapLibre rasterises fonts locally in this test.
-  if(labels)for(const [kind,id,minzoom] of [['path','path',15.5],['minor','minor',15],['primary','major',12.2]])style.layers.push({
+  if(labels||places)for(const [kind,id,minzoom] of [['path','path',15.5],['minor','minor',15],['primary','major',12.2]])style.layers.push({
     id:'highway-name-'+id,type:'symbol',source:'openmaptiles','source-layer':'transportation_name',minzoom,
     filter:['==',['get','class'],kind],layout:{'symbol-placement':'line','text-field':['get','name'],
       'text-font':['Noto Sans Regular'],'text-size':13,'text-rotation-alignment':'map'},

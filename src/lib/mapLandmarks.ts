@@ -24,15 +24,16 @@ const key=([x,y]:XY)=>Math.round(x*5)+'/'+Math.round(y*5)
 function context(map:GLMap,source:string,origin:MercatorCoordinate){
   const marks=new Map<string,Mark>()
   const areas=new Map<string,Area>()
-  if(!map.querySourceFeatures)return {marks,areas}
+  const water:Shape[]=[]
+  if(!map.querySourceFeatures)return {marks,areas,water}
   for(const layer of ['poi','landuse','landcover','water']){
     const hits=map.querySourceFeatures(source,{sourceLayer:layer})
     const shapes=[]
     for(const feature of hits){
       const kind=landmarkKind(feature.properties??{},layer)
-      if(!kind)continue
+      if(!kind&&layer!=='water')continue
       const geometry=feature.geometry
-      if(geometry.type==='Point'){
+      if(geometry.type==='Point'&&kind){
         const at=localPoint(geometry.coordinates,origin)
         if(at && distance(at)<850**2 && marks.size<600)marks.set(kind+key(at),{kind,at})
         continue
@@ -41,9 +42,10 @@ function context(map:GLMap,source:string,origin:MercatorCoordinate){
     }
     for(const {feature,polygon} of tileFootprints(shapes)){
       const kind=landmarkKind(feature.properties??{},layer)
-      if(!kind)continue
-      if(!polygon[0]?.length||polygon.length>96||areas.size>=400)continue
-      const large=kind==='forest'||kind==='residential'
+      if(!polygon[0]?.length||polygon.length>96)continue
+      const bank=layer==='water'&&!kind
+      if(bank?water.length>=128:areas.size>=400)continue
+      const large=bank||kind==='forest'||kind==='residential'
       const site=large?undefined:cityLot(polygon,origin)
       if(!large&&!site)continue
       let rings=site?.rings
@@ -62,10 +64,11 @@ function context(map:GLMap,source:string,origin:MercatorCoordinate){
       const shape=bounds(rings)
       const {left,right,top,bottom}=shape
       if(left>850||right< -850||top>850||bottom< -850)continue
-      areas.set(kind+key([left,top])+key([right,bottom]),{...shape,kind,site})
+      if(!kind)water.push(shape)
+      else areas.set(kind+key([left,top])+key([right,bottom]),{...shape,kind,site})
     }
   }
-  return {marks,areas}
+  return {marks,areas,water}
 }
 
 // Reuse the lightweight tree instances, anchored to a world grid. Avoid
@@ -131,12 +134,22 @@ function ground(map:GLMap,origin:MercatorCoordinate,frame:LandmarkFrame,field:bo
 }
 
 export function cityLandmarks(map:GLMap,source:string,origin:MercatorCoordinate,sites:Site[],trees:number[]){
-  const {marks,areas}=context(map,source,origin)
+  const {marks,areas,water}=context(map,source,origin)
   const surroundings=[...areas.values()]
   const lots=sites.map(site=>({...bounds(site.rings),site,kind:site.kind}))
   const homes=surroundings.filter(a=>a.kind==='residential')
   const fields=surroundings.filter(a=>openSpace.has(a.kind))
-  woods(surroundings.filter(a=>a.kind==='forest'),[...lots,...fields],origin,trees)
+  const occupied=[...water,...fields,...lots]
+  // An edge cut out of a river tile may be in the middle of the water
+  // on the next tile. Keep only roots on dry land, including real islands.
+  let write=0
+  for(let i=0;i<trees.length;i+=stride){
+    if(occupied.some(shape=>inside(shape,trees[i],trees[i+1])))continue
+    if(write!==i)trees.copyWithin(write,i,i+stride)
+    write+=stride
+  }
+  trees.length=write
+  woods(surroundings.filter(a=>a.kind==='forest'),occupied,origin,trees)
   const triangles:number[]=[]
   const destinations:{kind:LandmarkKind;site:Site;index?:number}[]=[]
   const matched=new Set<number>()

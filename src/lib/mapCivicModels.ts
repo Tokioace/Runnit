@@ -111,7 +111,7 @@ function church(m:LandmarkMesh,chapel:boolean){
   if(chapel){
     for(const i of [-1,0,1])arch(m,wall(right,0,1,0),i*.25*depth,.21*eaves,.115*depth,.6*eaves,glass,.48);
   }else{
-    // Low semicircular choir ending, tucked inside the gable.
+    // Low semicircular choir ending under the glass vault.
     m.frustum(right,0,0,.151*w,.298*d,.151*w,.298*d,h*.225,ivory,0,12);
     lens(m,right,0,h*.225,.164*w,.32*d,h*.13,10);
   }
