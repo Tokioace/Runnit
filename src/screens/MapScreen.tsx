@@ -3085,6 +3085,7 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
       {ArcadeMapLibreView && <ArcadeMapLibreView
         streetMap={streetRace}
         runnerId={browsing && !sessionProblem && !authUser?.sessionSignal?.aborted ? authUser?.id : undefined}
+        runnerSession={street ? sessionSignal : authUser?.sessionSignal}
         stride={candidate && candidate===userCoords && candidate.sampledAtMs===direction?.sampledAtMs
           ? mapStride(recentFixes,direction,Date.now()) : undefined}
         initialCenter={center}

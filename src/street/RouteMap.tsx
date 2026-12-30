@@ -216,6 +216,7 @@ export default function RouteMap(props: Props) {
   const map = useRef<GLMap>()
   const latest = useRef(props)
   const [status, setStatus] = useState<Status>(props.requireMapConsent ? 'sketch' : 'loading')
+  const [climateMap,setClimateMap] = useState<GLMap>()
   const sketch = status === 'sketch'
   const [revision, reset] = useState(0)
   const [styleRevision, refresh] = useState(0)
@@ -288,6 +289,10 @@ export default function RouteMap(props: Props) {
     const update = (s: Status) => {
       if (shown===s) return
       shown=s
+      // A camera gesture temporarily clears route readiness. Keep the
+      // already authorised overlays on this same map until coverage fails.
+      if(s==='mapped'||s==='partial')setClimateMap(m)
+      else if(s!=='loading')setClimateMap(undefined)
       setStatus(s)
       latest.current.onReady?.(s === 'mapped')
     }
@@ -626,7 +631,7 @@ export default function RouteMap(props: Props) {
   return <section className="rt-view" data-position={position && showLocation ? true : undefined}>
     <div className="rt-map aero-glass" data-map={status} data-tilted={tilted||undefined}>
       <div ref={host} className="rt-surface" aria-label={runout ? 'Sprint von A nach B, Auslauf gestrichelt' : 'Streckenkarte'}/>
-      {supported && !contextLost && props.userId && map.current && (status==='mapped'||status==='partial') &&
+      {supported && !contextLost && props.userId && map.current && climateMap===map.current &&
         <MapClimate key={props.userId} userId={props.userId} map={map.current} course session={sessionSignal}/>}
       {status === 'offline' && !stops.length && !positioned.current && editable &&
         <p className="rt-plot-hint">Wähle deinen Standort oder gib die Koordinaten für Start A ein.</p>}

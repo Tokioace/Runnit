@@ -9,7 +9,7 @@ import MapWeatherSky from './MapWeatherSky';
 import MapFirmament from './MapFirmament';
 import {startAirTraffic} from '../../lib/mapAirTraffic';
 import {attachTerrain} from '../../lib/mapTerrain';
-import {watchMapDetails,type DetailStatus} from '../../lib/mapDetailWatch';
+import {watchMapDetails,forgetMapDetails,type DetailStatus} from '../../lib/mapDetailWatch';
 import './mapClimate.css';
 
 const preference='localWeather-v1';
@@ -83,10 +83,8 @@ export default function MapClimate({map,userId,course,obscured,session}:Props){
   useEffect(()=>startAirTraffic(map),[map]);
   useLayoutEffect(()=>{
     const allowed=()=>!session?.aborted&&readPref(userId,detailPref)==='on';
-    if(!details||!allowed())return;
-    const release=watchMapDetails(map,allowed,setDetailStatus);
-    session?.addEventListener('abort',release,{once:true});
-    return ()=>{session?.removeEventListener('abort',release);release()};
+    if(!allowed()){forgetMapDetails(session);return;}
+    if(details)return watchMapDetails(map,allowed,setDetailStatus,{session,userId});
   },[details,map,userId,session]);
   useLayoutEffect(()=>{
     setMissing(false);

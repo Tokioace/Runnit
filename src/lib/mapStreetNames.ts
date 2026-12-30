@@ -119,7 +119,11 @@ export function installStreetNames(map:GLMap,layers:StreetLayer[]) {
     if(!dirty||map.isMoving()||!map.getLayer(ids[0]))return;
     const {width,height,left,top}=map.getCanvas().getBoundingClientRect();
     const editor=!!surface.closest('.rt-map');
-    const area={left:10,right:width-10,top:Math.max(editor?10:height<400?68:157,map.getPitch()>56?height*.32:0),
+    // At 58° the editor's 46° field of view still shows ground at the
+    // top edge. Keep its narrow strip between the GPS and tilt controls.
+    // The full city camera has a wider field with a decorative sky.
+    const horizon=map.getPitch()>(editor?60:56)?height*.32:0;
+    const area={left:10,right:width-10,top:Math.max(editor?10:height<400?68:157,horizon),
       bottom:height-(editor?15:height<400?25:94)};
     const bounds:[[number,number],[number,number]]=[[area.left,area.top],[area.right,area.bottom]];
     const roads=area.bottom>area.top && width>40 && map.getZoom()>=12?
@@ -153,7 +157,7 @@ export function installStreetNames(map:GLMap,layers:StreetLayer[]) {
       }
     }
     const root=surface.closest('.rt-map,.runnit-map-arcade')??surface;
-    const tools=[...root.querySelectorAll('.rt-pin,.rt-start-pin,.rt-start-distance,.map-weather-switch,.rt-weather-source,.rt-locate,.rt-map-tools,.map-athlete,.runnit-gl-run,.map-compass,.runnit-gl-tilt-button')];
+    const tools=[...root.querySelectorAll('.rt-pin,.rt-start-pin,.rt-start-distance,.map-weather-switch,.rt-weather-source,.rt-locate,.rt-map-tools,.map-athlete,.runnit-gl-run,.map-compass,.runnit-gl-tilt-button,.maplibregl-ctrl-scale')];
     const orb=document.querySelector('.chat-orb');
     if(orb)tools.push(orb);
     const reserved=tools

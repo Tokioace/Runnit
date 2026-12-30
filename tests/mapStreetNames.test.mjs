@@ -81,6 +81,19 @@ for(const editor of [false,true])test('street anchor follows small pans through 
   }
 })
 
+test('a tilted short editor can use the clear upper strip while keeping the route and controls free',t=>{
+  const {x,state,pan}=streetMap(t,true)
+  state.pitch=58
+  state.y=36
+  const box=(left,top,right,bottom)=>({classList:{contains:()=>false},getBoundingClientRect:()=>({left,top,right,bottom})})
+  state.tools=[box(0,0,85,58),box(280,0,390,220),box(0,60,390,220)]
+  pan(0)
+  assert.ok(x()>115 && x()<250)
+  state.tools.push(box(85,0,280,60))
+  pan(0)
+  assert.ok(Number.isNaN(x()))
+})
+
 test('moving an overlay onto a label on a stationary map moves only the label',t=>{
   const {x,state,events}=streetMap(t)
   const centre=x()

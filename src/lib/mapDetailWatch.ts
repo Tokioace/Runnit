@@ -1,17 +1,37 @@
 import type {Map as GLMap} from 'maplibre-gl'
+import type {Feature} from 'geojson'
 import {detailCell,fetchMapDetails} from './mapDetailData.ts'
 import {paintDetails} from './mapDetailLayers.ts'
 
 export type DetailStatus='loading'|'unavailable'|'overview'|'ready'|'empty'
 let nextRequest=0
+type Options={session?:AbortSignal;userId?:string;load?:typeof fetchMapDetails;paint?:typeof paintDetails}
+// Reuse a completed survey between the city and the editor only during
+// the request cooldown, for one cell and the very same signed-in visit.
+let survey:{session:AbortSignal;userId:string;cell:string;features:Feature[];timer:number}|undefined
+function forget(){
+  if(!survey)return
+  window.clearTimeout(survey.timer)
+  survey.session.removeEventListener('abort',forget)
+  survey=undefined
+}
+export function forgetMapDetails(session:AbortSignal|undefined){
+  if(survey?.session===session)forget()
+}
+function remember(cell:string,features:Feature[],session?:AbortSignal,userId?:string){
+  if(!session||!userId||session.aborted||Date.now()>=nextRequest)return
+  forget()
+  survey={session,userId,cell,features,timer:window.setTimeout(forget,nextRequest-Date.now())}
+  session.addEventListener('abort',forget,{once:true})
+}
 // Hold a single cell in RAM. The throttle survives closing and reopening a
 // map. Never persist a camera trail or send account IDs to the data service.
 export function watchMapDetails(map:GLMap,permitted:()=>boolean,show:(state:DetailStatus)=>void,
-                               load=fetchMapDetails,paint=paintDetails){
+                               {session,userId,load=fetchMapDetails,paint=paintDetails}:Options={}){
   let pending:AbortController|undefined
   let timer:number|undefined
   let cell:string|undefined,done=false,paused=false,stopped=false
-  const allowed=()=>!stopped&&!paused&&!document.hidden&&permitted()
+  const allowed=()=>!stopped&&!paused&&!document.hidden&&!session?.aborted&&permitted()
   const area=()=>{
     if(map.getZoom()<16||!map.getLayer('runnit-skyline'))return
     const {lat,lng}=map.getCenter()
@@ -35,6 +55,13 @@ export function watchMapDetails(map:GLMap,permitted:()=>boolean,show:(state:Deta
     }
     if(!cell){show('overview');return}
     if(done||pending||timer!==undefined)return
+    if(survey&&survey.session===session&&survey.userId===userId&&survey.cell===cell&&Date.now()<nextRequest){
+      const {features}=survey
+      done=true
+      paint(map,features)
+      show(features.length?'ready':'empty')
+      return
+    }
     show('loading')
     timer=window.setTimeout(update,Math.max(1250,nextRequest-Date.now()))
   }
@@ -45,10 +72,12 @@ export function watchMapDetails(map:GLMap,permitted:()=>boolean,show:(state:Deta
     if(!navigator.onLine){show('unavailable');return}
     const request=pending=new AbortController()
     const requested=cell
+    forget()
     nextRequest=Date.now()+60_000
     void load(requested,request.signal).then(result=>{
       if(!allowed()||request.signal.aborted||requested!==area())return
       paint(map,result)
+      remember(requested,result,session,userId)
       done=true
       show(result.length?'ready':'empty')
     }).catch(()=>{
@@ -63,6 +92,8 @@ export function watchMapDetails(map:GLMap,permitted:()=>boolean,show:(state:Deta
     if(stopped)return
     stopped=true
     cancel()
+    session?.removeEventListener('abort',stop)
+    if(!permitted())forgetMapDetails(session)
     map.off('moveend',schedule);map.off('style.load',reset);map.off('remove',stop)
     document.removeEventListener('visibilitychange',visibility)
     document.removeEventListener('pause',pause);document.removeEventListener('resume',resume)
@@ -70,6 +101,8 @@ export function watchMapDetails(map:GLMap,permitted:()=>boolean,show:(state:Deta
     window.removeEventListener('pagehide',pause);window.removeEventListener('pageshow',resume)
     if(map.getStyle())paint(map,[])
   }
+  if(session?.aborted)return ()=>{}
+  session?.addEventListener('abort',stop,{once:true})
   map.on('moveend',schedule);map.on('style.load',reset);map.on('remove',stop)
   document.addEventListener('visibilitychange',visibility)
   document.addEventListener('pause',pause);document.addEventListener('resume',resume)

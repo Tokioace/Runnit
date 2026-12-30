@@ -19,8 +19,8 @@ function harness(t,now){
     getZoom:()=>view.zoom,getLayer:id=>id==='runnit-skyline',getCenter:()=>view,
     getStyle:()=>true,isMoving:()=>view.moving
   }
-  const watch=()=>watchMapDetails(map,()=>view.permitted,status=>states.push(status),
-    (cell,signal)=>new Promise(resolve=>requests.push({cell,signal,resolve})),(_,data)=>paints.push(data))
+  const watch=(session,userId)=>watchMapDetails(map,()=>view.permitted,status=>states.push(status),{session,userId,
+    load:(cell,signal)=>new Promise(resolve=>requests.push({cell,signal,resolve})),paint:(_,data)=>paints.push(data)})
   return {watch,requests,paints,states,view,doc,win,network,listeners,
     tick:ms=>t.mock.timers.tick(ms),move:()=>listeners.get('moveend')?.()}
 }
@@ -108,4 +108,68 @@ test('returning online retries only while the map is open and in the foreground'
   h.move()
   assert.equal(h.states.at(-1),'overview')
   stop()
+})
+
+test('city and editor share a completed cell during cooldown only for the same login and account',async t=>{
+  const h=harness(t,4000000)
+  const login=new AbortController(),other=new AbortController()
+  const city=h.watch(login.signal,'runner')
+  h.tick(1250)
+  h.requests[0].resolve(['courtyard'])
+  await Promise.resolve()
+  city()
+  for(const [signal,user] of [[other.signal,'runner'],[login.signal,'other']]){
+    const close=h.watch(signal,user)
+    assert.deepEqual(h.paints.at(-1),[])
+    close()
+  }
+  const editor=h.watch(login.signal,'runner')
+  assert.deepEqual(h.paints.at(-1),['courtyard'])
+  assert.equal(h.requests.length,1)
+  h.view.lng+=.01
+  h.move()
+  assert.deepEqual(h.paints.at(-1),[])
+  h.view.lng-=.01
+  h.move()
+  assert.deepEqual(h.paints.at(-1),['courtyard'])
+  login.abort()
+  assert.deepEqual(h.paints.at(-1),[])
+  assert.equal(h.listeners.size,0)
+  editor()
+})
+
+test('turning off permission discards the survey, even if re-enabled within the minute',async t=>{
+  const h=harness(t,5000000)
+  const {signal}=new AbortController()
+  const city=h.watch(signal,'runner')
+  h.tick(1250)
+  h.requests[0].resolve(['garage'])
+  await Promise.resolve()
+  assert.deepEqual(h.paints.at(-1),['garage'])
+  h.view.permitted=false
+  city()
+  h.view.permitted=true
+  const stop=h.watch(signal,'runner')
+  h.tick(59999)
+  assert.deepEqual(h.paints.at(-1),[])
+  assert.equal(h.requests.length,1)
+  h.tick(1)
+  assert.equal(h.requests.length,2)
+  stop()
+})
+
+test('a later visit after cooldown requests fresh geometry',async t=>{
+  const h=harness(t,6000000)
+  const {signal}=new AbortController()
+  const stop=h.watch(signal,'runner')
+  h.tick(1250)
+  h.requests[0].resolve(['old'])
+  await Promise.resolve()
+  stop()
+  h.tick(60001)
+  const close=h.watch(signal,'runner')
+  assert.deepEqual(h.paints.at(-1),[])
+  h.tick(1250)
+  assert.equal(h.requests.length,2)
+  close()
 })

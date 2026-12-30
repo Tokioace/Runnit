@@ -42,6 +42,7 @@ type ArcadeVectorPlayer = {
 type ArcadeMapLibreProps = {
   streetMap?: boolean;
   runnerId?: string;
+  runnerSession?: AbortSignal;
   stride?: MapStride;
   initialCenter: MapCoordinate;
   initialZoom: number;
@@ -299,7 +300,7 @@ function detailElement(run: ArcadeVectorRun, onJoin: () => void, onCancel: () =>
 
 /** Owns only map rendering: no auth, Supabase, races or geolocation reads. */
 export default function ArcadeMapLibreView({
-  runnerId, stride, streetMap=import.meta.env.MODE === 'street', initialCenter, initialZoom, userCoords, displayPin, pinWarning, canPickStart, ipCoords, recenterTick, retryTick, view,
+  runnerId, runnerSession, stride, streetMap=import.meta.env.MODE === 'street', initialCenter, initialZoom, userCoords, displayPin, pinWarning, canPickStart, ipCoords, recenterTick, retryTick, view,
   players, runs, regionalRuns, hotspotDemoEnabled, hotspotFocus, onWideViewChange, onCameraChange, onSelectRun, onJoinRun, onCancelRun, onRunExpired, onOpenRunGroup, onGhostClick, onHostAt, onInvalidHostAt,
   onTilesLoaded, onTilesError,
 }: ArcadeMapLibreProps) {
@@ -1341,7 +1342,7 @@ export default function ArcadeMapLibreView({
         ? 'Dreidimensionale Karte mit Rennen in deiner Nähe. Zum Veranstalten Karte an einem Punkt im 500-Meter-Radar länger gedrückt halten.'
         : 'Dreidimensionale Karte mit Rennen in deiner Nähe.'} />
       {streetMap && runnerId && ready && mapped && view==='map' && mapRef.current &&
-        <MapClimate key={runnerId} userId={runnerId} map={mapRef.current} obscured={hostPreview||popupVisible}/>}
+        <MapClimate key={runnerId} userId={runnerId} session={runnerSession} map={mapRef.current} obscured={hostPreview||popupVisible}/>}
       <div ref={atmosphereRef} className={'runnit-gl-distance-atmosphere' + (view === 'list' ? ' is-hidden' : '')} aria-hidden="true" />
       {runnerId && runnerAnchor && userCoords && !displayPin && view==='map' && ready && mapRef.current &&
         <MapRunner key={runnerId} userId={runnerId} map={mapRef.current} anchor={runnerAnchor} location={userCoords}
