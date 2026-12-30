@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { choices } from '../src/street/motion/settings.ts'
 
 // Offline contract checks only. The disposable PostGIS assertions live in
@@ -10,6 +12,32 @@ const sql=read('runner_podium.sql')
 const owner=sql.split('AS $owner$')[1].split('$owner$;')[0]
 const page=sql.split('AS $page$')[1].split('$page$;')[0]
 const records=sql.split('AS $records$')[1].split('$records$;')[0]
+
+test('podium preflight checks the guard and indirect ranking prerequisites without reading player tables',()=>{
+  const query=read('runner_podium_preflight.sql').replace(/--[^\n]*/g,'')
+  const required=[...sql.split('$guard$;')[0].matchAll(/to_regprocedure\('([^']+)'\)/g)].map(m=>m[1])
+  assert.equal(required.length,6)
+  for(const name of required)assert.ok(query.includes("('"+name+"')"),name)
+  for(const name of ['beta_time_plausible','beta_eligible_pairs','beta_eligible_performances'])
+    assert.ok(required.some(signature=>signature.startsWith('runnit_private.'+name+'(')))
+  assert.doesNotMatch(query,/\b(?:insert|update|delete|alter|create|drop|call|execute|grant|revoke)\b/i)
+  assert.doesNotMatch(query,/\b(?:from|join)\s+(?:auth|public|runnit_private)\./i)
+  assert.equal(query.split(';').length,2)
+})
+
+test('the isolated rehearsal inserts only five private helpers before the original podium test',()=>{
+  const generator=fileURLToPath(new URL('../scripts/rehearse-podium-transition.py',import.meta.url))
+  const script=execFileSync('python3',['-I','-S','-B',generator],{encoding:'utf8'})
+  const [fixture,assertions]=read('test_runner_podium.sql').split('\\ir runner_podium.sql')
+  assert.ok(script.startsWith(fixture))
+  assert.ok(script.includes(sql+'\n'+assertions))
+  const stage=script.slice(fixture.length,script.indexOf(sql))
+  assert.equal(stage.match(/^CREATE FUNCTION runnit_private\./gm)?.length,5)
+  assert.equal(stage.match(/^ALTER FUNCTION runnit_private\..+ RENAME TO fixture_/gm)?.length,5)
+  assert.doesNotMatch(stage,/\b(?:OR REPLACE|public\.list_beta|CREATE FUNCTION public\.)/i)
+  assert.doesNotMatch(script,/^\s*(?:COMMIT|END TRANSACTION|\\ir?\s)/im)
+  assert.equal(script.match(/^ROLLBACK;/gm)?.length,1)
+})
 
 test('the frozen podium array matches every current Creator slot',()=>{
   const sizes=sql.match(/sizes constant integer\[\]:=ARRAY\[([\d,]+)\]/)[1].split(',').map(Number)

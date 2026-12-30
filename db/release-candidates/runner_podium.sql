@@ -6,6 +6,9 @@ LOCK TABLE public.users IN SHARE ROW EXCLUSIVE MODE;
 DO $guard$
 BEGIN
  IF current_user<>'postgres' OR current_setting('transaction_isolation')<>'read committed'
+ OR to_regprocedure('runnit_private.beta_time_plausible(integer,integer,timestamptz,timestamptz)') IS NULL
+ OR to_regprocedure('runnit_private.beta_eligible_pairs()') IS NULL
+ OR to_regprocedure('runnit_private.beta_eligible_performances()') IS NULL
  OR to_regprocedure('runnit_private.beta_record_scores(integer)') IS NULL
  OR to_regprocedure('runnit_private.validate_ranking_scope(text,text,text)') IS NULL
  OR to_regclass('public.runner_ranking_regions') IS NULL
