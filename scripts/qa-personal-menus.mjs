@@ -358,6 +358,21 @@ try {
         return text.getClientRects().length===1 && box.left>=side.left-1 && box.right<=side.right+1
       }))
       assert.ok(await clocksFit(),'Split or clipped clock in '+label)
+      if(label==='resume'||label==='records-resume'){
+        // Make sure this exercises a complete new response, not the original
+        // comparison still visible immediately after a native foreground event.
+        const previous=await match.elementHandle()
+        const readsBefore=offsets.length
+        await page.evaluate(()=>{
+          document.dispatchEvent(new Event('pause'))
+          document.dispatchEvent(new Event('resume'))
+        })
+        await page.waitForFunction(el=>!el.isConnected,previous)
+        await match.waitFor()
+        assert.ok(offsets.length>readsBefore,'Returning to the app did not refresh the ranking')
+        assert.equal(await match.locator('bdi').last().textContent(),name.replace(/^Mit | vergleichen$/g,''))
+        await self.getByText('#280').waitFor()
+      }
       if(label==='middle'){
         for(const [width,height] of [[320,568],[375,812],[440,956],[844,390],[390,844]]){
           await page.setViewportSize({width,height})
@@ -382,6 +397,7 @@ try {
     await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
     await panel.evaluate(el=>el.scrollTop=494*44)
     await compare(502,'middle')
+    await compare(502,'resume')
     await compare(1,'winner')
     await self.tap()
     await compare(279,'ahead')
@@ -392,6 +408,7 @@ try {
     await page.locator('.account-records .ranking-self').getByText('#280').waitFor()
     await panel.evaluate(el=>el.scrollTop=494*44)
     await compare(502,'records')
+    await compare(502,'records-resume')
     assert.deepEqual(errors,[])
     console.log('Return from comparison OK at distant places, from the podium and next to personal rank.')
   }else if(largeBoard){
@@ -830,6 +847,52 @@ try {
     }
     assert.deepEqual(errors,[])
     console.log('Direct regional ranking checks OK',regions?'enabled':'disabled',reads.length)
+  }else if(process.argv.includes('--conflict')){
+    // Two views in one browser share only this signed-in account's local
+    // storage. Trigger actual storage events, including one during approval.
+    const key=preferenceKey(sub,'runner')
+    const sibling=await context.newPage()
+    await sibling.goto(origin+'/init')
+    const replaceSaved=kit=>sibling.evaluate(([key,kit])=>localStorage.setItem(key,JSON.stringify(kit)),[key,kit])
+    const saved=()=>sibling.evaluate(key=>JSON.parse(localStorage.getItem(key)),key)
+    await page.goto(origin+'/runner')
+    const save=page.getByRole('button',{name:'Look speichern',exact:true})
+    const dialog=page.getByRole('dialog',{name:'Look ersetzen?'})
+    const confirm=dialog.getByRole('button',{name:'Look ersetzen',exact:true})
+    await page.locator('.kit-models').getByRole('button',{name:'Mann',exact:true}).tap()
+    await page.locator('.kit-options').getByRole('button',{name:'Gesicht',exact:true}).tap()
+    await page.locator('.kit-samples').getByRole('button',{name:'Kantig',exact:true}).tap()
+    await page.locator('.kit-canvas[data-team=Zak]:visible').waitFor({timeout:60000})
+    await page.locator('.kit-render-panel').waitFor({state:'hidden',timeout:60000})
+    const other=teamLook(1,false)
+    await replaceSaved(other)
+    await save.tap()
+    await dialog.waitFor()
+    await capture('look-conflict')
+    await dialog.getByRole('button',{name:'Abbrechen'}).tap()
+    await dialog.waitFor({state:'detached'})
+    assert.deepEqual(await saved(),other)
+    await page.setViewportSize({width:320,height:568})
+    await save.tap()
+    await dialog.waitFor()
+    await capture('look-conflict-small')
+    const another={...other,tint:5,face:4}
+    await replaceSaved(another)
+    await confirm.tap()
+    await page.getByText('Look erneut geändert. Bitte nochmals speichern.',{exact:true}).waitFor()
+    assert.deepEqual(await saved(),another)
+    await save.tap()
+    await confirm.tap()
+    await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
+    const result=await saved()
+    assert.deepEqual([result.model,result.face],[0,5])
+    await capture('look-confirmed')
+    await save.tap()
+    assert.equal(await dialog.count(),0)
+    assert.equal(published,null)
+    assert.deepEqual(errors,[])
+    await sibling.close()
+    console.log('Creator conflict: cancelled, intervening change protected, explicitly replaced on the same account')
   }else if(process.argv.includes('--fitting')){
     const {collection}=await import('../src/street/motion/studio/collection.ts')
     const {creatorOptions}=await import('../src/street/motion/creatorChoices.ts')
@@ -1172,6 +1235,9 @@ try {
       const popup=page.locator('.runnit-gl-race-popup')
       await flag.waitFor()
       await capture('event-before')
+      const mapControls=['.runnit-arcade-map-back','.runnit-arcade-map-switch button:first-child',
+        '.runnit-arcade-map-switch button:last-child']
+      await unobstructed(...mapControls)
       const restingOrb=await point()
       const reachable=async target=>assert.ok(await target.evaluate(el=>{
         const b=el.getBoundingClientRect()
@@ -1306,6 +1372,7 @@ try {
       await page.locator('.runnit-gl-gps:not([data-warning]) .map-athlete[data-live]').waitFor()
       await capture('event-return')
       await near(restingOrb.x,restingOrb.y)
+      await unobstructed(...mapControls)
       if(collide){
         await unobstructed('.map-compass','.runnit-gl-tilt-button','.runnit-map-locate-slot button')
         assert.equal(await page.evaluate(key=>localStorage.getItem(key),positionKey),preferred)
