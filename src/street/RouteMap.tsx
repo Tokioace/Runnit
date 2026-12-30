@@ -44,11 +44,12 @@ function frame(map: GLMap, {points, stops = points, runout, alternatives}: Props
   const bounds = new LngLatBounds()
   for (const point of anchors) bounds.extend(point)
   // fitBounds measures a flat rectangle. In the pitched view the far
-  // edge recedes, leaving room above A without shrinking the route twice.
+  // edge recedes. The near edge expands sideways, so reserve enough
+  // space for the full start marker when A sits on the near left corner.
   const tilted = map.getPitch() >= 40
   map.fitBounds(bounds, {duration:0, maxZoom:18, bearing:map.getBearing(),
     padding:runout ? {left:56,right:100,top:tilted?52:62,bottom:41} :
-      {left:40, right:106, top:tilted?76:99, bottom:tilted?24:42}})
+      {left:tilted?60:40, right:106, top:tilted?76:99, bottom:tilted?24:42}})
 }
 
 // Keep real route, waypoint and position geometry visible on browsers
