@@ -1,5 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {setImmediate as settle} from 'node:timers/promises'
+import ts from 'typescript'
+import {subscribeContactRefresh} from '../src/lib/contactRefresh.ts'
 import {rivalLogin} from './helpers/rivalLogin.mjs'
 import {crewInbox,decodeCrewInbox,decodeReceipts,receiptState} from '../src/db/chatReceipts.ts'
 import {dismissChat,isChatDismissed,newCrewArrival} from '../src/lib/chatEntry.ts'
@@ -29,7 +33,7 @@ function fixture(){
       assert.equal(bearer,'Bearer '+active.access_token)
       return {abortSignal(signal){
         f.calls.push({args,signal})
-        return f.calls.length===1?f.answer:ok({ok:true})
+        return args.p_action==='list'?f.answer:ok({ok:true})
       }}
     }}
   }}
@@ -87,6 +91,37 @@ test('a server without the optional endpoint stays compatible without repeated p
   assert.equal(await crewInbox(f.client,f.ctx),undefined)
   assert.equal(await crewInbox(f.client,f.ctx),undefined)
   assert.equal(f.calls.length,1)
+  f.account.abort()
+})
+
+test('a missing Crew endpoint after a successful poll retires the old lobby and orb badge',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const f=fixture(),exports={}
+  const window=Object.assign(new EventTarget(),{navigator:{onLine:true},setTimeout})
+  const document=Object.assign(new EventTarget(),{visibilityState:'visible'})
+  let snapshot
+  const deps={
+    react:{useState:()=>[undefined,next=>{snapshot=next}],useEffect:start=>t.after(start())},
+    '../db/chatReceipts.ts':{crewInbox},'../lib/contactRefresh.ts':{subscribeContactRefresh},
+    '../lib/supabaseClient.ts':{supabase:f.client},
+  }
+  const source=readFileSync(new URL('../src/hooks/useChatReceipts.ts',import.meta.url),'utf8')
+  const load=new Function('exports','require','window','document',ts.transpileModule(source,{
+    compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS},
+  }).outputText)
+  load(exports,name=>deps[name],window,document)
+  f.answer=ok({...packet,delivery:[]})
+  exports.useCrewInbox(f.ctx.userId,f.ctx.session)
+  await settle()
+  assert.equal(snapshot.counts.get(group.crew_id).unread,2)
+  f.answer={status:404,data:null,error:{code:'PGRST202'}}
+  t.mock.timers.tick(12000)
+  await settle()
+  assert.equal(f.calls.length,2)
+  assert.equal(snapshot,undefined)
+  t.mock.timers.tick(60000)
+  await settle()
+  assert.equal(f.calls.length,2)
   f.account.abort()
 })
 test('tampered delivery tokens or crew counts cannot create an acknowledgement',async()=>{

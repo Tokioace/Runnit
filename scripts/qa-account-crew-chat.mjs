@@ -11,6 +11,8 @@ import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 const { chromium }=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
 const [dist,output]=process.argv.slice(2)
 const lobby=process.argv.includes('--lobby')
+const badgeRecovery=process.argv.includes('--badge-recovery')
+let crewInboxMissing=false
 assert.ok(dist&&output,'Expected offline build and screenshot directory')
 await mkdir(output,{recursive:true})
 const root=resolve(dist)
@@ -80,7 +82,7 @@ const incoming=crew=>conversations.get(crew).findLast(post=>post.sender_id!==me.
 
 async function crewInbox(route,args,p_user_id){
   assert.deepEqual(args,{p_user_id,p_action:'list',p_delivery:[]})
-  if(!lobby){
+  if(!lobby||crewInboxMissing){
     return route.fulfill({status:404,json:{code:'PGRST202',
       message:'Could not find the function public.rival_crew_inbox(p_action, p_delivery, p_user_id) in the schema cache'}})
   }
@@ -391,6 +393,24 @@ async function exerciseLobby(page){
     }),'Crew badge covered the title, tabs or creation controls')
     assert.equal(receipts.length,0)
     await capture('crew-only-badge',width)
+    if(badgeRecovery&&width===390){
+      // The private inbox is already absent. Losing the crew endpoint
+      // must retire the stale "3" without opening or reading a thread.
+      const badge=page.locator('.chat-orb strong')
+      crewInboxMissing=true
+      const reply=page.waitForResponse(r=>r.url()===backend+crewInboxRPC&&r.status()===404)
+      await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+      await reply
+      await badge.filter({hasText:/^3$/}).waitFor({state:'detached'})
+      assert.equal(receipts.length,0)
+      // A missing RPC remains disabled for this login. Use a fresh page
+      // lifetime before expecting the newly available endpoint to be read.
+      crewInboxMissing=false
+      await page.reload()
+      await badge.filter({hasText:/^3$/}).waitFor()
+      assert.equal(receipts.length,0)
+      console.log('Crew badge cleared on unavailable inbox and recovered on reload without reading messages')
+    }
     const at=calls.length
     if(width===320){
       await page.locator('.chat-orb').tap()

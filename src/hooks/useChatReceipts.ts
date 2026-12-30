@@ -23,8 +23,10 @@ export function useCrewInbox(userId:string,session?:AbortSignal){
       const current=task=new AbortController();
       let missing=false;
       void crewInbox(supabase,{userId,session,signal:current.signal}).then(counts=>{
-        if(!counts){missing=true;return;}
-        if(task===current && observer.available() && !session.aborted)show({session,counts});
+        if(task!==current)return;
+        // An unavailable endpoint stops polling. Retire the last badge too.
+        missing=!counts;
+        show(counts && observer.available() && !session.aborted?{session,counts}:undefined);
       }).catch(()=>{if(task===current)show(undefined);}).finally(()=>{
         if(task!==current)return;
         task=undefined;
