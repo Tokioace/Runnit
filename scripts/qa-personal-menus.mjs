@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { teamLook,preferenceKey } from '../src/street/motion/settings.ts'
 import { encodePodiumLook } from '../src/db/sprintPages.ts'
 
+const journey=process.argv.includes('--journey')
 const savedLook=process.argv.includes('--look')
 const medals=process.argv.includes('--medals')
 const comparisonReturn=process.argv.includes('--return')
@@ -18,7 +19,7 @@ const regions=regionConsent||process.argv.includes('--regions')
 const regionsOff=process.argv.includes('--regions-off')
 const noWebGL=process.argv.includes('--no-webgl')
 const turning=process.argv.includes('--turn')
-const eventFlight=process.argv.includes('--event')
+const eventFlight=journey || process.argv.includes('--event')
 const collide=process.argv.includes('--collide')
 if(collide)assert.ok(eventFlight && process.argv.includes('--rotate') && process.argv.includes('--locate'),
   'Use --collide with --event --rotate --locate')
@@ -101,6 +102,14 @@ try {
       }
       if(req.method()==='POST' && path.startsWith('/rest/v1/rpc/')){
         const args=req.postDataJSON()
+        if(journey && args.p_user_id===sub && args.p_action==='list'){
+          const version='30000000-0000-4000-8000-000000000022'
+          if(path.endsWith('/rival_contacts'))return send({ok:true,contacts:[
+            {id:otherSub,name:'Skyline',state:'accepted',version},
+          ]})
+          if(path.endsWith('/rival_inbox'))return send({ok:true,requests:0,plans:0,unread:1,
+            threads:[{peer_id:otherSub,version,unread:1,plan:false}]})
+        }
         if(path.endsWith('/rival_crew_inbox') && viewer){
           assert.deepEqual(args,{p_user_id:viewer.user.id,p_action:'list',p_delivery:[]})
           return send({ok:true,crews:[],delivery:[]})
@@ -230,6 +239,91 @@ try {
     assert.equal(page.url(),before)
     if(avoid.length)await unobstructed(...avoid)
     else await near(x,y)
+  }
+  async function savePrivateRunner(){
+    // Switch the body and save an unmistakable local look. Capture the
+    // notification synchronously, before any navigation or second render.
+    const keys=[preferenceKey(sub,'runner'),preferenceKey(sub,'runnerArt')]
+    await page.goto(origin+'/runner')
+    await orb.locator('strong').waitFor()
+    await unobstructed(sets,'.kit-samples')
+    await drag(334,56,[sets,'.kit-samples'])
+    await page.locator('.kit-models').getByRole('button',{name:'Mann',exact:true}).click()
+    const select=async(section,name)=>{
+      await page.locator('.kit-options').getByRole('button',{name:section,exact:true}).click()
+      await page.locator('.kit-samples').getByRole('button',{name,exact:true}).click()
+    }
+    await select('Gesicht','Kantig')
+    await select('Haare','Mohawk')
+    await page.locator('.kit-tabs').getByRole('button',{name:'Haarfarbe'}).click()
+    await page.locator('.kit-samples').getByRole('button',{name:'Rot',exact:true}).click()
+    await page.locator('.kit-canvas[data-team=Zak]:visible').waitFor({timeout:60000})
+    await page.evaluate(([runner,art])=>{
+      window.addEventListener('runnit:outfit',()=>{
+        const saved=JSON.parse(localStorage.getItem(runner))
+        const image=JSON.parse(localStorage.getItem(art))
+        window.sameLook=!!image?.portrait && Object.keys(saved).every(k=>image.look[k]===saved[k])
+      },{once:true})
+    },keys)
+    await page.getByRole('button',{name:'Look speichern'}).click({timeout:60000})
+    await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
+    const kit=await page.evaluate(([runner])=>JSON.parse(localStorage.getItem(runner)),keys)
+    assert.deepEqual([kit.model,kit.face,kit.hair,kit.tint],[0,5,8,5])
+    assert.equal(await page.evaluate(()=>window.sameLook),true,'Stale portrait on the first change notification')
+    const portrait=()=>page.waitForFunction(key=>{
+      const image=document.querySelector('.chat-orb-runner image')
+      return image?.href.baseVal===JSON.parse(localStorage.getItem(key))?.portrait
+    },keys[1])
+    await portrait()
+    await unobstructed(sets,'.kit-samples button[aria-pressed=true]')
+    await capture('saved')
+    // Simulate an updated locker on the same account while a confirmation
+    // dialog is open. The old view must never delete the replacement.
+    await page.getByRole('button',{name:'Meine Looks'}).click()
+    const locker=page.getByRole('dialog',{name:'Meine Looks'})
+    await locker.getByRole('button',{name:'Look 1 ablegen'}).tap()
+    await locker.getByRole('button',{name:'Look 1 entfernen'}).tap()
+    const slot=preferenceKey(sub,'locker-1')
+    const changed=JSON.stringify({look:teamLook(1,false)})
+    await page.evaluate(([key,raw])=>localStorage.setItem(key,raw),[slot,changed])
+    await locker.getByRole('button',{name:'Ja',exact:true}).tap()
+    await locker.getByRole('status').filter({hasText:'Platz geändert'}).waitFor()
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),slot),changed)
+    await locker.getByRole('button',{name:'Look 2 ablegen'}).tap()
+    await locker.getByRole('button',{name:'Look 2 anprobieren'}).waitFor()
+    await capture('locker')
+    await locker.getByRole('button',{name:'Looks schließen'}).tap()
+    await portrait()
+    await page.setViewportSize({width:320,height:568})
+    await page.waitForTimeout(300)
+    await unobstructed(sets,'.kit-samples button[aria-pressed=true]')
+    await capture('saved-small')
+    await page.setViewportSize({width:390,height:844})
+    leaders[own-1]=null
+    await page.locator('.aero-dock a[aria-label="Rangliste"]').click()
+    await page.locator('.podium-place[data-place="2"] .podium-pose[data-model="0"]').waitFor({timeout:60000})
+    await page.waitForFunction(()=>document.querySelectorAll('.podium-pose').length===3,null,{timeout:60000})
+    await page.getByText('Dein Look · Nur für dich',{exact:true}).waitFor()
+    await portrait()
+    await capture('private')
+    assert.equal(published,null)
+    // An updated local portrait does not change the body on the podium.
+    // Recreating even identical pixels briefly drops the pose on WebKit.
+    const pose=page.locator('.podium-place.soc-earned .podium-pose')
+    await pose.evaluate(el=>el.decode())
+    const stayed=await pose.evaluate(async(el,key)=>{
+      const source=el.currentSrc
+      const nextPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+      window.dispatchEvent(new StorageEvent('storage',{key}))
+      await nextPaint()
+      if(!el.isConnected || source!==el.currentSrc)return false
+      window.dispatchEvent(new Event('runnit:outfit'))
+      await nextPaint()
+      return el.isConnected && source===el.currentSrc
+    },keys[1])
+    assert.ok(stayed,'Unchanged outfit discarded the rendered podium pose')
+    await portrait()
+    return kit
   }
   if(comparisonReturn){
     total=1000
@@ -793,88 +887,7 @@ try {
     assert.deepEqual(errors,[])
     console.log('Creator fitting OK',candidate,'three sets and explicit save')
   }else if(savedLook){
-    // Switch the body and save an unmistakable local look. Capture the
-    // notification synchronously, before any navigation or second render.
-    const keys=[preferenceKey(sub,'runner'),preferenceKey(sub,'runnerArt')]
-    await page.goto(origin+'/runner')
-    await orb.locator('strong').waitFor()
-    await unobstructed(sets,'.kit-samples')
-    await drag(334,56,[sets,'.kit-samples'])
-    await page.locator('.kit-models').getByRole('button',{name:'Mann',exact:true}).click()
-    const select=async(section,name)=>{
-      await page.locator('.kit-options').getByRole('button',{name:section,exact:true}).click()
-      await page.locator('.kit-samples').getByRole('button',{name,exact:true}).click()
-    }
-    await select('Gesicht','Kantig')
-    await select('Haare','Mohawk')
-    await page.locator('.kit-tabs').getByRole('button',{name:'Haarfarbe'}).click()
-    await page.locator('.kit-samples').getByRole('button',{name:'Rot',exact:true}).click()
-    await page.locator('.kit-canvas[data-team=Zak]:visible').waitFor({timeout:60000})
-    await page.evaluate(([runner,art])=>{
-      window.addEventListener('runnit:outfit',()=>{
-        const saved=JSON.parse(localStorage.getItem(runner))
-        const image=JSON.parse(localStorage.getItem(art))
-        window.sameLook=!!image?.portrait && Object.keys(saved).every(k=>image.look[k]===saved[k])
-      },{once:true})
-    },keys)
-    await page.getByRole('button',{name:'Look speichern'}).click({timeout:60000})
-    await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
-    const kit=await page.evaluate(([runner])=>JSON.parse(localStorage.getItem(runner)),keys)
-    assert.deepEqual([kit.model,kit.face,kit.hair,kit.tint],[0,5,8,5])
-    assert.equal(await page.evaluate(()=>window.sameLook),true,'Stale portrait on the first change notification')
-    const portrait=()=>page.waitForFunction(key=>{
-      const image=document.querySelector('.chat-orb-runner image')
-      return image?.href.baseVal===JSON.parse(localStorage.getItem(key))?.portrait
-    },keys[1])
-    await portrait()
-    await unobstructed(sets,'.kit-samples button[aria-pressed=true]')
-    await capture('saved')
-    // Simulate an updated locker on the same account while a confirmation
-    // dialog is open. The old view must never delete the replacement.
-    await page.getByRole('button',{name:'Meine Looks'}).click()
-    const locker=page.getByRole('dialog',{name:'Meine Looks'})
-    await locker.getByRole('button',{name:'Look 1 ablegen'}).tap()
-    await locker.getByRole('button',{name:'Look 1 entfernen'}).tap()
-    const slot=preferenceKey(sub,'locker-1')
-    const changed=JSON.stringify({look:teamLook(1,false)})
-    await page.evaluate(([key,raw])=>localStorage.setItem(key,raw),[slot,changed])
-    await locker.getByRole('button',{name:'Ja',exact:true}).tap()
-    await locker.getByRole('status').filter({hasText:'Platz geändert'}).waitFor()
-    assert.equal(await page.evaluate(key=>localStorage.getItem(key),slot),changed)
-    await locker.getByRole('button',{name:'Look 2 ablegen'}).tap()
-    await locker.getByRole('button',{name:'Look 2 anprobieren'}).waitFor()
-    await capture('locker')
-    await locker.getByRole('button',{name:'Looks schließen'}).tap()
-    await portrait()
-    await page.setViewportSize({width:320,height:568})
-    await page.waitForTimeout(300)
-    await unobstructed(sets,'.kit-samples button[aria-pressed=true]')
-    await capture('saved-small')
-    await page.setViewportSize({width:390,height:844})
-    leaders[own-1]=null
-    await page.locator('.aero-dock a[aria-label="Rangliste"]').click()
-    await page.locator('.podium-place[data-place="2"] .podium-pose[data-model="0"]').waitFor({timeout:60000})
-    await page.waitForFunction(()=>document.querySelectorAll('.podium-pose').length===3,null,{timeout:60000})
-    await page.getByText('Dein Look · Nur für dich',{exact:true}).waitFor()
-    await portrait()
-    await capture('private')
-    assert.equal(published,null)
-    // An updated local portrait does not change the body on the podium.
-    // Recreating even identical pixels briefly drops the pose on WebKit.
-    const pose=page.locator('.podium-place.soc-earned .podium-pose')
-    await pose.evaluate(el=>el.decode())
-    const stayed=await pose.evaluate(async(el,key)=>{
-      const source=el.currentSrc
-      const nextPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
-      window.dispatchEvent(new StorageEvent('storage',{key}))
-      await nextPaint()
-      if(!el.isConnected || source!==el.currentSrc)return false
-      window.dispatchEvent(new Event('runnit:outfit'))
-      await nextPaint()
-      return el.isConnected && source===el.currentSrc
-    },keys[1])
-    assert.ok(stayed,'Unchanged outfit discarded the rendered podium pose')
-    await portrait()
+    const kit=await savePrivateRunner()
     // Simulate reopening the board on the same device without 3D support.
     // Sharing the same outfit must not replace the owner's image by initials.
     leaders[own-1]=kit
@@ -884,7 +897,7 @@ try {
     await page.getByText('Dein Look · Öffentliche Momentaufnahme',{exact:true}).waitFor()
     const savedBody=page.locator('.podium-place[data-place="2"] .podium-runner image')
     await savedBody.waitFor()
-    assert.ok(await savedBody.evaluate((el,key)=>el.href.baseVal===JSON.parse(localStorage.getItem(key)).body,keys[1]))
+    assert.ok(await savedBody.evaluate((el,key)=>el.href.baseVal===JSON.parse(localStorage.getItem(key)).body,preferenceKey(sub,'runnerArt')))
     assert.equal(await page.locator('.podium-pose').count(),0)
     await capture('shared-no-webgl')
     assert.deepEqual(errors,[])
@@ -976,6 +989,19 @@ try {
     assert.deepEqual(errors,[])
     console.log('Podium 390, 320, 440 and private looks OK')
   }else if(alley){
+    // Use one signed-in browser and the real Creator save. The map opens
+    // after a full navigation, with no re-seeding of storage or artwork.
+    const kit=journey?await savePrivateRunner():undefined
+    if(kit){
+      await orb.tap()
+      await page.locator('.chat-lobby[data-inbox-ready] .chat-lobby-row strong').filter({hasText:'1 neu'}).waitFor()
+      await page.locator('.orb-passage').waitFor({state:'detached'})
+      assert.ok(await page.locator('.lobby-portrait image').evaluate((el,key)=>
+        el.href.baseVal===JSON.parse(localStorage.getItem(key)).portrait,preferenceKey(sub,'runnerArt')))
+      assert.equal(await page.locator('.account-chat').count(),0)
+      await capture('lobby')
+      assert.deepEqual(errors,[])
+    }
     const {createDistrict}=await import('./street-qa-district.mjs')
     const {crownVertices}=await import('../src/lib/mapArchitectureShader.ts')
     const {mapCanvasSize}=await import('../src/components/map/mapSun.ts')
@@ -1072,6 +1098,24 @@ try {
     assert.deepEqual(await athlete.evaluate(el=>[el.width,el.height]),[mapCanvasSize,mapCanvasSize])
     assert.doesNotMatch(await athlete.evaluate(el=>getComputedStyle(el).filter+getComputedStyle(el.parentElement).filter),/drop-shadow/)
     assert.ok(district.buildings>0)
+    if(kit){
+      // Check the drawn uniforms rather than a second copy of storage.
+      const {teamColors}=await import('../src/street/motion/studio/teamLook.ts')
+      const colors=teamColors(kit)
+      const rgb=hex=>(hex??'#000000').slice(1).match(/../g).map(channel=>parseInt(channel,16))
+      const drawn=await athlete.evaluate(canvas=>{
+        const gl=canvas.getContext('webgl2'),program=gl.getParameter(gl.CURRENT_PROGRAM)
+        const uniform=name=>gl.getUniform(program,gl.getUniformLocation(program,name))
+        const color=name=>[...uniform(name)].map(value=>Math.round(value*255))
+        return {model:uniform('model'),features:[...uniform('features')],outfit:[...uniform('outfit')].slice(0,3),
+          skin:color('skinColor'),hair:color('hairColor'),accent:color('accentColor'),fabric:color('fabricColor')}
+      })
+      assert.deepEqual(drawn,{model:kit.model,features:[kit.hair,kit.face,kit.build,kit.accessory],
+        outfit:[kit.top,kit.legs,kit.shoes],skin:rgb(colors.skin),hair:rgb(colors.hair),
+        accent:rgb(colors.accent),fabric:rgb(colors.fabric)})
+      assert.equal(published,null)
+      console.log('Same private runner confirmed in the Creator, bubble, podium, lobby and map shader')
+    }
     await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
     await page.locator('.runnit-gl-gps:not([data-warning])').waitFor()
     if(eventGroup){
