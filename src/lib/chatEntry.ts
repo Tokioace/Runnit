@@ -1,6 +1,17 @@
 import type { RivalInbox } from '../db/rivalInbox.ts';
 import type { RivalContact } from '../db/rivalContacts.ts';
 
+// Route changes and temporary loss of visibility can remount the bubble.
+// Compare counts within this login only. Never cache a preview or a peer.
+const lastUnread=new WeakMap<AbortSignal,number>();
+export function newChatPreview(session:AbortSignal,inbox?:RivalInbox) {
+  if(!inbox || session.aborted)return false;
+  const previous=lastUnread.get(session);
+  if(previous===undefined)session.addEventListener('abort',()=>lastUnread.delete(session),{once:true});
+  lastUnread.set(session,inbox.unread);
+  return !!inbox.preview && inbox.unread>(previous??0);
+}
+
 // A URL alone (e.g. a shared or restored link) must never open or
 // acknowledge a conversation. Keep only the user's tap in memory.
 const taps = new WeakMap<AbortSignal, number>();

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MessageCircleMore } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { requestChat } from '../lib/chatEntry';
+import { newChatPreview, requestChat } from '../lib/chatEntry';
 import type { RivalInbox } from '../db/rivalInbox';
 import { useRivalInbox } from '../hooks/useRivalInbox';
 import Runner from '../street/motion/Runner';
@@ -18,19 +18,15 @@ export function ChatOrb({userId,session,inbox,anchored}:Props & {inbox?:RivalInb
   const navigate=useNavigate();
   const [hint,show]=useState(false);
   const unread=inbox?.unread??0;
-  const previous=useRef(0);
   const [left,move]=useState(false);
   const gesture=useRef<{x:number;y:number;drag:boolean}>();
   useEffect(()=>{
-    // Counts may refresh in place. Never leave a preview on screen after
-    // the originating login, app visibility or inbox has changed.
-    const changed=unread>previous.current;
-    previous.current=unread;
+    const changed=newChatPreview(session,inbox);
     show(changed);
     if(!changed)return;
     const timeout=setTimeout(()=>show(false),4500);
     return ()=>clearTimeout(timeout);
-  },[unread]);
+  },[session,inbox]);
   if(!inbox || session.aborted)return null;
   const label=unread===1?'1 neue Nachricht':unread+' neue Nachrichten';
   return <button type="button" className="chat-orb" data-left={left}
@@ -56,8 +52,8 @@ export function ChatOrb({userId,session,inbox,anchored}:Props & {inbox?:RivalInb
       <MessageCircleMore className="chat-orb-tail" size={23} strokeWidth={2.25}/>
     </span>
     {unread>0 && <strong aria-hidden="true">{unread>99?'99+':unread}</strong>}
-    {hint && unread>0 && <span className="chat-orb-hint" role="status">{label}
-      {inbox.preview && <bdi>{inbox.preview}</bdi>}
+    {hint && unread>0 && inbox.preview && <span className="chat-orb-hint" role="status">{!anchored && label}
+      <bdi>{inbox.preview}</bdi>
     </span>}
   </button>;
 }

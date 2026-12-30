@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
-import { readPref } from '../street/motion/settings';
+import { preferenceKey, readPref } from '../street/motion/settings';
 import { rivalInbox, RivalInboxDenied, RivalInboxUnavailable, type RivalInbox } from '../db/rivalInbox.ts';
 import { subscribeVisibleRefresh } from '../lib/visibleRefresh.ts';
 import { supabase } from '../lib/supabaseClient.ts';
 
 type Snapshot={source:unknown;userId:string;session:AbortSignal;mode:'summary'|'list';data:RivalInbox};
 
-// Home defaults to totals only. No preview or counters survive unmount,
-// backgrounding or a change of login. Do not block the rest of Home if a
-// beta server lacks the inbox contract.
+// Home defaults to totals only. Clear the displayed snapshot on unmount,
+// backgrounding or a change of login. Do not block Home on older servers.
 export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefined,
   mode:'summary'|'list',source:unknown) {
   const [snapshot,show]=useState<Snapshot>();
@@ -19,7 +18,8 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
     let timer:number|undefined;
     let retired=true;
     let unavailable=false;
-    let previews=mode==='summary' && readPref(userId,'chatPreview')==='on';
+    let previewDenied=false;
+    const previews=()=>mode==='summary' && !previewDenied && readPref(userId,'chatPreview')==='on';
     const hide=()=>{
       retired=true;
       task?.abort();
@@ -36,15 +36,17 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
       const current=()=>controller===task && available();
       try {
         const scope={userId,session,signal:controller.signal};
+        const request=previews()?'preview':mode;
         let data:RivalInbox;
         try {
-          data=await rivalInbox(supabase,scope,previews?'preview':mode);
+          data=await rivalInbox(supabase,scope,request);
         } catch(error) {
           // Existing servers can refuse this optional projection.
-          if(!previews || !(error instanceof RivalInboxDenied) || !current()) throw error;
-          previews=false;
+          if(request!=='preview' || !(error instanceof RivalInboxDenied) || !current()) throw error;
+          previewDenied=true;
           data=await rivalInbox(supabase,scope,'summary');
         }
+        if(data.preview && !previews())data={...data,preview:undefined};
         if(current())show({userId,session,mode,source,data});
       } catch(error) {
         if(current()){
@@ -65,7 +67,13 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
       if(retired)void refresh();
     },window,document,{pageRestore:true,onScenePause:hide});
     const visibility=()=>{if(document.visibilityState!=='visible')hide();};
+    const preference=(event:StorageEvent)=>{
+      if(event.key!==null && event.key!==preferenceKey(userId,'chatPreview'))return;
+      hide();
+      void refresh();
+    };
     session.addEventListener('abort',hide);
+    if(mode==='summary')window.addEventListener('storage',preference);
     document.addEventListener('visibilitychange',visibility);
     window.addEventListener('pagehide',hide);
     window.addEventListener('offline',hide);
@@ -76,6 +84,7 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
       task=undefined;
       clearTimeout(timer);
       session.removeEventListener('abort',hide);
+      window.removeEventListener('storage',preference);
       document.removeEventListener('visibilitychange',visibility);
       window.removeEventListener('pagehide',hide);
       window.removeEventListener('offline',hide);

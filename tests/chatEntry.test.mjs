@@ -1,6 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {requestChat,takeChat,cancelChatEntry} from '../src/lib/chatEntry.ts'
+import {newChatPreview,requestChat,takeChat,cancelChatEntry} from '../src/lib/chatEntry.ts'
+
+test('only an increase in this login can display a preview, never a remount or missing snapshot',()=>{
+  const first=new AbortController(),second=new AbortController()
+  const update=(unread,preview='Sprint?')=>newChatPreview(first.signal,{unread,preview})
+  assert.equal(update(2),true)
+  assert.equal(newChatPreview(first.signal,undefined),false)
+  assert.equal(update(2),false)
+  assert.equal(update(3),true)
+  assert.equal(update(1),false)
+  assert.equal(newChatPreview(first.signal,{unread:2}),false)
+  assert.equal(update(2),false)
+  assert.equal(newChatPreview(first.signal,{unread:0}),false)
+  assert.equal(update(2),true)
+  assert.equal(newChatPreview(second.signal,{unread:2,preview:'Neu'}),true)
+  first.abort()
+  assert.equal(update(3),false)
+})
+
 test('the bubble opens exactly one currently eligible conversation only on a fresh tap',()=>{
   const s=new AbortController(),peer={id:'a',version:'b',state:'accepted'}
   const thread={peer_id:'a',version:'b',unread:1},inbox={threads:[thread]}
