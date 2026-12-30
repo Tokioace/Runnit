@@ -44,6 +44,8 @@ STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-strassen --street-names
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-planen --editor-map
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-planen-klein --editor-map --compact
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-gps-kreis --street-names --guidance
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-richtung --editor-map --guidance
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-turn --turn
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-event --event
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-event-ruhig --event --still
@@ -136,6 +138,10 @@ Beim Eintreffen einer Nachricht im Profil bleiben Level, XP, Bestzeit und der Cr
 59. Mit `--street-names` die synthetischen Straßen der Hauptkarte in 3D, gedreht, flach und bei 320 × 568 prüfen. Jeder sichtbare Straßenname erscheint höchstens einmal. Die Namen bleiben auch im Vordergrund unter 12 Pixeln und dürfen keine Eingaben abfangen. Auf dem iPhone zusätzlich eine echte, mehrfach unterteilte Straße über eine Kachelgrenze verschieben und die Lesbarkeit im Tageslicht prüfen.
 60. Mit `--editor-map` in „Neue Strecke“ zuerst die lokale Skizze öffnen. Erst „Standort zentrieren“ darf eine Position abfragen. Erst „Karte laden“ darf Kartenkacheln laden. Mit einem frischen Standort müssen derselbe persönliche Runner und dieselbe Beschriftung wie auf der Hauptkarte sichtbar sein. In 3D und 2D beide Griffe, die Kartentasten und die Koordinateneingabe bei sichtbarer Chatblase testen. Nach Ablauf des Standorts bleiben die gesetzten Punkte erhalten.
 61. Mit `--event --rotate-flight` das Gerät während des Anflugs drehen, mit `--landscape` die Gegenrichtung prüfen. Im Querformat landet die Flagge neben dem Eventfenster, im Hochformat mittig. Schließen und anschließend zurückdrehen. Die GPS-Position muss unverändert sein. Bei `--pinned` einmal auf den eigenen Rang 280 tippen und vier Größen durchlaufen. Die gewählte Zeile muss zwischen Podest und Fußleiste sichtbar bleiben.
+
+62. Mit `--street-names --guidance` einen simulierten Standort mit ±12 m in 3D, gedreht und flach prüfen. Der Bodenkreis liegt mittig am GPS-Punkt, ist in der Schräge verkürzt und in 2D rund. In 2D um 12 Pixel schieben. Mindestens zwei freie Schriftzüge müssen sich mit der Straße verschieben und beim Loslassen dort bleiben. Weiterhin jeden Namen höchstens einmal anzeigen.
+63. Mit `--editor-map --guidance` eine breite manuelle Strecke anlegen und umkehren. Die Pfeile müssen die Richtung wechseln. A, B und die Kartenwerkzeuge müssen erreichbar bleiben. Die Chatblase auf den Pfeil ziehen und loslassen. Ein verdeckter Pfeil muss ausweichen oder verschwinden. Gleich danach muss der erste Tipp auf den 3D-Schalter in die flache Karte wechseln. Es bleibt bei einer expliziten Standortabfrage.
+64. Auf dem iPhone mit echten Straßen wiederholen. Auch eine kurvige Strecke, denselben Hin- und Rückweg und einen schwachen GPS-Empfang prüfen. Ein abgelaufener Standort darf keinen Genauigkeitskreis behalten. Den Kreis nicht als Aussage über die gemessene Sprintdistanz werten.
 
 Für Standardansicht, Ortswahl und Scrollgriff jeweils das zuletzt erstellte Paket verwenden. Die folgenden Befehle in einem separaten Arbeitsverzeichnis mit unverändertem Lockfile ausführen.
 
