@@ -168,6 +168,41 @@ test('survey garages respect attached walls, courtyards, occupied corners and ti
   assert.deepEqual(mapDetails(map),[])
 })
 
+test('a garage uses the surveyed corners in 3D without absorbing an adjoining lot',()=>{
+  const map={getSource:()=>({setData(){}})}
+  const ring=rect(10,4,6,4)
+  const reversed=ring.slice(2).concat(ring.slice(1,3)).reverse()
+  paintDetails(map,[{...area(1,'building',reversed),properties:{building:'garage'}}])
+  const exact=cityLandmarks(map,'tiles',origin,[],[]).triangles
+  assert.ok(exact.length>0)
+  const tiled=cityLot([rect(10.21,3.83,5.91,4.2)],origin)
+  const next=cityLot([rect(16.2,4,6,4)],origin)
+  const tree=poi(10.24,3.91,'tree')
+  paintDetails(map,[...mapDetails(map),tree])
+  const trees=[]
+  const result=cityLandmarks(map,'tiles',origin,[tiled,next],trees)
+  assert.deepEqual(result.regular,[next])
+  assert.equal(result.triangles[0],exact[0])
+  assert.deepEqual(result.triangles,exact)
+  assert.equal(trees.length,stride)
+  // A contradictory copy would swallow a strip of the neighbouring lot.
+  const conflict=cityLot([rect(4,4,6.14,4)],origin)
+  const guarded=cityLandmarks(map,'tiles',origin,[tiled,conflict],[])
+  assert.notEqual(guarded.triangles[0],exact[0])
+  assert.deepEqual(guarded.regular,[conflict])
+})
+
+test('a mapped shrub beside a trunk does not count as a second copy of the tree',()=>{
+  const map={getSource:()=>({setData(){}}),
+    querySourceFeatures:(_,{sourceLayer})=>sourceLayer==='poi'?[poi(3,5,'tree')]:[]}
+  paintDetails(map,[poi(3.24,5,'shrub')])
+  const out=[]
+  cityLandmarks(map,'tiles',origin,[],out)
+  assert.equal(out.length,2*stride)
+  assert.ok(Math.abs(out[0]-3)<.00001&&Math.abs(out[stride]-3.24)<.00001)
+  assert.ok(out[3]>1&&out[stride+3]<1)
+})
+
 test('the surveyed trunk wins over its rounded tile copy without moving the next tree',()=>{
   const nodes=[poi(10,9,'tree'),poi(10.3,9,'tree')]
   const map={getSource:()=>({setData(){}}),

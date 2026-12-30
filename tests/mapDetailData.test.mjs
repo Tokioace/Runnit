@@ -96,6 +96,17 @@ test('paths and boundaries remain lines, closed gardens and special buildings be
   });
 });
 
+test('a garden keeps its separately tagged fence, with no barrier inferred around other gardens',async t=>{
+  respond(t,[way(1,{leisure:'garden',barrier:'fence',height:'1.4'}),way(2,{landuse:'allotments'}),
+    way(3,{leisure:'garden',barrier:'hedge'},[a,b,c])]);
+  const rows=await read();
+  assert.equal(rows.length,3);
+  assert.deepEqual(rows.map(f=>f.geometry.type),['Polygon','LineString','Polygon']);
+  assert.deepEqual(rows[1].geometry.coordinates,rows[0].geometry.coordinates[0]);
+  assert.deepEqual(rows[1].properties,{barrier:'fence',height:'1.4'});
+  assert.deepEqual(rows[2].properties,{landuse:'allotments'});
+});
+
 test('invalid, unclosed, degenerate, self-crossing or off-cell geometry is never invented or joined',async t=>{
   const away={lat:48.9,lon:10.24};
   const bad=[[a,b,c],[a,a,b,c,a],[a,b,c,b,a],[a,c,b,d,a],[a,b,{lat:a.lat,lon:10.239},a],

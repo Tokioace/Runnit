@@ -159,8 +159,15 @@ function features(data:{elements?:Element[];remark?:unknown},[south,west,north,e
     if(points.some((point,i)=>!validPoint(point)||(i>0&&same(points[i-1],point))))continue;
     const building=p.building && (p.building!=='yes'||p.amenity||p.tourism||p.historic);
     if(building||p.leisure||p.landuse||p.natural==='scrub'){
-      if(row.tags.area!=='no' && points.every(inside) && ring(points))
+      if(row.tags.area!=='no' && points.every(inside) && ring(points)){
         result.push({type:'Feature',properties:p,geometry:{type:'Polygon',coordinates:[points]}});
+        // A garden may use the very same OSM way as its mapped fence.
+        // Only a tagged linear barrier justifies drawing a perimeter.
+        if(!building&&p.barrier&&row.tags.area!=='yes'){
+          const properties={barrier:p.barrier,...(p.height?{height:p.height}:{})};
+          result.push({type:'Feature',properties,geometry:{type:'LineString',coordinates:points}});
+        }
+      }
     }else if((p.highway||p.barrier) && row.tags.area!=='yes'){
       for(const coordinates of clipWay(points,[south,west,north,east]))
         result.push({type:'Feature',properties:p,geometry:{type:'LineString',coordinates}});

@@ -28,16 +28,17 @@ export function mergeTrees(points:MappedTree[],surveyed:MappedTree[]){
   if(!surveyed.length)return points
   // Vector tiles quantise coordinates. Prefer the actual OSM node to its
   // tiled copy. Never merge neighbouring nodes within the same survey.
-  const grid=new Map<number,XY[]>()
+  const grid=new Map<number,MappedTree[]>()
   const cell=(x:number,y:number)=>x*4096+y
-  for(const {at} of surveyed){
+  for(const tree of surveyed){
+    const {at}=tree
     const k=cell(Math.floor(at[0]),Math.floor(at[1]))
     if(!grid.has(k))grid.set(k,[])
-    grid.get(k)!.push(at)
+    grid.get(k)!.push(tree)
   }
-  function tiledCopy({at:[x,y]}:MappedTree){
+  function tiledCopy({at:[x,y],shrub}:MappedTree){
     for(let i=Math.floor(x-.4);i<=x+.4;i++)for(let j=Math.floor(y-.4);j<=y+.4;j++)
-      if(grid.get(cell(i,j))?.some(([u,v])=>(x-u)**2+(y-v)**2<=.16))return true
+      if(grid.get(cell(i,j))?.some(({at:[u,v],shrub:s})=>s===shrub&&(x-u)**2+(y-v)**2<=.16))return true
     return false
   }
   return surveyed.concat(points.filter(p=>!tiledCopy(p)))
@@ -47,7 +48,7 @@ export function writeTrees(trees:MappedTree[],out:number[]){
   const seen=new Set<string>()
   for(const tree of trees.sort((a,b)=>dist(a)-dist(b))){
     if(out.length>=stride*600)break
-    const [x,y]=tree.at,key=Math.round(x*20)+'/'+Math.round(y*20)
+    const [x,y]=tree.at,key=x+'/'+y+'/'+Boolean(tree.shrub)
     if(seen.has(key))continue
     seen.add(key)
     out.push(x,y,tree.radius,tree.shrub?.34:1.01+tree.tone,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)

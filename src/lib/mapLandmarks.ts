@@ -127,6 +127,17 @@ function ground(map:GLMap,origin:MercatorCoordinate,frame:LandmarkFrame,field:bo
   }
 }
 
+// Prefer source corners to rounded tile vertices only if every wall
+// corresponds, including closing edges. Never fill a courtyard this way.
+function sameWalls(a:Shape,b:Shape){
+  if(a.rings.length!==1||b.rings.length!==1)return false
+  const p=a.rings[0],q=b.rings[0],n=p.length
+  if(n!==q.length||n>160)return false
+  const near=([x,y]:XY,[u,v]:XY)=>(x-u)**2+(y-v)**2<=.4**2
+  const first=q.findIndex(v=>near(v,p[0]))
+  return first!==-1&&[1,-1].some(step=>p.every((v,i)=>near(v,q[(first+step*i+n)%n])))
+}
+
 export function cityLandmarks(map:GLMap,source:string,origin:MercatorCoordinate,sites:Site[],trees:number[]){
   const {marks,areas,water,points}=context(map,source,origin)
   const surroundings=[...areas.values()]
@@ -144,15 +155,20 @@ export function cityLandmarks(map:GLMap,source:string,origin:MercatorCoordinate,
     if(!kind)continue
     const site=cityLot(geometry.coordinates,origin)
     if(!site||distance(site.centre)>350**2)continue
-    // Keep an existing outline at tile seams. Match only a compatible
-    // parcel, never promote a nearby house merely because it is close.
+    // Match only a compatible parcel. Proximity alone cannot promote a house.
     const shape=bounds(site.rings)
     const match=lots.find(l=>inside(l,...site.centre)&&inside(shape,...l.site.centre)&&
       inside(l,...l.site.centre)&&inside(shape,...site.centre))
     if(match){
-      if((!match.kind||home(match.kind))&&Math.abs(match.left-shape.left)<1.5&&
+      if((!match.kind||home(match.kind)||match.kind===kind)&&Math.abs(match.left-shape.left)<1.5&&
         Math.abs(match.right-shape.right)<1.5&&Math.abs(match.top-shape.top)<1.5&&
-        Math.abs(match.bottom-shape.bottom)<1.5)match.kind=kind
+        Math.abs(match.bottom-shape.bottom)<1.5){
+        match.kind=kind
+        if(sites.includes(match.site)&&sameWalls(match,shape)&&
+          !lots.some(other=>other!==match&&overlapsLot(other,shape))){
+          Object.assign(match,shape,{site:{...site,sourceHeight:match.site.sourceHeight}})
+        }
+      }
     }else if(!lots.some(l=>overlapsLot(l,shape)||
       (inside(l,...site.centre)&&inside(shape,...site.centre))||
       (inside(shape,...l.site.centre)&&inside(l,...l.site.centre)))){

@@ -1168,14 +1168,24 @@ try {
       longitude:base.longitude-302/(111195*Math.cos(base.latitude*Math.PI/180))}:base
     const district=createDistrict(origin,base,{labels:true,places:details||process.argv.includes('--places')})
     let queries=0
+    let expectedDetails
     const detailKey=preferenceKey(sub,'localMapDetails-v1')
     if(details){
       const {yardSurvey}=await import('./qa-city-blocks.mjs')
+      const survey=yardSurvey(base.longitude)
+      // Check the entire source, including the coordinates of each trunk,
+      // garage wall, garden, hedge and alley, before tile quantisation.
+      expectedDetails=survey.elements.map(({type,lon,lat,geometry,tags})=>{
+        const area=tags.leisure==='garden'||!!tags.building
+        const points=geometry?.map(p=>[p.lon,p.lat])
+        return {properties:tags,geometry:type==='node'?{type:'Point',coordinates:[lon,lat]}:
+          area?{type:'Polygon',coordinates:[points]}:{type:'LineString',coordinates:points}}
+      })
       await page.evaluate(key=>localStorage.setItem(key,'on'),detailKey)
       await page.route('https://overpass-api.de/api/interpreter',route=>{
         ++queries
         assert.match(new URLSearchParams(route.request().postData()).get('data'),/bbox:48\.7535,10\.2235,48\.7665,10\.2365/)
-        return route.fulfill({json:yardSurvey(base.longitude)})
+        return route.fulfill({json:survey})
       })
     }
     navigationOnly=true
@@ -1237,7 +1247,12 @@ try {
           return empty?!tags.length:['alley','garage','garden','fence','tree'].every(tag=>tags.includes(tag))
         },{map,empty},{timeout:13000,polling:150})
         assert.equal(queries,1)
-        console.log('Editor survey OK',label,queries,'fix age',age)
+        const actual=await map.evaluate(async m=>{
+          const data=await m.getSource('runnit-osm-details').getData()
+          return data.features.map(({properties,geometry})=>({properties,geometry}))
+        })
+        assert.deepEqual(actual,empty?[]:expectedDetails)
+        console.log('Editor survey OK',label,queries,'fix age',age,'exact geometries',actual.length)
       }catch(error){
         if(seam)await capture('editor-failed')
         console.log('Editor survey failed',label,queries)
