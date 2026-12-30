@@ -161,7 +161,9 @@ class RivalUpgradeProbeTest(unittest.TestCase):
         self.assertIn("a.is_grantable", check)
 
     def test_exact_candidate_sources_in_order(self):
-        self.assertEqual(set(MODULE['ORDER']), {file.name for file in SOURCE.glob('rival_*.sql')} | {'shared_courses.sql'})
+        # Optional receipts are exercised separately by the crew chat fixture.
+        candidates = {file.name for file in SOURCE.glob('rival_*.sql')} | {'shared_courses.sql'}
+        self.assertEqual(set(MODULE['ORDER']) | {'rival_chat_receipts.sql'}, candidates)
         self.assertEqual(re.findall(r'^-- Combined probe: (.+)$', self.sql, re.M), list(SOURCES))
         for name in SOURCES:
             raw = (SOURCE / name).read_text(encoding='utf-8').strip()
@@ -170,6 +172,15 @@ class RivalUpgradeProbeTest(unittest.TestCase):
         self.assertIn('CREATE TEMP TABLE rematch_before', setup)
         self.assertIn('CREATE TABLE runnit_private.rival_contacts', installed)
         self.assertIn('SAVEPOINT combined_match;', installed)
+
+    def test_optional_chat_receipts_are_scoped_to_the_crew_fixture(self):
+        self.assertNotIn('rival_chat_receipts.sql', MODULE['ORDER'])
+        crew = (SOURCE / 'test_rival_crew_messages.sql').read_text()
+        self.assertIn(r'\ir test_rival_chat_receipts.sql', crew.splitlines())
+        fixture = (SOURCE / 'test_rival_chat_receipts.sql').read_text()
+        _, scope = fixture.split('SAVEPOINT receipt_fixture;')
+        install, _ = scope.split('ROLLBACK TO receipt_fixture;')
+        self.assertIn(r'\ir rival_chat_receipts.sql', install.splitlines())
 
     def test_reject_transaction_boundaries_and_psql_in_every_input(self):
         with tempfile.TemporaryDirectory() as tmp:
