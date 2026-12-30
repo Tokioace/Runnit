@@ -40,9 +40,27 @@
   position:relative;
   margin:0 -10px -6px;
   padding:7px 5px 0;
-  background:linear-gradient(0deg,#00245b 2%,transparent 34%),url('/street/intro-arena.webp') center center /cover,#2388c8;
+  background:#023375;
   box-shadow:inset 0 1px #ceffff,inset 0 -5px 12px #022554b3;
 }
+.ranking-podium::before,.ranking-podium .podium-sky {
+  position:absolute;
+  z-index:-1;
+  inset:0 0 auto;
+  width:100%;
+  height:min(100%,calc(var(--figure) + 1.7 * var(--step) + 27px));
+  pointer-events:none;
+}
+.ranking-podium::before {
+  content:"";
+  background:
+    linear-gradient(0deg,#002454 1%,transparent 34%),
+    radial-gradient(ellipse at var(--light-x,50%) 67%,#ffeb8bb3 0%,transparent 38%),
+    linear-gradient(#0053c19c 0%,#008aff3b 42%,transparent 59%),
+    url('/street/intro-flight.webp') center 53%/cover;
+}
+.ranking-podium[data-count="2"] {--light-x:74%}
+.ranking-podium[data-count="2"] .podium-rays {display:none}
 .podium-places {display:flex;align-items:flex-end;justify-content:center}
 .ranking-podium .podium-visibility {
   display:flex;
@@ -80,8 +98,8 @@
 }
 .ranking-board .ranking-podium .podium-place[data-place="2"] {
   order:-1;
-  --metal:#dceeff;
-  --shade:#6280a3;
+  --metal:#c3e4ff;
+  --shade:#516c94;
   --glint:#f5fcff;
   --engraving:#123662;
   --rise:calc(.74 * var(--step));
@@ -114,9 +132,38 @@
   filter:drop-shadow(0 3px 2px #00244d88);
   pointer-events:none;
 }
-.podium-figure .podium-champion {transform:translateY(3%) scale(1.03);transform-origin:bottom}
+.podium-figure .podium-deck {
+  position:absolute;
+  bottom:calc(-1.96 * var(--rim));
+  left:-3%;
+  width:106%;
+  height:calc(3.2 * var(--rim));
+  z-index:-2;
+  filter:drop-shadow(0 3px 2px #00102cbb);
+}
+/* The body still has a small clear margin below the soles.
+   Move its ribbon with it. The salute uses its own camera below. */
+.podium-figure .podium-runner {transform:translateY(3%)}
+/* Reflect only the last few pixels of the rendered shoes into the
+   metallic lip. The same still supplies both halves without another draw. */
+.podium-figure .podium-pose {
+  --sole:5%;
+  --zoom:1;
+  max-width:none;
+  transform-origin:bottom;
+  transform:translateY(var(--sole)) scale(var(--zoom));
+  -webkit-box-reflect:below calc(-2 * var(--sole))
+    linear-gradient(to top,transparent,#0006 var(--sole),transparent calc(var(--sole) + 4%));
+}
+[data-place="2"] .podium-figure:has(.podium-pose) .podium-medal {
+  left:calc(50% + .015 * var(--runner));top:26%;
+}
+[data-place="3"] .podium-figure:has(.podium-pose) .podium-medal {
+  left:calc(50% - .015 * var(--runner));top:26%;
+}
+.podium-figure .podium-champion {--sole:3%;--zoom:1.03}
 /* The two Creator camera heights differ. Align the soles with the same lip. */
-.podium-figure .podium-champion[data-model="0"] {transform:translateY(9%) scale(1.1)}
+.podium-figure .podium-champion[data-model="0"] {--sole:9%;--zoom:1.1}
 .podium-figure .podium-crest {
   width:min(65%,calc(var(--runner)*.69));
   height:auto;
@@ -124,18 +171,18 @@
   border-radius:50%;
   border:2px solid #f6ffff;
   box-shadow:0 0 0 3px #0e5687,inset 0 0 3px 1px #fff,0 6px 7px #04225199;
-  margin-bottom:8%;
+  margin-bottom:min(5%,calc(.04 * var(--runner)));
 }
-.podium-figure:has(.podium-champion) .podium-runner,
-.podium-figure:has(.podium-runner:not([data-unavailable]),.podium-champion) .podium-crest,
+.podium-figure:has(.podium-pose) .podium-runner,
+.podium-figure:has(.podium-runner:not([data-unavailable]),.podium-pose) .podium-crest,
 .podium-figure .podium-runner[data-unavailable] {display:none}
 .podium-figure::before {
   content:"";
   position:absolute;
   z-index:-1;
-  inset:auto 17% -1% 17%;
-  height:8%;
-  background:radial-gradient(ellipse,#061639aa,transparent 71%);
+  inset:auto 22% -4% 22%;
+  height:7%;
+  background:radial-gradient(ellipse,#061639dc,transparent 71%);
 }
 .podium-figure :is(.podium-medal,.podium-trophy) {
   position:absolute;
@@ -144,7 +191,7 @@
 }
 .podium-figure .podium-medal {
   height:19%;
-  top:21%;left:50%;
+  top:24%;left:50%;
 }
 .podium-figure .podium-trophy {
   height:31%;
@@ -168,15 +215,15 @@
   top:25%;left:calc(50% + .03 * var(--runner));
 }
 /* If the runner is private, decorate the edge of the monogram only. */
-.podium-figure:not(:has(.podium-champion,.podium-runner:not([data-unavailable]))) .podium-trophy {
+.podium-figure:not(:has(.podium-pose,.podium-runner:not([data-unavailable]))) .podium-trophy {
   height:35%;
   left:25%;top:10%;
 }
-.podium-figure:not(:has(.podium-champion,.podium-runner:not([data-unavailable]))) .podium-medal {
+.podium-figure:not(:has(.podium-pose,.podium-runner:not([data-unavailable]))) .podium-medal {
   height:30%;
   left:27%;top:auto;bottom:3%;
 }
-.podium-figure:not(:has(.podium-champion,.podium-runner:not([data-unavailable]))) .podium-band {
+.podium-figure:not(:has(.podium-pose,.podium-runner:not([data-unavailable]))) .podium-band {
   display:none;
 }
 .podium-plinth {
@@ -184,40 +231,56 @@
   position:relative;
   padding:0 3px calc(var(--rise) + 7px);
   margin-top:calc(.55 * var(--rim));
+  display:flow-root;
   text-shadow:0 2px 2px #011b42;
   background:
-    linear-gradient(113deg,#ebfdff65,transparent 18%,#52dfff27 45%,transparent 46%),
-    linear-gradient(90deg,#08406d,#0c6b9f 5%,#063968 16%,#001f49 79%,#0a5988 96%,#00214d);
-  box-shadow:inset 0 2px #faffff,inset 0 4px var(--metal),inset 0 5px #002558,0 4px 9px #001c4999;
+    linear-gradient(117deg,#a4eaff33,transparent 25%,#94d9ff14 47%,transparent 47.5%),
+    radial-gradient(ellipse at top,#126caf,#012962 50%,transparent 81%),
+    linear-gradient(90deg,#012552,#084478 8%,#001f49 28%,#001738 70%,#002559 91%,#065292);
+  border-inline:1px solid #006cb4;
+  box-shadow:inset 0 -2px 0 var(--metal),inset 0 -6px 6px #00071e;
 }
-.podium-plinth::before {
-  content:"";
-  position:absolute;
-  bottom:100%;
-  left:0;right:0;
-  height:var(--rim);
-  background:linear-gradient(#2c79ab,#d2feff 28%,#88cedd 47%,#258eb7 87%,#c2fffb);
-  clip-path:polygon(7% 0,93% 0,100% 100%,0 100%);
+[data-place="1"] .podium-plinth {
+  border-inline-color:#5ceeff;
+  box-shadow:inset 0 -3px 0 var(--metal),inset 0 -6px 6px #00071e,0 0 9px #000b35;
 }
 .podium-plinth::after {
-  content:""; position:absolute; bottom:1px;left:8%;right:8%;
-  height:min(calc(var(--rise) - 4px),18px);
-  background:repeating-linear-gradient(111deg,transparent 0 4px,#89edff38 4px 8px);
-  mask-image:linear-gradient(90deg,transparent,black,transparent);
+  content:"";position:absolute;bottom:5px;left:8%;right:8%;
+  height:clamp(0px,calc(var(--rise) - 6px),13px);
+  background:repeating-linear-gradient(112deg,var(--metal) 0 6px,transparent 6px 9px);
+  opacity:.64;
+  mask-image:linear-gradient(90deg,transparent,#000 38%,#000 62%,transparent);
 }
-.ranking-podium .soc-row .soc-line[data-rank] .soc-rank {
+.podium-insignia {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:2px;
   position:relative;
-  margin:0 auto 1px;
   height:var(--rank);
-  width:51%;
-  color:var(--aero-navy);
-  font:italic 930 calc(.88 * var(--rank))/1 var(--aero-font);
-  text-shadow:0 1px #ffffff90;
-  background:linear-gradient(165deg,white,var(--metal) 46%,var(--shade) 50%,var(--metal) 72%,white);
-  border-radius:0 0 14px 5px;
-  box-shadow:inset 0 1px white,0 2px 2px #001738;
+  margin:calc(1.38 * var(--rim)) 0 2px;
+  color:var(--metal);
 }
-.ranking-podium .soc-rank svg {color:inherit}
+.podium-insignia .podium-laurel {
+  width:calc(.78 * var(--rank));height:auto;
+  filter:drop-shadow(0 1px 1px #031031);
+}
+.podium-insignia .podium-laurel:last-child {transform:scaleX(-1)}
+.ranking-podium .soc-row .soc-line[data-rank] .soc-rank {
+  display:flex;
+  align-items:center;
+  position:relative;
+  justify-content:center;
+  margin:0;
+  height:var(--rank);
+  width:auto;
+  color:var(--glint);
+  font:italic 950 calc(1.06 * var(--rank))/1 var(--aero-font);
+  text-shadow:0 1.6px 0 var(--shade),0 2.4px 2px #001035;
+  background:none;
+  box-shadow:none;
+}
+.ranking-podium .soc-rank svg {display:none}
 .ranking-podium .podium-plinth bdi {
   display:block;
   overflow:hidden;
@@ -227,7 +290,7 @@
   padding-inline:2px;
 }
 .ranking-podium .soc-earned .podium-plinth bdi {color:var(--aero-lime)}
-.ranking-podium .soc-earned .podium-plinth {box-shadow:inset 0 3px var(--aero-lime),inset 0 -3px var(--aero-lime)}
+.ranking-podium .soc-earned .podium-plinth {box-shadow:inset 0 -3px var(--aero-lime),inset 0 -7px 10px #27b90e35}
 .ranking-board .ranking-podium .podium-place .soc-line strong {
   display:block;
   color:#cefcff;
@@ -275,6 +338,8 @@
     padding-top:2px;
   }
   .podium-plinth {padding-bottom:calc(var(--rise) + 4px)}
+  .podium-insignia {margin:var(--rim) 0 1px}
+  .podium-plinth::after {display:none}
   .ranking-podium .soc-versus svg {width:20px;height:20px;top:calc(var(--runner) - 21px)}
 }
 @media (orientation:landscape) {

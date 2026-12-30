@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Camera, LockKeyhole, Swords } from 'lucide-react';
 import type { PublicStandings } from '../db/homeStandings';
 import Runner, { useSavedOutfit } from '../street/motion/Runner';
 import { isRunnerImage, profileBody, type Look } from '../street/motion/settings';
+import { Laurel, PodiumDeck, PodiumSky } from './PodiumStage.tsx';
 import { BoardRank } from '../street/social/RankingUI';
 import RaceCrest from '../street/ui/RaceCrest';
 import '../styles/rankingPodium.css';
@@ -19,61 +20,71 @@ export function RankChange({delta}:{delta?:number}) {
   </span>;
 }
 
-// The same articulated salute as the Creator. Capture once, then release the
-// mesh and context. Neither the pose nor the frame is written to the profile.
-function Champion({look}:{look:Look}) {
-  const [pose,setPose]=useState<{look:Look;src:string}>();
+// Keep a verified local still or the crest visible while the pose loads.
+// Never retain a pose across changes of rank, appearance or sharing.
+function Figure({score,look}:{score:Score;look?:Look}){
+  const {rank}=score;
+  const [pose,setPose]=useState<{look:Look;rank:number;src?:string}>();
   useEffect(()=>{
-    if (typeof WebGL2RenderingContext==='undefined') return;
+    if(!look||typeof WebGL2RenderingContext==='undefined')return;
     const controller=new AbortController();
     const {signal}=controller;
-    async function capture(){
-      const {openAthlete}=await import('../street/motion/studio/athleteView');
-      if (signal.aborted) return;
-      const canvas=document.createElement('canvas');
-      const view=await openAthlete(canvas,profileBody(look),signal);
-      if (!view) return;
-      try {
-        if (signal.aborted || !view.draw(.35,false,false,0,0,{frame:'welcome',look,width:162,height:288})) return;
-        const src=canvas.toDataURL('image/webp',.94);
-        if (!signal.aborted && isRunnerImage(src)) setPose({look,src});
-      } finally {
-        view.dispose();
-        view.releaseDetached();
-      }
-    }
-    void capture().catch(()=>{ /* The verified still or monogram stays visible. */ });
+    void import('../street/motion/studio/podiumStill').then(({podiumStill})=>
+      signal.aborted?undefined:podiumStill(look,rank,signal)
+    ).catch(()=>undefined).then(src=>{
+      if(!signal.aborted)setPose({look,rank,src:isRunnerImage(src)?src:undefined});
+    });
     return ()=>controller.abort();
-  },[look]);
-  return pose?.look===look ? <img className="podium-champion" data-model={profileBody(look)} src={pose.src} alt="Runner mit erhobenem Arm"/> : null;
+  },[look,rank]);
+  const current=pose && pose.look===look && pose.rank===rank ? pose : undefined;
+  return <>
+    <Runner {...(score.look?{look:score.look}:{userId:score.id})} className="podium-runner"
+      renderMissing={!!current&&!current.src}/>
+    {current?.src && <img className={'podium-pose'+(rank===1?' podium-champion':'')}
+      data-model={profileBody(current.look)} src={current.src}
+      onError={()=>setPose(s=>s===current?{...s,src:undefined}:s)}
+      alt={rank===1?'Runner mit Pokal':rank===2?'Runner mit erhobenem Arm':'Runner mit Händen an der Hüfte'}/>}
+  </>;
 }
 
 function PrivateFigure({score}:{score:Score}) {
   const {saved}=useSavedOutfit(score.id);
-  return <>
-    <Runner userId={score.id} className="podium-runner"/>
-    {saved && score.rank===1 && <Champion look={saved}/>}
-  </>;
+  return <Figure score={score} look={saved}/>;
 }
 
 function Trophy() {
-  const metal=useId();
-  return <svg className="podium-trophy" viewBox="0 0 56 60" role="img"
-    aria-label="Siegerpokal">
+  const id=useId();
+  const gold='url(#'+id+'-cup)';
+  const rim='url(#'+id+'-trim)';
+  return <svg className="podium-trophy" viewBox="0 0 56 60" role="img" aria-label="Siegerpokal">
     <defs>
-      <linearGradient id={metal} x1="0" x2="1" y1="0" y2=".24">
-        <stop stopColor="var(--shade)"/><stop offset=".24" stopColor="var(--metal)"/>
-        <stop offset=".43" stopColor="#fff"/><stop offset=".65" stopColor="var(--metal)"/>
-        <stop offset=".84" stopColor="var(--shade)"/><stop offset="1" stopColor="var(--metal)"/>
+      <linearGradient id={id+'-cup'} x2=".99" y2=".11">
+        <stop stopColor="#88420a"/><stop offset=".09" stopColor="#ffba11"/>
+        <stop offset=".23" stopColor="#fff576"/><stop offset=".3" stopColor="#fff"/>
+        <stop offset=".41" stopColor="#ffde49"/><stop offset=".64" stopColor="#ffac04"/>
+        <stop offset=".83" stopColor="#a44202"/><stop offset=".92" stopColor="#ffcc25"/>
+        <stop offset="1" stopColor="#fff79e"/>
+      </linearGradient>
+      <linearGradient id={id+'-trim'} x2="0" y2="1">
+        <stop stopColor="#fff"/><stop offset=".26" stopColor="#ffef80"/>
+        <stop offset=".52" stopColor="#ffc114"/><stop offset=".84" stopColor="#d66502"/>
+        <stop offset="1" stopColor="#fff47a"/>
       </linearGradient>
     </defs>
-    <g strokeLinejoin="round" fill={'url(#'+metal+')'} stroke="var(--shade)">
-      <path d="M16 13H4Q4 33 23 33M40 13H52Q52 33 33 33" fill="none" stroke={'url(#'+metal+')'} strokeWidth="5"/>
-      <path d="M11 8H45C45 36 31 30 31 39Q31 44 39 45V49H17V45Q25 44 25 39C25 30 11 36 11 8Z"/>
-      <rect x="10" y="6" width="36" height="4" rx="2" stroke="#fff4b7"/>
-      <path d="M28 13L30 18L36 19L32 23L33 29L28 26L23 29L24 23L20 19L26 18Z" fill="#fffaab"/>
-      <path d="M16 48H40L43 55H13Z" fill="#063057" stroke="#fff0a8" strokeWidth="2"/>
-      <path d="M43 0L45 6L51 8L45 10L43 16L41 10L35 8L41 6Z" fill="white" stroke="none"/>
+    <g strokeLinejoin="round" fill={gold} stroke="#773204" strokeWidth=".8">
+      <path d="M16 11Q-2 2 2 16Q6 32 23 32L21 28Q10 26 7 15Q6 11 15 16ZM40 11Q58 2 54 16Q50 32 33 32L35 28Q46 26 49 15Q50 11 41 16Z" fill={rim}/>
+      <path d="M11 8H45C45 35 31 30 31 39Q31 43 40 45V49H16V45Q25 43 25 39C25 30 11 35 11 8Z"/>
+      <path d="M13 14Q24 17 42 13Q39 23 15 24Z" fill="#fff" opacity=".27" stroke="none"/>
+      <path d="M11 7Q28 3 45 7V11Q28 14 11 11Z" fill={rim}/>
+      <ellipse cx="28" cy="7" rx="17.5" ry="3" fill="#9c4603" stroke="#fff9ac" strokeWidth="1.5"/>
+      <path d="M28 13L30.7 18.4L37 19L32.5 23.2L34 29L28 26L22 29L23.5 23.2L19 19L25.3 18.4Z"
+        fill="#fffede" stroke="#943601" strokeWidth="1.3"/>
+      <rect x="22" y="35" width="12" height="3" rx="1.5" fill={rim}/>
+      <rect x="15" y="44" width="26" height="4" rx="1" fill={rim}/>
+      <path d="M15 48H41L43 55H13Z" fill="#051d4b"/>
+      <rect x="20" y="49" width="16" height="5" rx="1" stroke="none"/>
+      <rect x="11" y="55" width="34" height="3" rx="1" fill={rim}/>
+      <path d="M42 0L44 6L51 8L44 10L42 17L40 10L33 8L40 6Z" fill="white" stroke="none"/>
     </g>
   </svg>;
 }
@@ -135,20 +146,19 @@ export function RankingPodium({leaders,mine,rival,time,changes,compare}:Props) {
   // in the Creator cannot alter the figure that other viewers see.
   const ownPlace=leaders.find(score=>score===mine);
   return <div className="ranking-podium" data-count={leaders.length} role="group" aria-label="Siegerehrung">
+    <PodiumSky/>
     <div className="podium-places">
       {leaders.map(score=><div key={score.id} className={'soc-row podium-place'+(score===mine?' soc-earned':'')} data-place={score.rank}>
         <div className="soc-line" data-rank={score.rank}>
           <div className="podium-figure">
-            {score.look ? <>
-              <Runner className="podium-runner" look={score.look}/>
-              {score.rank===1 && <Champion look={score.look}/>}
-            </> : score===mine && <PrivateFigure score={score}/>}
+            {score.look ? <Figure score={score} look={score.look}/> : score===mine && <PrivateFigure score={score}/>}
             <RaceCrest name={score.name} className="podium-crest"/>
             {score.rank===1 && <Trophy/>}
             <Medal rank={score.rank}/>
+            <PodiumDeck/>
           </div>
           <div className="podium-plinth">
-            <BoardRank rank={score.rank} tied={false}/>
+            <div className="podium-insignia"><Laurel/><BoardRank rank={score.rank} tied={false}/><Laurel/></div>
             <bdi title={score.name}>{score.name}</bdi>
             <strong>{time(score)}</strong>
           </div>

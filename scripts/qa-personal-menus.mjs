@@ -137,6 +137,15 @@ try {
   if(medals){
     const podium=page.locator('.ranking-podium')
     const verify=async(hasRunner)=>{
+      await unobstructed(routes,hundred,'.soc-standing')
+      const visible=await podium.evaluate(stage=>{
+        const panel=stage.closest('.soc-results').getBoundingClientRect()
+        return [...stage.querySelectorAll('.podium-plinth strong')].every(el=>{
+          const rect=el.getBoundingClientRect()
+          return rect.top>=panel.top && rect.bottom<=panel.bottom+1 && el.scrollWidth<=el.clientWidth+1
+        })
+      })
+      assert.ok(visible,'Podium time clipped at '+page.viewportSize().width)
       const awards=await podium.locator('.podium-place').evaluateAll(places=>places.map(place=>{
         const medal=place.querySelector('.podium-medal')
         const figure=place.querySelector('.podium-figure').getBoundingClientRect()
@@ -168,9 +177,9 @@ try {
         // The three meshes and raised-arm pose share the software GPU.
         await Promise.all([
           winner.waitFor({timeout:60000}),
-          page.waitForFunction(()=>document.querySelectorAll('.podium-runner image').length===3,null,{timeout:60000}),
+          page.waitForFunction(()=>document.querySelectorAll('.podium-pose').length===3,null,{timeout:60000}),
         ])
-        await winner.evaluate(el=>el.decode())
+        await podium.locator('.podium-pose').evaluateAll(nodes=>Promise.all(nodes.map(el=>el.decode())))
       }else await page.locator('.podium-crest:visible').nth(2).waitFor()
       await page.evaluate(()=>document.fonts.ready)
       await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
@@ -184,6 +193,7 @@ try {
     await page.waitForTimeout(300)
     await verify(true)
     await podium.screenshot({path:resolve(out,'compact.jpg'),quality:96})
+    await capture('ranking-small')
     await page.setViewportSize({width:440,height:956})
     leaders.splice(0,2,leaders[1],leaders[0])
     await ceremony('gold-alt',1)
