@@ -8,6 +8,9 @@ Für den Offline-Browserlauf auf `experiment/runnit-personal-aero` werden Konten
 VITE_RUNNIT_PODIUM_ENABLED=true RUNNIT_NATIVE_BACKEND_MODE=offline node scripts/build-native-preview-web.mjs
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-menus
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-chat --bubble
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-ziehen --gestures
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-ausblenden --dismiss
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-gasse --alley
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-seifenblase --soap
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-wiederverbinden --soap --reconnect
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-unterbrechung --recovery
@@ -22,6 +25,10 @@ Beim Eintreffen einer Nachricht im Profil bleiben Level, XP, Bestzeit und der Cr
 3. In der synthetischen 60-m-Rangliste die drei Runner und die Zeiten prüfen. Danach vom eigenen Rang 280 zur Zeit auf Rang 279 springen. Unter Freigaben einen gespeicherten Look teilen und wieder entfernen. Vor einer Aktivierung den SQL-Kandidaten samt Widerruf und Löschung ausschließlich im dafür vorgesehenen isolierten Testschema prüfen.
 4. Beide Creator-Modelle mit den neuen Gesichtern und Haaren im Profil und Replay vergleichen. Auf der Karte Standort, Richtung, Gehen, Laufen, Stillstand, veraltetes GPS und die Rückkehr zur flachen Ansicht prüfen. Synthetische Stadtbilder und simulierte Positionen ersetzen die iPhone-Prüfung vor Ort nicht.
 5. Bei aktivierten Effekten und freigeschaltetem Ton eine neue private Nachricht empfangen. Das Doppelblub darf beim Wechsel zwischen Menüs nicht erneut erklingen. Beim Antippen muss ein einzelnes Plopp einsetzen. Die Blase soll vom Ablageort aus den Bildschirm ausfüllen und direkt den bestätigten Chat freigeben. Aufblitzen der Kontaktliste, des Ladehinweises oder eine vorzeitige Lesebestätigung gelten als Fehler. Bei reduzierter Bewegung muss die Vergrößerung entfallen. Bei einer App-Pause während der Berührung oder einem fehlgeschlagenen Kontaktabruf darf ein erneuter Abruf keine Unterhaltung öffnen.
+
+6. Die Bubble 450 ms ohne Ziehen halten. Erst dann soll unten das × erscheinen. Daneben loslassen und eine abgebrochene Berührung prüfen. Beide müssen die Bubble erhalten. Auf dem × loslassen und das Menü wechseln. Die Bubble bleibt in der laufenden Anmeldung verborgen, bis der bestätigte Zähler steigt. Dann muss sie rechts nahe der Bildschirmmitte zurückkehren.
+7. Im Creator beide Modelle abwechselnd bearbeiten. Bei Mann fünf Gesichter, bei Frau vier, jeweils fünf Frisuren prüfen. Der Entwurf muss beim Zurückwechseln wieder da sein. Bei einem früheren Look außerhalb des aktuellen Katalogs nur die Kleidung wechseln und nach dem Speichern die bisherigen Gesichts- und Haar-IDs prüfen.
+8. Mit `--alley` die vier Meter breite Testgasse aus zwei Blickwinkeln, in 2D und bei 320 Pixel Breite prüfen. Die Kamera drehen und den Standort beobachten. Es darf keine zweite Fassadenschicht erscheinen. Der Ring bleibt am GPS-Punkt. Die Figur muss vom Kopf bis zu den Füßen sichtbar bleiben. Am iPhone auch einen Punkt direkt an einer Wand, schwaches GPS und die Akkulast prüfen.
 
 ## Start A finden
 
