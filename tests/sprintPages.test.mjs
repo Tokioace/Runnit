@@ -171,6 +171,24 @@ test('no account mutation, no new requests after abort, and no made-up place for
   assert.deepEqual(empty,{scores:[],total:0,mine:undefined})
 })
 
+test('the account loader forwards regional filters and never asks a global-only server for local places',async t=>{
+  const regions=[{p_scope:'city',p_country:'DE',p_city:'osm:N:1'},{p_scope:'country',p_country:'DE',p_city:null}]
+  const {load,calls}=fixture(281)
+  const read=(loader,region)=>loader('runner-280',50,abort().signal,abort().signal,region)
+  for(const region of regions)assert.equal((await read(load,region)).mine.rank,280)
+  assert.deepEqual(calls,regions.flatMap(region=>[0,100,200].map(p_offset=>({...region,p_offset,p_distance_m:50}))))
+
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'__RUNNIT_LEGACY_951__')
+  t.after(()=>previous?Object.defineProperty(globalThis,'__RUNNIT_LEGACY_951__',previous):delete globalThis.__RUNNIT_LEGACY_951__)
+  const rpc=t.mock.fn()
+  for(const [legacy,extended] of [[false,false],[true,true]]){
+    globalThis.__RUNNIT_LEGACY_951__=legacy
+    const unsupported=createAccountRankingsLoader({rpc},extended)
+    for(const region of regions)await assert.rejects(read(unsupported,region),/Regionale Rangliste/)
+  }
+  assert.equal(rpc.mock.callCount(),0)
+})
+
 test('scope is carried on every page, changes never cross a region or distance',async()=>{
   const region={p_scope:'city',p_country:'DE',p_city:'osm:N:1'}
   const {client,calls}=fixture(101)
