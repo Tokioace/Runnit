@@ -172,7 +172,9 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
       document.removeEventListener('visibilitychange',prepare)
       node.removeEventListener('webglcontextlost',lost)
       node.removeEventListener('webglcontextrestored',restored)
-      if(lastContext.current)releaseDetachedCanvas(node,lastContext.current)
+      // A live scene releases its own canvas. An offscreen lane may have
+      // disposed its scene earlier, while this canvas was still connected.
+      if(!scene&&lastContext.current)releaseDetachedCanvas(node,lastContext.current)
       retire()
       if(!compact)model.prepare(false,node)
     }
