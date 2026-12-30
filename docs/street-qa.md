@@ -55,6 +55,7 @@ STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-route-approach.mjs dist /tmp/runnit-anlauf --compact --day
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-planen --editor-map
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-hof-planen --editor-map --details --day
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-hof-grenze --editor-map --seam --day
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-hof-klein --editor-map --details --compact --night
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-landwechsel --regions --cancel-city
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-crew-chat.mjs dist /tmp/runnit-crew-zaehler --lobby --badge-recovery
@@ -172,6 +173,7 @@ Beim Eintreffen einer Nachricht im Profil bleiben Level, XP, Bestzeit und der Cr
 75. Mit `--regions --cancel-city` im Rekordfilter von Berlin über Land nach Frankreich wechseln, wieder „Stadt“ wählen und mit × schließen. Frankreich muss samt 100-m-Liste erscheinen. Erneut Berlin wählen. Nach dem Wechsel zur deutschen Geschwindigkeitsliste müssen der eigene Rang und die benachbarten Plätze bei 320, 390 und 440 Pixeln erreichbar bleiben.
 76. Mit `--lobby --badge-recovery` drei ungelesene Crew-Nachrichten bei ausgefallenem privatem Postfach anzeigen. Danach im selben Konto einen fehlenden Crew-Endpunkt simulieren. Der alte Zähler muss verschwinden, ohne eine Nachricht als gelesen zu markieren. Die fehlende Schnittstelle wird für diese Anmeldung nicht erneut abgefragt. Im Test nach Neuladen und wieder verfügbarer Schnittstelle erneut drei Nachrichten sehen, beide Crews getrennt lesen und die Rückkehr zur Lobby prüfen.
 77. In `tests/replayRunnerVisibility.test.mjs` beim Lookwechsel nacheinander eingereihte Sichtbarkeitsmeldungen und eine verspätete Meldung zur alten Darstellung auf derselben Zeichenfläche simulieren. Ergänzend mit `qa-runner-switch.mjs --finish` die tatsächlich gezeichneten Merkmale nach der Rückkehr zur App und den Wechsel zwischen kleinem Replay und Vollbild prüfen. Auf dem iPhone zusätzlich beim schnellen Scrollen und Wechsel der App den Runner auf der kleinen Spur kontrollieren.
+78. Mit `--editor-map --seam --day` die Kartenmitte in einer Gasse um rund 1,5 m über die Rundungsgrenze und zurück bewegen. In `editor-yards.jpg` und `editor-seam.jpg` müssen dieselben Details am gleichen Ort sichtbar sein. Während der Minute darf der Browser nur einmal nachfragen. In `tests/mapDetailWatch.test.mjs` die Ablösung durch den nächsten Ausschnitt und das Verlassen der Abdeckung prüfen. In `tests/mapDetailData.test.mjs` müssen Wege und Zäune bis zum Rand reichen. Bei einem Verlauf aus dem Ausschnitt heraus und wieder hinein darf keine Abkürzung entstehen.
 
 Für Standardansicht, Ortswahl und Scrollgriff jeweils das zuletzt erstellte Paket verwenden. Die folgenden Befehle in einem separaten Arbeitsverzeichnis mit unverändertem Lockfile ausführen.
 

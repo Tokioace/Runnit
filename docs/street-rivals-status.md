@@ -22,6 +22,18 @@ Ziel bleibt eine vollständig geprüfte App vor dem externen TestFlight. Die fol
 
 - Die Karte behält die gewählte Veranstaltungsgruppe auch bei einem später eintreffenden GPS-Standort. Der Runner lädt sein Outfit nach Rückkehr in die App oder einer reinen Porträtänderung nicht erneut (`1367e8c4`, `eba5d7de`).
 
+### Streckeneditor und persönliche Ansichten
+
+Im Streckeneditor verschwanden bereits geladene Gassen, Gärten und Garagen beim Zoomen. Mit `bfba0076` bleiben die Stadtdetails auf derselben Karte erhalten. Stadtkarte und Editor können den zuletzt geladenen Ausschnitt bis zum Ende der einminütigen Anfragesperre in derselben Anmeldung erneut verwenden. Der Widerruf, ein Kontowechsel oder eine abgelaufene Frist verhindern die Wiederverwendung. Im kompakten Editor passen Straßennamen auch oberhalb der Start- und Zielmarken.
+
+Mit `47abd55c` bleiben Details beim Überqueren der Rundungsgrenze stehen, solange die bisherige Abdeckung noch über die Kartenmitte reicht und die nächste Antwort aussteht. Bei `4a02e206` reichen kartierte Wege und Zäune bis zum Rand des abgerufenen Ausschnitts, auch wenn ein Endpunkt außerhalb liegt. Getrennte Abschnitte werden getrennt gezeichnet. Die Wegeplanung und die Startfreigabe bleiben unverändert.
+
+Beim Abbruch einer neuen Stadtsuche bleibt das zuletzt ausgewählte Land samt Rangliste sichtbar (`b60953be`). Ein entfallener Crew-Posteingang entfernt einen veralteten Zähler ohne Lesebestätigung (`626f393e`). Bei einem Lookwechsel zeigt das kleine Replay den aktuellen Runner auch dann, wenn mehrere Meldungen über die Sichtbarkeit gemeinsam eintreffen (`72c73a6b`).
+
+Die [Prüfungen 74 bis 78](street-qa.md#persönlicher-runner-und-chat-im-lokalen-designzweig) nutzen simulierte Daten. Bei einer Bewegung um rund 1,5 m über die Rundungsgrenze verschwanden in der Vorversion die Hofdetails. Mit der Korrektur blieben sie im Browser auf dem Hin- und Rückweg sichtbar. Bei 390 × 844 am Tag und 320 × 568 in der Nacht genügte jeweils eine simulierte Abfrage bis zur 2D-Ansicht und zum Abschalten. Im ersten Durchlauf parallel zum Build verfiel die einzelne GPS-Messung, bevor der Bildvergleich fertig war. Die getrennte Wiederholung mit gültigem Standort bestand. Die App verwendet weiterhin die Frist von 30 Sekunden.
+
+Die Browserprüfung zeigte denselben privaten Look im Creator, auf Platz zwei, in der Chat-Lobby und auf der Karte. Zusätzlich geprüft wurden die Rückkehr vom Event, die Rangliste mit 1.000 Einträgen, zwei simulierte Crew-Verläufe und drei simulierte Läufe über 50, 100 und 60 m mit Sitzungswechsel. Am Stand `4a02e206` bestanden 3.673 Node-Tests, Typprüfung, Offline- und Street-Build. 81 von 83 lokalen iOS-Projektprüfungen liefen erfolgreich, zwei benötigten einen hier fehlenden Swift-Compiler. OpenFreeMap und Overpass antworteten in der Prüfumgebung mit HTTP 403. Die Bildfreigabe, der Abgleich der Kartendaten vor Ort und der iPhone-Test des Designzweigs stehen aus.
+
 ### Stadtdetails und Orientierung
 
 Die aktuelle Bildabnahme auf `experiment/runnit-personal-aero` betrifft die Stadtkarte und den Streckeneditor. Bei `228ca732` und `d3b6ffdf` folgen Wohnhäuser, öffentliche Gebäude und Sportstätten den Vektorgrundrissen. Die Dachformen bleiben futuristisch. Bei Kirchen sind Glockenturm und Kirchenschiff erkennbar, bei Stadien Tribünen und Laufbahn. Die Modelle sind Interpretationen. Die Daten bestimmen Ort und Gebäudetyp, soweit die Kennzeichnung das zulässt. Aus einem nahe gelegenen Namen allein entsteht kein Wahrzeichen. `f4c870d0` korrigiert die Meldung über fehlende Gebäude am Bahnhof. Die Regeln zum Erstellen von Rennen bleiben bestehen.

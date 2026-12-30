@@ -1166,7 +1166,7 @@ try {
     await page.addInitScript(coords=>{
       window.qaFixes=0
       Object.defineProperty(navigator,'geolocation',{value:{
-        getCurrentPosition(success){window.qaFixes++;success({timestamp:Date.now(),coords})},
+        getCurrentPosition(success){window.qaFixes++;window.qaFixTime=Date.now();success({timestamp:window.qaFixTime,coords})},
         watchPosition(){throw Error('The editor must use an explicit single fix')}
       }})
     },center)
@@ -1192,6 +1192,9 @@ try {
     const editorDetails=async(label,empty=false,longitude)=>{
       if(!details)return
       await mapped()
+      const age=await page.evaluate(()=>Date.now()-window.qaFixTime)
+      assert.equal(await page.locator('.rt-position .map-athlete').count(),1,
+        'Runner missing at '+label+' with a '+age+' ms old single fix. Run this browser check in isolation.')
       const map=await page.locator('.rt-position .map-athlete').evaluateHandle(el=>{
         const key=Object.keys(el).find(k=>k.startsWith('__reactFiber$'))
         for(let node=el[key];node;node=node.return){
@@ -1216,7 +1219,7 @@ try {
           return empty?!tags.length:['alley','garage','garden','fence','tree'].every(tag=>tags.includes(tag))
         },{map,empty},{timeout:13000,polling:150})
         assert.equal(queries,1)
-        console.log('Editor survey OK',label,queries)
+        console.log('Editor survey OK',label,queries,'fix age',age)
       }catch(error){
         if(seam)await capture('editor-failed')
         console.log('Editor survey failed',label,queries)
