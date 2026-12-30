@@ -132,20 +132,21 @@ uniform highp int pass;
 uniform vec3 contact;
 out vec4 color;
 
-// A soft cutaway keeps the ankle and its GPS ring legible even when the
-// measured position is inside a large polygon. It affects scenery only.
+// Keep the nearby glass visible all the way to the street. Only the
+// last few pixels beside the shoes become clear. A large transparent
+// circle would expose the grass below the buildings even on narrow roads.
 vec4 scene(vec3 paint){
   vec2 p=(gl_FragCoord.xy-contact.xy)/contact.z;
-  // The cutaway follows the silhouette, not the camera centre. Keep the
-  // foremost facade softly visible beyond the ring, even on a 4 m lane.
-  float y=p.y-clamp(p.y,0.,.15);
-  float clearance=length(vec2(p.x,y*1.60));
-  float a=.08+.92*smoothstep(.278,.455,clearance);
+  float y=p.y-clamp(p.y,0.,.11);
+  float clearance=length(vec2(p.x,y*1.52));
+  float reveal=smoothstep(.15,.32,clearance);
   if(pass==3){
     float silhouette=length(vec2(p.x,p.y-clamp(p.y,.1,.76)));
-    a*=smoothstep(.16,.29,silhouette);
+    reveal*=smoothstep(.16,.29,silhouette);
   }
-  return vec4(mix(vec3(.33,.86,.98),paint,a)*a,a);
+  float a=mix(pass==3?0.:.36,1.,reveal);
+  vec3 glass=mix(vec3(.58,.88,.97),paint,.28+.72*reveal);
+  return vec4(glass*a,a);
 }
 float seam(float x,float width){
   float spread=max(.001,fwidth(x));
