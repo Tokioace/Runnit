@@ -29,8 +29,21 @@ function mount(t){
   load(exports,key=>imports[key],window,document,{onLine:true})
   exports.useRivalInbox('owner',new AbortController().signal,'summary',true)
   state.storage=key=>window.dispatchEvent(Object.assign(new Event('storage'),{key}))
+  state.change=()=>window.dispatchEvent(new Event('change'))
   return state
 }
+
+test('switching off previews on the same settings screen clears visible text immediately',async t=>{
+  const state=mount(t)
+  state.calls[0].resolve({unread:1,preview:'Private'})
+  await setImmediate()
+  state.change()
+  assert.equal(state.inbox.preview,'Private')
+  state.pref='off'
+  state.change()
+  assert.equal(state.inbox,undefined)
+  assert.equal(state.calls[1].mode,'summary')
+})
 
 test('a late preview cannot appear after opt-out and the next poll only requests totals',async t=>{
   const state=mount(t)

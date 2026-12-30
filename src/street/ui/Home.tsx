@@ -295,8 +295,8 @@ function Dashboard(props: HomeProps) {
   return <HomeView {...props} {...state} load={previewBoard}/>;
 }
 
-export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load,account=false,accountAlerts,chat,selectSolo}:HomeProps & {
-  snapshot?:Snapshot; failed:boolean; refresh:()=>void; load:BoardLoader; account?:boolean; accountAlerts?:number; chat?:React.ReactNode;
+export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load,account=false,accountAlerts,selectSolo}:HomeProps & {
+  snapshot?:Snapshot; failed:boolean; refresh:()=>void; load:BoardLoader; account?:boolean; accountAlerts?:number;
   selectSolo?:SelectSolo;
 }) {
   const guest = account && !userId;
@@ -431,7 +431,6 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
               {!next && !takeover && <ChevronRight aria-hidden />}
             </p>
           </Link>
-          {chat}
           <Link className="aero-glass sr-tile sr-records"
             to={userId ? '/stats?distance='+distance : records}
             state={userId ? {fromHome:true} : undefined}>

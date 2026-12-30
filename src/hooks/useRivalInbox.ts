@@ -67,13 +67,22 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
       if(retired)void refresh();
     },window,document,{pageRestore:true,onScenePause:hide});
     const visibility=()=>{if(document.visibilityState!=='visible')hide();};
-    const preference=(event:StorageEvent)=>{
-      if(event.key!==null && event.key!==preferenceKey(userId,'chatPreview'))return;
+    // The Settings menu also shows the bubble. Local writes do not fire
+    // a storage event in the same window, so check the committed toggle too.
+    let enabled=previews();
+    const preference=(event:Event)=>{
+      if('key' in event && event.key!==null && event.key!==preferenceKey(userId,'chatPreview'))return;
+      const next=previews();
+      if(next===enabled)return;
+      enabled=next;
       hide();
       void refresh();
     };
     session.addEventListener('abort',hide);
-    if(mode==='summary')window.addEventListener('storage',preference);
+    if(mode==='summary'){
+      window.addEventListener('storage',preference);
+      window.addEventListener('change',preference);
+    }
     document.addEventListener('visibilitychange',visibility);
     window.addEventListener('pagehide',hide);
     window.addEventListener('offline',hide);
@@ -85,6 +94,7 @@ export function useRivalInbox(userId:string|undefined,session:AbortSignal|undefi
       clearTimeout(timer);
       session.removeEventListener('abort',hide);
       window.removeEventListener('storage',preference);
+      window.removeEventListener('change',preference);
       document.removeEventListener('visibilitychange',visibility);
       window.removeEventListener('pagehide',hide);
       window.removeEventListener('offline',hide);
