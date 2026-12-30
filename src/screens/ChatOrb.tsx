@@ -14,7 +14,7 @@ export function MenuChatOrb({userId,session}:Props) {
   return <ChatOrb userId={userId} session={session} inbox={inbox}/>;
 }
 
-export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
+export function ChatOrb({userId,session,inbox,anchored}:Props & {inbox?:RivalInbox;anchored?:boolean}) {
   const navigate=useNavigate();
   const [hint,show]=useState(false);
   const unread=inbox?.unread??0;
@@ -43,7 +43,7 @@ export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
       const g=gesture.current;
       if(!g || !event.currentTarget.hasPointerCapture(event.pointerId))return;
       if(Math.hypot(event.clientX-g.x,event.clientY-g.y)>12)g.drag=true;
-      if(g.drag)move(event.clientX<window.innerWidth/2);
+      if(!anchored && g.drag)move(event.clientX<window.innerWidth/2);
     }}
     onPointerCancel={()=>{gesture.current=undefined;}}
     onClick={event=>{

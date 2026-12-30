@@ -6,6 +6,8 @@ import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 
 const [dist,output]=process.argv.slice(2)
+const bubble=process.argv.includes('--bubble')
+const summary=bubble?'preview':'summary'
 assert.ok(dist && output,'Expected offline preview dist and screenshot directory')
 await mkdir(output,{recursive:true})
 const root=resolve(dist)
@@ -43,7 +45,7 @@ async function exercise(width,height){
     id:32-i,sender_id:identity,client_id:uuid(43-i),
     sent_at:new Date(Date.UTC(2026,11,13,16,32-i)).toISOString(),text:'Antwort '+(32-i)
   }))
-  const older=width===320
+  const older=!bubble && width===320
   let stage='home',reporting=false,acknowledged=false,seenAge
   const page=await context.newPage()
   page.setDefaultTimeout(10000)
@@ -80,6 +82,7 @@ async function exercise(width,height){
             return send({ok:true,contacts:[peer,incoming]})
           }
           if(path==='/rest/v1/rpc/rival_reporting_available'){
+            if(bubble && stage==='contacts')stage='chat'
             assert.equal(stage,'chat')
             assert.deepEqual(args,{})
             reporting=true
@@ -109,14 +112,15 @@ async function exercise(width,height){
               calls.push('chat:seen')
               return send({ok:true})
             }
-            const action=stage==='home'||stage==='updated'?'summary':'list'
+            const action=stage==='home'||stage==='updated'?summary:'list'
             assert.notEqual(stage,'chat')
             assert.deepEqual(args,{p_user_id:identity,p_action:action,p_peer_id:null,p_version:null,p_through:null})
             if(action==='list')assert.ok(calls.includes(stage+':contacts'))
             calls.push(stage+':'+action)
             const unread=acknowledged?0:2
             return send({ok:true,requests:1,plans:1,unread,
-              threads:action==='summary'?[]:[{peer_id:peer.id,version:peer.version,unread,plan:true}]})
+              ...(action==='preview'?{preview:unread?messages[0].text:null}:{}),
+              threads:action!=='list'?[]:[{peer_id:peer.id,version:peer.version,unread,plan:true}]})
           }
         } catch(error) {
           errors.push(stage+' '+path+' '+error.name)
@@ -182,7 +186,7 @@ async function exercise(width,height){
     if(target)await target.scrollIntoViewIfNeeded()
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     assert.ok(await page.evaluate(()=>window.inboxHistoryClean()))
-    if(stage!=='chat'){
+    if(stage!=='chat' && !(bubble && stage==='home')){
       const text=await page.locator('body').textContent()
       assert.ok(messages.every(row=>!text.includes(row.text)))
     }
@@ -196,7 +200,7 @@ async function exercise(width,height){
     await bell(count).waitFor()
     assert.equal(await bell(count).getAttribute('href'),contacts)
     assert.equal(await bell(count).textContent(),String(count))
-    assert.ok(calls.includes(stage+':summary'))
+    assert.ok(calls.includes(stage+':'+summary))
     await capture()
   }
   const checkList=async unread=>{
@@ -213,7 +217,27 @@ async function exercise(width,height){
   try {
     await page.goto(origin+'/qa-session')
     await page.evaluate(value=>localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(value)),session)
+    if(bubble)await page.evaluate(id=>localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'chatPreview']),'on'),identity)
     await checkHome(4)
+    const orb=page.locator('.chat-orb')
+    assert.equal(await orb.locator('strong').textContent(),'2')
+    assert.ok(await page.locator('.sr-lights').evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }),'Reaktionsstart must remain reachable')
+    if(bubble) {
+      assert.equal(await orb.locator('bdi').textContent(),messages[0].text)
+      assert.ok(!acknowledged)
+      stage='contacts'
+      await orb.click()
+      await thread.locator('.soc-message').filter({hasText:messages[0].text}).waitFor()
+      assert.equal(page.url(),origin+contacts+'&chat=1')
+      assert.equal(await orb.count(),0)
+      assert.ok(calls.includes('contacts:list') && calls.includes('chat:messages'))
+      await capture()
+      console.log('Bubble',width,'direct thread opened, history and ranking actions clean')
+      return
+    }
     // A private count must disappear while disconnected. Neither an early
     // network event nor a visible cached view authorizes a fresh read.
     const summaries=()=>calls.filter(item=>item==='home:summary').length
