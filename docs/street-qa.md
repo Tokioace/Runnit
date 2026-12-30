@@ -16,6 +16,7 @@ STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-ziehen --gestures
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-ausblenden --dismiss
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-ersatz --replace
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-ersatz-netz --replace --reconnect
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-gasse --alley
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-turn --turn
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-event --event
@@ -60,6 +61,23 @@ Beim Eintreffen einer Nachricht im Profil bleiben Level, XP, Bestzeit und der Cr
 21. Mit `--return` in 1.000 Testeinträgen Platz 502 vergleichen und schließen. Vorherige Listenposition, Fokus des Vergleichsknopfs, Podest und persönliche Zeile prüfen. Im Querformat und bei 320, 375, 390 und 440 Pixeln müssen beide Zeiten mit Einheit vollständig in einer Zeile stehen. Auch vom oberen Podest, neben dem eigenen Rang, am Listenende und unter „Rekorde“ zurückkehren.
 22. Mit `--event --still --locate` beim geöffneten Event auf „Meinen Standort anzeigen“ tippen. Das Fenster muss sich schließen, die Karte zum Runner zurückkehren und der Marker wieder anwählbar sein. Auf dem Gerät danach die Übernahme eines frischen GPS-Punkts prüfen. Ohne Antippen darf ein Positionswechsel die Eventkarte nicht schließen.
 23. Mit `--gestures` in der Postfachprüfung die Chat-Blase über das × ziehen und die App ohne vorangegangenes Pausensignal fortsetzen. Erst danach loslassen. Die Blase bleibt sichtbar und der nächste Tipp öffnet den Chat. Mit `--look` den gespeicherten Creator-Look in Blase und Podest prüfen. Den Sonderfall eines fehlgeschlagenen Grafikexports bei unverändertem älterem Look deckt `tests/streetRunnerCache.test.mjs` ab.
+24. In `--turn` nach dem Richtungswechsel zwei identische Positionen ohne Geschwindigkeitsangabe erst nach einer Sekunde und dann nach 250 ms liefern. In beiden Fällen muss der Runner stehen. Mit `tests/mapRunnerCity.test.mjs` zusätzlich prüfen, dass kleine fortlaufende Schritte weiterhin Bewegung ergeben.
+25. Bei `--look` „Meine Looks“ öffnen und die Löschung von Platz 1 beginnen. Den Inhalt vor der Bestätigung ersetzen. Der Ersatz muss erhalten bleiben und der Dialog die Änderung melden. Das Speichern und Anprobieren auf Platz 2 muss weiter möglich sein. Auch unlesbare Speicherplätze und zwischenzeitlich belegte freie Plätze mit `tests/creatorLocker.test.mjs` prüfen.
+26. Bei `--replace --reconnect` die Blase mit einer ungelesenen Nachricht ausblenden. Bei der Netzrückkehr eine neuere Nachricht mit gleichem Zähler und Vorschautext melden. Das Profil muss stehen bleiben. Die Blase muss zurückkehren, zum passenden Chat führen und erst nach Anzeige den Empfang bestätigen. Das Testpostfach liefert die jüngste Sendezeit.
+27. Im Standardpaket den eigenen Rang 82 antippen. Auf 320, 390 und 440 Pixeln sowie quer bei 568 und 844 Pixeln dürfen nur die Listenzeilen zwischen Podest und Fußleiste scrollen. Platz 100 muss erreichbar sein. Anschließend die Ortswahl in einem getrennten Offline-Build gemäß Punkt 17 prüfen. Bei „Deutschland“ und „Top Speed“ muss der zusätzlich gelieferte eigene Platz 280 ohne Sprungtaste erscheinen. Keine Plätze zwischen 100 und 280 erfinden. Die letzte Variante von `--scrollbar` prüft die Darstellung ohne 3D-Posen.
+28. Bei `--regions` auf „Deutschland“ wechseln. Der Name darf bei 320, 390 und 440 Pixeln nicht abgeschnitten sein. Für 50, 60 und 100 m je mindestens 44 × 44 CSS-Pixel Tippfläche prüfen. Auf dem iPhone zusätzlich einen langen Städtenamen und vergrößerte Schrift ausprobieren. Die komplette Bezeichnung muss im Auswahlfenster und für VoiceOver verfügbar bleiben.
+
+Für Standardansicht, Ortswahl und Scrollgriff jeweils das zuletzt erstellte Paket verwenden. Die folgenden Befehle in einem separaten Arbeitsverzeichnis mit unverändertem Lockfile ausführen.
+
+```sh
+RUNNIT_NATIVE_BACKEND_MODE=offline node scripts/build-native-preview-web.mjs
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-rankings.mjs dist /tmp/runnit-rekorde
+VITE_RUNNIT_PODIUM_ENABLED=true VITE_BETA_REGIONS_ENABLED=true RUNNIT_NATIVE_BACKEND_MODE=offline node scripts/build-native-preview-web.mjs
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-region --regions
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-region-flach --regions --no-webgl
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-griff --scrollbar
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-griff-flach --scrollbar --no-webgl
+```
 
 ## iPhone-Test von 1.1 (1500)
 
