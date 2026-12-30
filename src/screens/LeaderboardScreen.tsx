@@ -266,6 +266,9 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
   <div className="record-segments" role="group" aria-label="Ranglistenregion">
    {(['city','country','global'] as const).map((item,i)=><button key={item} type="button" aria-pressed={scope===item} onClick={()=>{
      if(scope===item)return;
+     // Choosing a country can discard the city used when this dialog
+     // opened. Cancel an unfinished search back to the last valid list.
+     if(query)previousScope.current=scope;
      if(autoPending.current)autoAttempted.current=false;
      regionPending.current?.abort();
      setScope(item);

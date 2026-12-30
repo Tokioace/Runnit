@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import {browseRankingRegion,emptyRegionSelection,rankingQuery} from '../src/lib/leaderboardRegion.ts';
 
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 
@@ -107,6 +108,28 @@ test('navigation retires pending region requests and native Escape closes the fi
    assert.ok(controller.signal.aborted);
    assert.deepEqual(events,[...query?[]:['global'],'close',{preventScroll:true}]);
  }
+});
+
+test('cancelling an incomplete city change keeps the country just chosen in the same records dialog',()=>{
+ const s=read('src/screens/LeaderboardScreen.tsx');
+ const click=s.split('aria-pressed={scope===item} onClick={()=>{')[1].split('}}>')[0];
+ const close=s.slice(s.indexOf(' const closeOptions='),s.indexOf(' useEffect(',s.indexOf(' const closeOptions=')));
+ const change=new Function('item','scope','query','previousScope','regionState','rankingQuery','setScope',
+   'autoPending','autoAttempted','regionPending','setRegionOpen','setRegionHits','setRegionMessage',click);
+ const cancel=new Function('query','previousScope','setScope','closeRegion','optionsDialog','optionsButton',
+   'const regional=true;'+close+'\ncloseOptions();');
+ const previous={current:'city'},noop=()=>{};
+ let scope='city',state=browseRankingRegion(emptyRegionSelection,{
+   countryCode:'DE',countryName:'Deutschland',cityId:'osm:N:1',cityName:'Berlin',
+ });
+ const choose=item=>change(item,scope,rankingQuery(state,scope),previous,state,rankingQuery,
+   value=>{scope=value;},{},{},{},noop,noop,noop);
+ choose('country');
+ state=browseRankingRegion(state,{countryCode:'FR',countryName:'Frankreich',cityId:null,cityName:null});
+ choose('city');
+ assert.equal(rankingQuery(state,scope),null);
+ cancel(rankingQuery(state,scope),previous,value=>{scope=value;},noop,{},{});
+ assert.deepEqual(rankingQuery(state,scope),{scope:'country',countryCode:'FR'});
 });
 
 test('one top-layer filter keeps category, distance and region out of the results panel',()=>{
