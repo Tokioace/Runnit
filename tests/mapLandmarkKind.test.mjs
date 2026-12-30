@@ -8,6 +8,20 @@ function check(layer,cases){
   }
 }
 
+test('only an explicit garage, garage row or carport on the building layer represents a garage',()=>{
+  check('building',[
+    [{building:'garage'},'garage'],[{building:' garages '},'garage'],[{building:'Carport'},'garage'],
+    [{class:'garage'},'garage'],[{class:'building',subclass:'garages'},'garage'],
+    [{building:'yes',name:'Garage'}],[{building:'parking'}],[{amenity:'parking',parking:'garage_boxes'}],
+    [{class:'shed',render_height:3}],[{class:'shop',subclass:'garage'}],
+    [{building:'house',name:'Mit Garage'},'house']
+  ])
+  for(const layer of ['poi','landuse','transportation'])check(layer,[
+    [{class:'garages'}],[{building:'garage'}],[{class:'building',subclass:'carport'}],
+    [{class:'parking',name:'Carport'}]
+  ])
+})
+
 test('landuse sports surfaces stay separate from roads, recreation and railway lines',()=>{
   check('landuse',[
     [{class:'stadium'},'stadium'],[{class:'pitch'},'pitch'],[{class:'track'},'track'],

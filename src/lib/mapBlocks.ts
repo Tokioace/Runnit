@@ -123,37 +123,3 @@ export function blockInstances(lots:Lot[],trees:number[]=[]){
   data.set(crowns,walls.length+roofs.length+trees.length);
   return {data,crowns:crowns.length/stride,trees:trees.length/stride,walls:walls.length/stride,roofs:roofs.length/stride};
 }
-
-// Small ornamental trees along the edge of actual parks and riverbanks.
-// These are scenery only. They never enter the map's GPS or route sources.
-export function gardenEdge(ring:number[][], origin:MercatorCoordinate, water:boolean, out:number[]) {
-  if(!ring || ring.length<4 || ring.length>1200 || out.length>=stride*360)return;
-  const unit=origin.meterInMercatorCoordinateUnits();
-  const boundary:XY[]=[];
-  let area=0;
-  for(const [lng,lat] of ring){
-    if(!Number.isFinite(lng+lat)||Math.abs(lat)>85.052||Math.abs(lng)>180)return;
-    const pos=MercatorCoordinate.fromLngLat([lng,lat]);
-    const p:XY=[(pos.x-origin.x)/unit,(pos.y-origin.y)/unit];
-    const prev=boundary[boundary.length-1];
-    if(prev)area+=prev[0]*p[1]-p[0]*prev[1];
-    boundary.push(p);
-  }
-  if(Math.abs(area)<24)return;
-  const side=Math.sign(area)*(water?-1.65:3.8);
-  let next=6;
-  for(let i=1;i<boundary.length && out.length<stride*360;i++){
-    const [x,y]=boundary[i-1], dx=boundary[i][0]-x, dy=boundary[i][1]-y;
-    const length=Math.hypot(dx,dy);
-    if(!length || length>480)continue;
-    for(;next<length && out.length<stride*360;next+=water?12:9){
-      const u=x+(dx*next-dy*side)/length;
-      const v=y+(dy*next+dx*side)/length;
-      if(u*u+v*v>320*320)continue;
-      const tone=((i*19+Math.round(next)*43)%97)/97;
-      const radius=(water?1.8:2.4)+tone*1.25;
-      out.push(u,v,radius,tone,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0);
-    }
-    next-=length;
-  }
-}

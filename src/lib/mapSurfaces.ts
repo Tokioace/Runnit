@@ -29,28 +29,10 @@ export function mapFinish(finish: Finish) {
         const sun=9*t+grain*7;
         r=105+sun*1.6; g=222+sun*.75; b=105-sun;
       } else {
-        const light=grain*10 + Math.sin(x*3*wave+Math.sin(y*wave*5))*8;
+        const light=grain*13 + Math.sin(x*wave+Math.sin(y*wave*2))*17+Math.cos((x-y)*wave*3)*6;
         r=145+light; g=230+light; b=51+light;
       }
       data[i] = r; data[i+1] = g; data[i+2] = b; data[i+3] = 255;
-    }
-  }
-  if (finish === 'grass') {
-    // Mottled shade on actual parks only. Wrap both edges for seamless tiling.
-    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    for (let patch = 0; patch < 21; patch++) {
-      const px = Math.floor(random() * size), py = Math.floor(random() * size);
-      const radius = 3 + random() * 5;
-      for (let y = -8; y <= 10; y++) for (let x = -8; x <= 10; x++) {
-        const i = 4 * (((py+y+size)%size) * size + (px+x+size)%size);
-        const d = Math.hypot(x, y) / radius;
-        if (d < 1) {
-          const tint = random()*12 + Math.sqrt(1-d*d)*56 - (x+y)*5;
-          data[i] = 37+tint; data[i+1] = 164+tint; data[i+2] = 55+tint*.4;
-        } else if (Math.hypot(x-2, y-2) < radius) {
-          data[i] *= 0.6; data[i+1] *= 0.65; data[i+2] *= 0.8;
-        }
-      }
     }
   }
   return {width: size, height: size, data};

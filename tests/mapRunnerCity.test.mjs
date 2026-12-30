@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import {MercatorCoordinate} from 'maplibre-gl'
 import {mapStride,runnerYaw} from '../src/lib/mapRunnerMotion.ts'
 import {SKYLINE_ID,skylineLayer,attachSkylineRunner,skylineView,rememberSkyline} from '../src/lib/mapSkyline.ts'
-import {cityLot,blockInstances,stride,gardenEdge} from '../src/lib/mapBlocks.ts'
+import {cityLot,blockInstances,stride} from '../src/lib/mapBlocks.ts'
+import {readTree,writeTrees} from '../src/lib/mapVegetation.ts'
+import {paintDetails,DETAIL_SOURCE} from '../src/lib/mapDetailLayers.ts'
 import {buildings,buildingIndex} from '../src/lib/mapArchitecture.ts'
 import {mapRunnerPose} from '../src/components/map/mapRunnerPose.ts'
 import {teamPaletteSize} from '../src/street/motion/studio/teamStride.ts'
@@ -200,7 +202,7 @@ test('all twelve families keep seeded geometry stable and every crown on its par
   ])
   assert.equal(buildingIndex(1),11)
   const greenery=[]
-  gardenEdge(box(40,40,9,9),origin,false,greenery)
+  writeTrees([readTree({},box(40,40,9,9)[0],origin)],greenery)
   assert.ok(greenery.length>0)
   const treeData=new Float32Array(greenery)
   for(const polygon of [[box(1,1,23,17)],[notch],courtyard])for(const shape of windings(polygon)){
@@ -295,26 +297,22 @@ test('open, degenerate, malformed and oversized footprints do not enter the inst
   assert.equal(blockInstances([]).data.length,0)
 })
 
-test('park trees stay inside, riverbank trees outside, and garden instances stay bounded',()=>{
-  const park=box(5,5,60,60)
-  for(const water of [false,true])for(const shape of [park,park.toReversed()]){
-    const out=[]
-    gardenEdge(shape,origin,water,out)
-    const {data,walls,roofs,trees,crowns}=blockInstances([cityLot([box(1,1,3,3)],origin)],out)
-    assert.ok(trees>0)
-    assert.equal(data.length,(walls+roofs+trees+crowns)*stride)
-    for(const [x,y,r] of rows(data,walls+roofs,trees)){
-      assert.ok(r>0)
-      // An evenly spaced tree can land exactly on the adjoining edge.
-      assert.equal(x>=5 && x<=65 && y>=5 && y<=65,!water)
-    }
-  }
+test('mapped tree instances retain the exact fix, skip invalid coordinates and stay bounded',()=>{
+  const points=box(5,5,60,60)
   const out=[]
-  for(const invalid of [[],[[NaN,0],...park.slice(1)],box(5,5,1,1),box(500,500,60,60)])
-    gardenEdge(invalid,origin,false,out)
-  assert.equal(out.length,0)
-  for(let i=0;i<30;i++)gardenEdge(park,origin,false,out)
-  assert.equal(out.length,360*stride)
+  writeTrees(points.map(p=>readTree({},p,origin)),out)
+  const {data,walls,roofs,trees,crowns}=blockInstances([cityLot([box(1,1,3,3)],origin)],out)
+  assert.equal(trees,4)
+  assert.equal(data.length,(walls+roofs+trees+crowns)*stride)
+  for(const [x,y,r] of rows(data,walls+roofs,trees)){
+    assert.ok(r>0)
+    assert.ok([5,65].includes(x)&&[5,65].includes(y))
+  }
+  for(const invalid of [[],[NaN,0],[89,97],box(500,500,60,60)[0]])
+    assert.equal(readTree({},invalid,origin),undefined)
+  const dense=[]
+  writeTrees(Array.from({length:700},(_,i)=>({at:[i/4,0],tone:.2,radius:1})),dense)
+  assert.equal(dense.length,600*stride)
 })
 
 test('equal village footprints have a repeatable skyline independent of the camera',()=>{
@@ -395,6 +393,32 @@ test('tilt and style teardown stop skyline work, repeated idle does not start a 
   layer.onAdd()
   listeners.get('remove')()
   assert.equal(listeners.size,0)
+})
+
+test('returning from an event cannot restore neighbourhood details after opting out',()=>{
+  const listeners=new Map()
+  let paints=0
+  const owner={}
+  const map={
+    on:(e,f)=>listeners.set(e,f),off:e=>listeners.delete(e),
+    getZoom:()=>17,getPitch:()=>46,getCenter:()=>[9,47],
+    getCanvas:()=>({clientWidth:390,clientHeight:844}),
+    getLayer:id=>id===SKYLINE_ID||id==='footprints'?owner:undefined,
+    getSource:()=>({setData(){listeners.get('sourcedata')({sourceId:DETAIL_SOURCE})}}),
+    queryRenderedFeatures:()=>[{properties:{},geometry:{type:'Polygon',coordinates:[box(5,5,20,20)]}}],
+    triggerRepaint:()=>paints++
+  }
+  const layer=skylineLayer(map,'footprints')
+  layer.onAdd()
+  paintDetails(map,[{properties:{natural:'shrub'},geometry:{type:'Point',coordinates:[9,47]}}])
+  listeners.get('idle')()
+  const restore=rememberSkyline(map)
+  paintDetails(map,[])
+  listeners.get('idle')()
+  assert.equal(paints,2)
+  restore()
+  assert.equal(paints,2)
+  layer.onRemove()
 })
 
 test('tracking fixes while flat, zoomed out or without a skyline never requests a city frame',()=>{

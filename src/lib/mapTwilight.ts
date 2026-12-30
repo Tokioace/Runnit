@@ -13,6 +13,17 @@ function tint(day:string,night:string,t:number){
   return '#'+channel(1)+channel(3)+channel(5);
 }
 
+// These optional sources can arrive well after the first twilight pass.
+// Read the current light once, then use the same transitions as the base map.
+export function lightMapDetails(map:GLMap,level:number){
+  if(!map.getLayer('runnit-osm-garden'))return
+  map.setPaintProperty('runnit-osm-garden','fill-color',['case',['==',['get','natural'],'scrub'],
+    tint('#078565','#063e48',level),tint('#55bd66','#086353',level)])
+  map.setPaintProperty('runnit-osm-garden','fill-outline-color',tint('#82eed2','#53b0a7',level))
+  map.setPaintProperty('runnit-osm-plan','fill-color',tint('#92dced','#294c91',level))
+  map.setPaintProperty('runnit-osm-lane-edge','line-color',tint('#117797','#008dc4',level))
+}
+
 export function streetSky(map:GLMap,t:number){
   map.setSky({
     'sky-color':tint('#0584ef','#030b33',t),
@@ -99,6 +110,10 @@ function palette(map:GLMap){
       }else if(name==='runnit-tower-sites'){
         color(id,'fill-color','#294c91');
         color(id,'fill-outline-color','#6eddff');
+      }else if(name.startsWith('runnit-garden-')||name.startsWith('runnit-forest-')){
+        const garden=name.startsWith('runnit-garden-');
+        color(id,'fill-color',garden?'#05665d':'#043546');
+        color(id,'fill-outline-color',garden?'#5ed8ad':'#087775');
       }else if(name.startsWith('runnit-'))continue;
       else if(name.includes('water'))color(id,'fill-color','#052575','#010b24');
       else if(/park|forest|grass|wood|pitch|recreation|landcover/.test(name)){
@@ -113,7 +128,8 @@ function palette(map:GLMap){
           map.setPaintProperty(id,'line-width',['interpolate',['linear'],['zoom'],14,0,17,14+13*t]);
           map.setPaintProperty(id,'line-blur',5+8*t);
         });
-      }else if(name==='runnit-shore')color(id,'line-color','#afffff');
+      }else if(name==='runnit-lane-edge')color(id,'line-color','#008dc4');
+      else if(name==='runnit-shore')color(id,'line-color','#afffff');
       else if(name==='park_outline')color(id,'line-color','#3affc6');
       else if(name.includes('waterway'))color(id,'line-color','#13adff');
       else if(name.startsWith('runnit-edge-')){
@@ -157,6 +173,7 @@ export function installTwilight(map:GLMap,skyline:string){
     if(next===level)return;
     level=next;
     streetSky(map,next);
+    lightMapDetails(map,next);
     for(const apply of paint)apply(next);
     surface.style?.setProperty('--city-night',String(next));
     surface.style?.setProperty('--city-dusk',String(4*next*(1-next)));

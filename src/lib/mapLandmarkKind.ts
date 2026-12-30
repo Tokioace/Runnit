@@ -1,6 +1,6 @@
 export type LandmarkKind='stadium'|'track'|'sports_hall'|'pitch'|'soccer'|'tennis'|'pool'|'church'|'chapel'|'townhall'|
   'school'|'university'|'monument'|'museum'|'hospital'|'station'|'worship'|'castle'|'forest'|
-  'house'|'apartments'|'terrace'|'residential';
+  'house'|'apartments'|'terrace'|'residential'|'garage';
 
 const tag=(value:unknown)=>typeof value==='string'?value.trim().toLowerCase():'';
 
@@ -38,6 +38,7 @@ function building(kind:string):LandmarkKind|undefined {
   switch(kind){
     case 'house': case 'detached':return 'house';
     case 'apartments':return 'apartments';
+    case 'garage': case 'garages': case 'carport':return 'garage';
     case 'terrace': case 'semidetached_house':return 'terrace';
     case 'residential':return 'residential';
     case 'train_station':return 'station';

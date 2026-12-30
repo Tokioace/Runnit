@@ -36,6 +36,29 @@ export function inside({rings,left,right,top,bottom}:Shape,x:number,y:number){
   return hit
 }
 
+// A narrow annex can partly overlap a buffered building tile even when
+// neither centre lies in the other building. Shared walls and courtyards
+// are fine. Only reject a second model when their interiors overlap.
+export function overlapsLot(a:Shape,b:Shape){
+  const l=Math.max(a.left,b.left),r=Math.min(a.right,b.right)
+  const t=Math.max(a.top,b.top),d=Math.min(a.bottom,b.bottom)
+  if(r-l<.001||d-t<.001)return false
+  const x=(l+r)/2,y=(t+d)/2
+  if(inside(a,x,y)&&inside(b,x,y))return true
+  const cross=([x,y]:XY,[u,v]:XY,[px,py]:XY)=>(u-x)*(py-y)-(v-y)*(px-x)
+  const between=(u:number,v:number)=>u*v< -1e-10
+  for(const ar of a.rings)for(let i=0,j=ar.length-1;i<ar.length;j=i++){
+    const p=ar[j],q=ar[i]
+    if(Math.min(p[0],q[0])>r||Math.max(p[0],q[0])<l||
+      Math.min(p[1],q[1])>d||Math.max(p[1],q[1])<t)continue
+    for(const br of b.rings)for(let k=0,h=br.length-1;k<br.length;h=k++){
+      const u=br[h],v=br[k]
+      if(between(cross(p,q,u),cross(p,q,v))&&between(cross(u,v,p),cross(u,v,q)))return true
+    }
+  }
+  return false
+}
+
 // Find a stable long axis, even for an oval venue. Do not rotate a
 // building when the user turns the camera. All calculations are in metres.
 export function orientedBounds(site:Site):LandmarkFrame {

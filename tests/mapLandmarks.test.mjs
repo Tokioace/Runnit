@@ -4,6 +4,7 @@ import {MercatorCoordinate} from 'maplibre-gl'
 import {cityLot,stride} from '../src/lib/mapBlocks.ts'
 import {tileFootprints} from '../src/lib/mapTileFootprints.ts'
 import {cityLandmarks} from '../src/lib/mapLandmarks.ts'
+import {paintDetails,mapDetails} from '../src/lib/mapDetailLayers.ts'
 import {fitLandmark} from '../src/lib/mapLandmarkFootprints.ts'
 
 const origin=MercatorCoordinate.fromLngLat([10.237,48.761]),unit=origin.meterInMercatorCoordinateUnits()
@@ -65,27 +66,25 @@ test('stadium, nested pitch and track use one mesh and a separate tennis court s
   assert.ok(extra.triangles.length>count)
 })
 
-test('woodland follows the source polygon, leaving clearings and buildings empty',()=>{
-  const layers={landcover:[area(5,'wood',rect(-90,-90,180,180),rect(-30,-30,60,60).reverse())]}
-  const cabin=cityLot([rect(40,40,25,25)],origin)
-  const trees=[],again=[]
-  scene(layers,[cabin],trees)
-  scene(layers,[cabin],again)
-  assert.deepEqual(trees,again)
-  assert.ok(trees.length>90*stride)
-  for(let i=0;i<trees.length;i+=stride){
-    const [x,y]=trees.slice(i,i+2)
-    assert.ok(Math.max(Math.abs(x),Math.abs(y))>30)
-    assert.ok(!(x>=40&&x<=65&&y>=40&&y<=65))
-  }
+test('woodland and gardens only supply shapes, never individual tree positions',()=>{
+  const layers={landcover:[area(5,'wood',rect(-90,-90,180,180),rect(-30,-30,60,60).reverse())],
+    landuse:[area(4,'garden',rect(-14,-14,28,28))],poi:[poi(4,4,'tree_row')]}
+  const trees=[]
+  scene(layers,[],trees)
+  assert.deepEqual(trees,[])
+  layers.poi.push(poi(41,32,'natural','tree'),poi(41,32,'tree'))
+  scene(layers,[],trees)
+  assert.equal(trees.length,stride)
+  assert.ok(Math.hypot(trees[0]-41,trees[1]-32)<.00001)
 })
 
-test('clipped river edges do not plant floating trees, island and bank roots survive',()=>{
-  const tree=(x,y)=>[x,y,3,.9,...Array(16).fill(0)]
-  const layers={water:[area(7,'river',rect(-40,-80,80,160),rect(-9,-12,18,24).reverse())]}
-  const trees=[...tree(-28,0),...tree(0,0),...tree(26,0),...tree(44,0),...tree(54,0)]
+test('river and building conflicts are skipped, island and bank roots keep their surveyed locations',()=>{
+  const layers={water:[area(7,'river',rect(-40,-80,80,160),rect(-9,-12,18,24).reverse())],
+    poi:[-28,0,26,44,54].map(x=>poi(x,0,'tree'))}
+  const trees=[]
   scene(layers,[cityLot([rect(50,-10,12,20)],origin)],trees)
-  assert.deepEqual(trees,[...tree(0,0),...tree(44,0)])
+  assert.equal(trees.length,2*stride)
+  assert.ok(Math.abs(trees[0])<.00001&&Math.abs(trees[stride]-44)<.00001)
 })
 
 test('a sports site and an identical untyped building make a single stadium',()=>{
@@ -93,4 +92,40 @@ test('a sports site and an identical untyped building make a single stadium',()=
   const {regular,triangles}=scene({landuse:[area(7,'stadium',stadium)]},[cityLot([stadium],origin)])
   assert.equal(regular.length,0)
   assert.ok(triangles.length>2000*stride)
+})
+
+test('survey garages respect attached walls, courtyards, occupied corners and tile copies',()=>{
+  const garage=(x,y)=>({...area(1,'building',rect(x,y,6,4)),properties:{building:'garage'}})
+  const map={getSource:()=>({setData(){}})}
+  const lot=cityLot([rect(-12,-12,24,24),rect(-6,-5,12,10).reverse()],origin)
+  function count(...features){
+    paintDetails(map,features)
+    const result=cityLandmarks(map,'tiles',origin,[lot],[])
+    assert.deepEqual(result.regular,[lot])
+    return result.triangles.length
+  }
+  const one=count(garage(12,5))
+  assert.ok(one>0)
+  assert.equal(count(garage(12,5),garage(12.1,5)),one)
+  assert.equal(count(garage(12,5),garage(-3,-2)),2*one)
+  assert.equal(count(garage(11,11)),0)
+  assert.equal(count(garage(8,-10)),0)
+  assert.equal(count(),0)
+  assert.deepEqual(mapDetails(map),[])
+})
+
+test('the surveyed trunk wins over its rounded tile copy without moving the next tree',()=>{
+  const nodes=[poi(10,9,'tree'),poi(10.3,9,'tree')]
+  const map={getSource:()=>({setData(){}}),
+    querySourceFeatures:(_,{sourceLayer})=>sourceLayer==='poi'?[poi(9.87,9.07,'tree'),poi(15,9,'tree')]:[]}
+  const out=[]
+  paintDetails(map,nodes)
+  cityLandmarks(map,'tiles',origin,[],out)
+  assert.equal(out.length,3*stride)
+  for(const [i,x] of [10,10.3,15].entries())assert.ok(Math.hypot(out[i*stride]-x,out[i*stride+1]-9)<.00001)
+  paintDetails(map,[])
+  const tiled=[]
+  cityLandmarks(map,'tiles',origin,[],tiled)
+  assert.equal(tiled.length,2*stride)
+  assert.ok(Math.abs(tiled[0]-9.87)<.00001)
 })

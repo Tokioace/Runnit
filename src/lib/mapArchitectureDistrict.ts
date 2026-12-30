@@ -10,7 +10,7 @@ const families={
   centre:['TWIN','CRYSTAL','SAIL','TWIN','ARCADE','CRYSTAL'],
 } as const;
 
-// Use the very same visible polygons as the riverbank trees. Project once
+// Use the visible shorelines and park boundaries. Project once
 // into the local metre coordinates shared by walls, courtyards and roofs.
 export function districtPlan(origin:MercatorCoordinate){
   const edges:Edge[]=[];

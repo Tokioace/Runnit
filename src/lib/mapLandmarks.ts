@@ -1,13 +1,16 @@
 import {MercatorCoordinate,type Map as GLMap} from 'maplibre-gl'
 import {cityLot,stride} from './mapBlocks.ts'
 import {landmarkKind,type LandmarkKind} from './mapLandmarkKind.ts'
-import {bounds,fitLandmark,inside,localPoint,type Shape,type Site,type XY} from './mapLandmarkFootprints.ts'
+import {bounds,fitLandmark,inside,localPoint,overlapsLot,type Shape,type Site,type XY} from './mapLandmarkFootprints.ts'
 import {landmarkMesh,type LandmarkFrame} from './mapLandmarkMesh.ts'
 import {civicModel} from './mapCivicModels.ts'
 import {sportsModel} from './mapSportsModels.ts'
 import {homeModel} from './mapHomes.ts'
+import {isTreePoint,readTree,writeTrees,mergeTrees,type MappedTree} from './mapVegetation.ts'
 import {tileFootprints} from './mapTileFootprints.ts'
 import {reserveLandmarkSpace} from './mapStreetNames.ts'
+import {mapDetails} from './mapDetailLayers.ts'
+import {mappedBoundaries} from './mapBoundaries.ts'
 
 type Area=Shape & {kind:LandmarkKind;site?:Site}
 type Mark={kind:LandmarkKind;at:XY}
@@ -25,12 +28,25 @@ function context(map:GLMap,source:string,origin:MercatorCoordinate){
   const marks=new Map<string,Mark>()
   const areas=new Map<string,Area>()
   const water:Shape[]=[]
-  if(!map.querySourceFeatures)return {marks,areas,water}
-  for(const layer of ['poi','landuse','landcover','water']){
+  const points:MappedTree[]=[]
+  if(!map.querySourceFeatures)return {marks,areas,water,points}
+  for(const layer of ['poi','landuse','landcover','water','park','natural','tree','trees']){
     const hits=map.querySourceFeatures(source,{sourceLayer:layer})
     const shapes=[]
     for(const feature of hits){
-      const kind=landmarkKind(feature.properties??{},layer)
+      const properties=feature.properties??{}
+      if(points.length<5000&&isTreePoint(properties,layer)){
+        const g=feature.geometry
+        const coords=g.type==='Point'?[g.coordinates]:g.type==='MultiPoint'?g.coordinates:[]
+        for(const c of coords){
+          const tree=readTree(properties,c,origin)
+          if(tree)points.push(tree)
+          if(points.length>=5000)break
+        }
+        continue
+      }
+      const kind=landmarkKind(properties,layer)
+      if(kind==='forest')continue // polygon rendered by the style
       if(!kind&&layer!=='water')continue
       const geometry=feature.geometry
       if(geometry.type==='Point'&&kind){
@@ -45,7 +61,7 @@ function context(map:GLMap,source:string,origin:MercatorCoordinate){
       if(!polygon[0]?.length||polygon.length>96)continue
       const bank=layer==='water'&&!kind
       if(bank?water.length>=128:areas.size>=400)continue
-      const large=bank||kind==='forest'||kind==='residential'
+      const large=bank||kind==='residential'
       const site=large?undefined:cityLot(polygon,origin)
       if(!large&&!site)continue
       let rings=site?.rings
@@ -68,35 +84,13 @@ function context(map:GLMap,source:string,origin:MercatorCoordinate){
       else areas.set(kind+key([left,top])+key([right,bottom]),{...shape,kind,site})
     }
   }
-  return {marks,areas,water}
-}
-
-// Reuse the lightweight tree instances, anchored to a world grid. Avoid
-// filling clearings or the bounding rectangle of a winding forest edge.
-function woods(areas:Area[],lots:Shape[],origin:MercatorCoordinate,trees:number[]){
-  const unit=origin.meterInMercatorCoordinateUnits()
-  // Fixed Mercator anchors, about 12 m apart at 49 degrees latitude.
-  const step=1/2**21,spacing=step/unit,ox=origin.x/step,oy=origin.y/step
-  const emitted=new Set<number>()
-  let budget=5200
-  for(const area of areas){
-    const l=Math.ceil(ox+Math.max(-290,area.left)/spacing),r=Math.floor(ox+Math.min(290,area.right)/spacing)
-    const t=Math.ceil(oy+Math.max(-290,area.top)/spacing),b=Math.floor(oy+Math.min(290,area.bottom)/spacing)
-    for(let i=l;i<=r;i++)for(let j=t;j<=b;j++){
-      if(--budget<0 || trees.length>=stride*600)return
-      const bits=Math.imul(i,73856093)^Math.imul(j,19349663)
-      const hash=Math.imul(bits^(bits>>>16),0x45d9f3b)>>>0
-      const x=(i-ox+((hash&255)-128)*.003)*spacing,y=(j-oy+((hash>>>8&255)-128)*.003)*spacing
-      if(emitted.has(hash)||!inside(area,x,y)||lots.some(l=>inside(l,x,y)))continue
-      emitted.add(hash)
-      trees.push(x,y,3.3+(hash%31)*.13,1.01+((hash>>>16)%98)*.01,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)
-    }
-  }
+  return {marks,areas,water,points}
 }
 
 function modelHeight(kind:LandmarkKind,width:number,height?:number){
   const limit=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(v,hi))
   switch(kind){
+    case 'garage':return limit(height??width*.33,2.7,4.2)
     case 'stadium':return limit(width*.22,22,44)
     case 'track':case 'pitch':case 'pool':case 'soccer':case 'tennis':return 1.5
     case 'sports_hall':return limit(height??width*.24,10,16)
@@ -134,22 +128,41 @@ function ground(map:GLMap,origin:MercatorCoordinate,frame:LandmarkFrame,field:bo
 }
 
 export function cityLandmarks(map:GLMap,source:string,origin:MercatorCoordinate,sites:Site[],trees:number[]){
-  const {marks,areas,water}=context(map,source,origin)
+  const {marks,areas,water,points}=context(map,source,origin)
   const surroundings=[...areas.values()]
   const lots=sites.map(site=>({...bounds(site.rings),site,kind:site.kind}))
+  const extra=mapDetails(map)
+  const surveyed:MappedTree[]=[]
+  for(const {properties,geometry} of extra){
+    if(!properties)continue
+    if(geometry.type==='Point'&&isTreePoint(properties,'poi')){
+      const tree=readTree(properties,geometry.coordinates,origin)
+      if(tree)surveyed.push(tree)
+    }
+    if(geometry.type!=='Polygon'||!properties.building)continue
+    const kind=landmarkKind(properties,'building')
+    if(!kind)continue
+    const site=cityLot(geometry.coordinates,origin)
+    if(!site||distance(site.centre)>350**2)continue
+    // Keep an existing outline at tile seams. Match only a compatible
+    // parcel, never promote a nearby house merely because it is close.
+    const shape=bounds(site.rings)
+    const match=lots.find(l=>inside(l,...site.centre)&&inside(shape,...l.site.centre)&&
+      inside(l,...l.site.centre)&&inside(shape,...site.centre))
+    if(match){
+      if((!match.kind||home(match.kind))&&Math.abs(match.left-shape.left)<1.5&&
+        Math.abs(match.right-shape.right)<1.5&&Math.abs(match.top-shape.top)<1.5&&
+        Math.abs(match.bottom-shape.bottom)<1.5)match.kind=kind
+    }else if(!lots.some(l=>overlapsLot(l,shape)||
+      (inside(l,...site.centre)&&inside(shape,...site.centre))||
+      (inside(shape,...l.site.centre)&&inside(l,...l.site.centre)))){
+      lots.push({...shape,kind,site})
+    }
+  }
   const homes=surroundings.filter(a=>a.kind==='residential')
   const fields=surroundings.filter(a=>openSpace.has(a.kind))
   const occupied=[...water,...fields,...lots]
-  // An edge cut out of a river tile may be in the middle of the water
-  // on the next tile. Keep only roots on dry land, including real islands.
-  let write=0
-  for(let i=0;i<trees.length;i+=stride){
-    if(occupied.some(shape=>inside(shape,trees[i],trees[i+1])))continue
-    if(write!==i)trees.copyWithin(write,i,i+stride)
-    write+=stride
-  }
-  trees.length=write
-  woods(surroundings.filter(a=>a.kind==='forest'),occupied,origin,trees)
+  writeTrees(mergeTrees(points,surveyed).filter(({at})=>!occupied.some(s=>inside(s,...at))),trees)
   const triangles:number[]=[]
   const destinations:{kind:LandmarkKind;site:Site;index?:number}[]=[]
   const matched=new Set<number>()
@@ -174,8 +187,8 @@ export function cityLandmarks(map:GLMap,source:string,origin:MercatorCoordinate,
       destinations.push({kind:a.kind,site:a.site})
     }else{
       // One campus can contain several unrelated utility buildings.
-      const wings=lots.filter(l=>inside(a,...l.site.centre)).sort((a,b)=>size(b.site)-size(a.site))
-      if(wings.length&&!wings.some(l=>l.kind===a.kind)&&!wings[0].kind)wings[0].kind=a.kind
+      const wings=lots.filter(l=>inside(a,...l.site.centre))
+      if(wings.length===1&&!wings[0].kind)wings[0].kind=a.kind
     }
   }
   lots.forEach((lot,index)=>{
@@ -218,9 +231,13 @@ export function cityLandmarks(map:GLMap,source:string,origin:MercatorCoordinate,
     }
   }
   reserveLandmarkSpace(map,reserved)
+  if(map.querySourceFeatures&&map.getZoom)mappedBoundaries(map,source,origin,triangles,extra)
   const regular:Site[]=[]
   lots.forEach(({site,kind},i)=>{
     if(matched.has(i))return
+    // Outside the detailed model budget the outline is enough. Never draw
+    // a generic apartment tower on a garage or a small carport.
+    if(kind==='garage')return
     // A venue can be tagged on both a leisure polygon and a matching
     // building. Do not cover it with a second generic tower. Independent
     // utility buildings and stands near its edge keep their own footprint.

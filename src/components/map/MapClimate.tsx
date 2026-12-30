@@ -9,10 +9,15 @@ import MapWeatherSky from './MapWeatherSky';
 import MapFirmament from './MapFirmament';
 import {startAirTraffic} from '../../lib/mapAirTraffic';
 import {attachTerrain} from '../../lib/mapTerrain';
+import {watchMapDetails,type DetailStatus} from '../../lib/mapDetailWatch';
 import './mapClimate.css';
 
 const preference='localWeather-v1';
 const terrainPref='localTerrain-v1';
+const detailPref='localMapDetails-v1';
+const detailText={loading:'Details werden geladen …',overview:'Für Details näher heranzoomen.',
+  unavailable:'Details gerade nicht verfügbar. Die Grundkarte bleibt nutzbar.',
+  ready:'Kartierte Details sind eingeblendet.',empty:'Keine zusätzlichen Einträge für diesen Ausschnitt.'};
 const conditions={clear:'Klar',clouds:'Wolkig',overcast:'Bedeckt',fog:'Nebel',drizzle:'Nieselregen',
   rain:'Regen',snow:'Schnee',storm:'Gewitter'};
 const icons={clear:Sun,clouds:CloudSun,overcast:Cloud,fog:CloudFog,drizzle:CloudRain,rain:CloudRain,snow:CloudSnow,storm:CloudLightning};
@@ -53,6 +58,8 @@ export default function MapClimate({map,userId,course,obscured,session}:Props){
   const [enabled,setEnabled]=useState(permitted);
   const [relief,setRelief]=useState(()=>!session?.aborted&&readPref(userId,terrainPref)==='on');
   const [missing,setMissing]=useState(false);
+  const [details,setDetails]=useState(()=>!session?.aborted&&readPref(userId,detailPref)==='on');
+  const [detailStatus,setDetailStatus]=useState<DetailStatus>('loading');
   const [forecast,setForecast]=useState<Forecast>('loading');
   const [sky,setSky]=useState(()=>light(map));
   const [error,warn]=useState(false);
@@ -63,6 +70,7 @@ export default function MapClimate({map,userId,course,obscured,session}:Props){
     const sync=()=>{
       setEnabled(permitted());
       setRelief(!session?.aborted&&readPref(userId,terrainPref)==='on');
+      setDetails(!session?.aborted&&readPref(userId,detailPref)==='on');
     };
     sync();
     window.addEventListener('storage',sync);
@@ -73,6 +81,13 @@ export default function MapClimate({map,userId,course,obscured,session}:Props){
     };
   },[userId,session]);
   useEffect(()=>startAirTraffic(map),[map]);
+  useLayoutEffect(()=>{
+    const allowed=()=>!session?.aborted&&readPref(userId,detailPref)==='on';
+    if(!details||!allowed())return;
+    const release=watchMapDetails(map,allowed,setDetailStatus);
+    session?.addEventListener('abort',release,{once:true});
+    return ()=>{session?.removeEventListener('abort',release);release()};
+  },[details,map,userId,session]);
   useLayoutEffect(()=>{
     setMissing(false);
     if(relief&&!session?.aborted&&readPref(userId,terrainPref)==='on'){
@@ -121,6 +136,12 @@ export default function MapClimate({map,userId,course,obscured,session}:Props){
     warn(false);
     dialog.current?.close();
   }
+  function toggleDetails(){
+    if(!writePref(userId,detailPref,details?'off':'on')){warn(true);return}
+    setDetails(!details);
+    warn(false);
+    dialog.current?.close();
+  }
   const status=data?conditions[data.kind]+' · '+Math.round(data.temperature)+' °C':
     typeof forecast==='string'?messages[forecast]:'Wetter';
   const Icon=data?data.kind==='clear'&&sky.night>.5?Moon:icons[data.kind]:CloudSun;
@@ -153,7 +174,15 @@ export default function MapClimate({map,userId,course,obscured,session}:Props){
           {missing && <p role="status">Höhen fehlen. Die flache Karte bleibt verfügbar.</p>}
           <button type="button" className="aero-button" onClick={toggleRelief}>{relief?'Relief ausschalten':'Relief einschalten'}</button>
         </section>
-        <p>Beide Einstellungen gelten für dieses Konto auf diesem Gerät.</p>
+        <section className="map-relief">
+          <h2>Stadtdetails</h2>
+          <p>Mehr Gassen, Garagen, Bäume, Gärten und Zäune, soweit in OpenStreetMap erfasst. Einfahrten und Wege mit Zugangsbeschränkung sind grau gestrichelt. Auch andere Wege können privat sein.</p>
+          <p>Beim Heranzoomen auf der Stadt- und Streckenkarte erhält Overpass deine IP-Adresse und den Ausschnitt um die auf 0,01° gerundete Kartenmitte. Das kann deinen ungefähren Standort verraten.</p>
+          <p>Höchstens eine Anfrage pro Minute. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap-Mitwirkende</a></p>
+          {details&&<p role="status">{detailText[detailStatus]}</p>}
+          <button type="button" className="aero-button" onClick={toggleDetails}>{details?'Stadtdetails ausschalten':'Stadtdetails einschalten'}</button>
+        </section>
+        <p>Die Einstellungen gelten für dieses Konto auf diesem Gerät.</p>
         <button type="button" className="aero-button" onClick={()=>dialog.current?.close()}>Schließen</button>
       </dialog>
     </>}

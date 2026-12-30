@@ -2,6 +2,8 @@ import type { ExpressionSpecification, Map as GLMap } from 'maplibre-gl';
 import { skylineLayer, SKYLINE_ID } from './mapSkyline.ts';
 import { installStreetNames, isStreetName } from './mapStreetNames.ts';
 import { registerFinish } from './mapSurfaces.ts';
+import { installGreenAreas } from './mapVegetation.ts';
+import { installLanes } from './mapDetailLayers.ts';
 import { installTwilight, streetSky } from './mapTwilight.ts';
 export { isStreetName } from './mapStreetNames.ts';
 
@@ -253,6 +255,9 @@ export function styleDaylight(map: GLMap, street = import.meta.env?.MODE === 'st
   if (street) {
     if (map.getLayer(SKYLINE_ID)) return;
     const before = layers.find(layer => layer.type === 'symbol')?.id;
+    const road=layers.find(l=>l.type==='line'&&l['source-layer']==='transportation');
+    installGreenAreas(map,source,road?.id??before);
+    if(road)installLanes(map,source,before);
     if (!map.getLayer(SITES)) map.addLayer({
       id:SITES, type:'fill',source,'source-layer':'building',minzoom:14,
       paint:{'fill-color':'#dbfaff','fill-outline-color':'#188bd3',

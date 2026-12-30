@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {landmarkMesh} from '../src/lib/mapLandmarkMesh.ts'
 import {civicModel} from '../src/lib/mapCivicModels.ts'
 
-const kinds=['church','chapel','townhall','school','university','museum','station','hospital','worship','castle','monument']
+const kinds=['church','chapel','townhall','school','university','museum','station','hospital','worship','castle','monument','garage']
 const frame={width:32,depth:17,height:24,x:0,y:0,angle:0,seed:421}
 function mesh(kind,bounds=frame){
   const data=[]
@@ -33,6 +33,21 @@ test('civic roofs retain curved, illuminated blue glazing above the occupied flo
       for(const value of z)heights.add(Math.round(100*value/frame.height))
     }
     assert.ok(heights.size>=4,kind+' missing a layered canopy')
+  }
+})
+
+test('narrow stalls open at the short end, while a wider garage has separate roller doors along its width',()=>{
+  for(const [width,depth,doors,end] of [[6,3,1,true],[6.4,6,2,false],[16,5.8,5,false]]){
+    const data=mesh('garage',{...frame,width,depth,height:3.1})
+    const openings=[]
+    for(let i=0;i<data.length;i+=20){
+      if(data[i+3]!==.56)continue
+      const points=[4,8,12].map(j=>data.slice(i+j,i+j+3))
+      assert.ok(points.every(p=>p[end?0:1]>(end?width:depth)*.44))
+      openings.push(points)
+    }
+    assert.equal(openings.length,doors*2)
+    assert.ok(data.length/20<=100+20*doors)
   }
 })
 

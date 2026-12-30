@@ -367,6 +367,47 @@ function castle(m:LandmarkMesh){
   }
 }
 
+function garage(m:LandmarkMesh){
+  // The frame's X axis is always longest. Put the single roller door
+  // across the short end of a narrow stall and rows along the long side.
+  const end=m.width<7.6&&m.depth<4.7&&m.width>m.depth*1.25;
+  const w=end?m.depth:m.width,d=end?m.width:m.depth,h=m.height;
+  const bays=end?1:Math.max(1,Math.min(16,Math.round(w/3.2)));
+  const bay=.95*w/bays;
+  const point=(u:number,v:number,z:number):Vertex=>end?[v,-u,z]:[u,v,z];
+  m.box(0,0,0,(end?.88:.955)*m.width,(end?.955:.88)*m.depth,.755*h,ceramic);
+  m.box(0,0,.755*h,(end?.933:.979)*m.width,(end?.979:.933)*m.depth,.062*h,ice,.87);
+  // A low glass shell curves all the way over the continuous light bar.
+  // The two chrome strips along the sides follow the same cross-section.
+  const profile=[[-.489,.817],[-.437,.92],[-.236,.987],[.153,1],[.38,.965],[.488,.886],[.495,.817]];
+  const at=(u:number,i:number)=>point(u*w,profile[i][0]*d,profile[i][1]*h);
+  for(let i=0;i<profile.length-1;i++){
+    const tint=[blue,glass,patina,glass,blue,ice][i];
+    m.quad(at(-.444,i),at(.444,i),at(.444,i+1),at(-.444,i+1),tint,i===5?.88:.26);
+    for(const s of sides){
+      const a=s<0?-.49:.444,b=s<0?-.444:.49;
+      m.quad(at(a,i),at(b,i),at(b,i+1),at(a,i+1),chrome,.28);
+      m.tri(point(s*.49*w,0,h*.817),at(s*.49,s<0?i:i+1),at(s*.49,s<0?i+1:i),zinc,.16);
+    }
+  }
+  // High side glazing remains visible when looking along the driveway.
+  for(const s of sides){
+    const side:Wall=(u,z,offset=0)=>point(s*(.4775+offset)*w,-s*u,z);
+    panel(m,side,0,.538*h,.764*d,.147*h,blue,.12,.002);
+    panel(m,side,0,.614*h,.717*d,.05*h,patina,.54,.004);
+  }
+  const front:Wall=(u,z,offset=0)=>point(u,(.44+offset)*d,z);
+  for(let i=0;i<bays;i++){
+    const x=(i-(bays-1)/2)*bay;
+    panel(m,front,x,0,bay*.907,h*.724,ink,0,.005);
+    // Individual sections leave dark channels between the slats.
+    for(let j=0;j<4;j++)panel(m,front,x,(.027+j*.126)*h,.824*bay,.11*h,j%2?blue:slate,.08,.011);
+    panel(m,front,x,.553*h,.824*bay,.121*h,patina,.56,.011);
+    panel(m,front,x,.151*h,.212*bay,.037*h,chrome,.27,.016);
+    panel(m,front,x,.676*h,.823*bay,.022*h,ice,.92,.013);
+  }
+}
+
 export function civicModel(kind:string,m:LandmarkMesh){
   switch(kind){
     case 'church':case 'chapel':return church(m,kind==='chapel');
@@ -378,5 +419,6 @@ export function civicModel(kind:string,m:LandmarkMesh){
     case 'station':return station(m);
     case 'worship':return worship(m);
     case 'castle':return castle(m);
+    case 'garage':return garage(m);
   }
 }
