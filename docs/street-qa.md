@@ -11,6 +11,8 @@ STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-ziehen --gestures
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-ausblenden --dismiss
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-gasse --alley
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-map-light.mjs /tmp/runnit-tageslicht
+node scripts/qa-city-variety.mjs
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-seifenblase --soap
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-wiederverbinden --soap --reconnect
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-unterbrechung --recovery
@@ -28,7 +30,9 @@ Beim Eintreffen einer Nachricht im Profil bleiben Level, XP, Bestzeit und der Cr
 
 6. Die Bubble 450 ms ohne Ziehen halten. Erst dann soll unten das × erscheinen. Daneben loslassen und eine abgebrochene Berührung prüfen. Beide müssen die Bubble erhalten. Auf dem × loslassen und das Menü wechseln. Die Bubble bleibt in der laufenden Anmeldung verborgen, bis der bestätigte Zähler steigt. Dann muss sie rechts nahe der Bildschirmmitte zurückkehren.
 7. Im Creator beide Modelle abwechselnd bearbeiten. Bei Mann fünf Gesichter, bei Frau vier, jeweils fünf Frisuren prüfen. Der Entwurf muss beim Zurückwechseln wieder da sein. Bei einem früheren Look außerhalb des aktuellen Katalogs nur die Kleidung wechseln und nach dem Speichern die bisherigen Gesichts- und Haar-IDs prüfen.
-8. Mit `--alley` die vier Meter breite Testgasse aus zwei Blickwinkeln, in 2D und bei 320 Pixel Breite prüfen. Die Kamera drehen und den Standort beobachten. Es darf keine zweite Fassadenschicht erscheinen. Der Ring bleibt am GPS-Punkt. Die Figur muss vom Kopf bis zu den Füßen sichtbar bleiben. Am iPhone auch einen Punkt direkt an einer Wand, schwaches GPS und die Akkulast prüfen.
+8. Mit `--alley` die vier Meter breite Testgasse aus zwei Blickwinkeln, in 2D und bei 320 Pixel Breite prüfen. Die Kamera drehen und den Standort beobachten. Es darf keine zweite Fassadenschicht erscheinen. Der Fußpunkt bleibt am GPS-Punkt. Die Figur muss vom Kopf bis zu den Füßen sichtbar bleiben. Am iPhone auch einen Punkt direkt an einer Wand, schwaches GPS und die Akkulast prüfen.
+9. In `daylight.png` die drei Looks bei 0°, 90°, 180° und 270° sowie von der Seite vergleichen. Auf Gesicht, Falten im hellen und dunklen Stoff und Bodenkontakt achten. Die Helligkeitsprobe verwendet nur deckende Pixel der Figur. In der App auf Schattenrichtung und einen möglichen weißen Umriss achten.
+10. Bei der Stadtprobe sowohl gleich große Häuser in einer Reihe als auch Höfe und L-förmige Häuser ansehen. Beim Verschieben und Drehen der Karte muss dasselbe Grundstück sein Aussehen behalten. Der rechnerische Variantenvergleich berücksichtigt weder die Farben noch die Position und misst keine visuelle Ähnlichkeit.
 
 ## Start A finden
 
