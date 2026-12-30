@@ -54,8 +54,13 @@ function decode(data:unknown,owner:string,mode:Mode,activity=false):RivalInbox {
     const {preview,...rest}=data;
     const counts=decode(rest,owner,'summary');
     if(preview===null)return counts;
-    if(!counts.unread || !validRivalText(preview) || [...preview].length>56)throw failed();
-    return Object.freeze({...counts,preview});
+    // SQL truncates to 56 code points, then trims only spaces and LF.
+    // A non-breaking space before a unit can end up at the cut.
+    if(!counts.unread || typeof preview!=='string' || preview.length>112 ||
+       [...preview].length>56 || /[ \n]$/u.test(preview))throw failed();
+    const snippet=preview.replace(/[\p{Z}\n]+$/u,'');
+    if(!validRivalText(snippet))throw failed();
+    return Object.freeze({...counts,preview:snippet});
   }
   if(!fields(data,'ok,plans,requests,threads,unread') || data.ok!==true || !Array.isArray(data.threads))throw failed();
   const {requests,plans,unread}=data;
