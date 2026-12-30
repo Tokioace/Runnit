@@ -194,10 +194,14 @@ export default function AccountContacts({userId,session}:Props) {
       cancelChatEntry(session);
       navigate({tab:'contacts'},{replace:true});
     };
-    if(error){fallback();return;}
+    if(error || confirmation){fallback();return;}
+    // A tap within the mounted lobby changes only the query. Invalidate
+    // the old directory synchronously before takeChat can use its list.
+    // On a fresh mount (or during a request) load already owns the read.
+    if(currentRows.current)lifecycle.current?.refresh();
     const timer=window.setTimeout(fallback,1800);
     return ()=>window.clearTimeout(timer);
-  },[fromBubble,error,session,navigate]);
+  },[fromBubble,error,confirmation,session,navigate]);
   useEffect(()=>{
     if(!fromBubble || error || !rows || !inbox || busy || confirmation || chat || planning ||
       !lifecycle.current?.available() || rows!==currentRows.current) return;

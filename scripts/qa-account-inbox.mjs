@@ -12,7 +12,8 @@ const gestures=process.argv.includes('--gestures')
 const soap=dismissal || process.argv.includes('--soap')
 const reconnect=soap && process.argv.includes('--reconnect')
 const recovery=process.argv.includes('--recovery')
-const bubble=soap||recovery||gestures||process.argv.includes('--bubble')
+const lobby=process.argv.includes('--lobby')
+const bubble=lobby||soap||recovery||gestures||process.argv.includes('--bubble')
 const summary=bubble?'activity_preview':'activity'
 assert.ok(dist && output,'Expected offline preview dist and screenshot directory')
 await mkdir(output,{recursive:true})
@@ -139,7 +140,8 @@ async function exercise(width,height){
             calls.push(stage+':'+action)
             // In the replacement case the previous message was read on
             // another device. Its successor has identical text and count.
-            const unread=acknowledged?0:soap?Number(arrived||replace):2
+            const unread=acknowledged?0:soap?Number(arrived||replace):
+              lobby && (width===320 ? arrived : !arrived && action==='list') ? 0 : 2
             return send({ok:true,requests:1,plans:1,unread,
               ...(action!=='list'?{latest_us:unread?1798560000000000+Number(arrived):null}:{}),
               ...(action==='activity_preview'?{preview:unread?messages[0].text:null}:{}),
@@ -277,6 +279,36 @@ async function exercise(width,height){
     await page.goto(origin+'/qa-session')
     await page.evaluate(value=>localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(value)),session)
     if(bubble)await page.evaluate(id=>localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'chatPreview']),'on'),identity)
+    if(lobby){
+      // Contacts is already mounted. Its last list can predate the badge
+      // (390), or a read on another device can retire the badge (320).
+      stage='contacts'
+      await page.goto(origin+contacts)
+      await badge.getByText('Termin',{exact:true}).waitFor()
+      const orb=page.locator('.chat-orb')
+      await orb.locator('strong').waitFor()
+      assert.equal(await badge.getByText('2 neu',{exact:true}).count(),Number(width===320))
+      const reads=()=>calls.filter(call=>call==='contacts:list').length
+      assert.equal(reads(),1)
+      arrived=true
+      await orb.tap()
+      await page.locator('.orb-passage').waitFor({state:'detached'})
+      assert.ok(reads()>1,'A tap in Contacts reused a stale unread list')
+      if(width===390){
+        await thread.locator('.soc-message').filter({hasText:messages[0].text}).waitFor()
+        assert.equal(page.url(),origin+contacts+'&chat=1')
+        assert.equal(acknowledged,false)
+        await capture()
+      }else{
+        await page.waitForURL(origin+contacts)
+        await page.waitForTimeout(1450)
+        assert.ok(!acknowledged && !calls.includes('chat:messages'))
+        await checkList(false)
+      }
+      assert.deepEqual(errors,[])
+      console.log('Lobby',width,'fresh list after tap,',width===390?'direct chat':'no stale chat or receipt')
+      return
+    }
     if(recovery){
       await checkHome(4)
       const orb=page.locator('.chat-orb')
