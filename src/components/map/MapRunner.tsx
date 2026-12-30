@@ -21,7 +21,8 @@ type Props={
 type Access='off'|'asking'|'enabled'|'denied';
 
 export default function MapRunner({map,anchor,location,userId,stride,warning,compass}:Props){
-  const {saved}=useSavedOutfit(userId);
+  // The fallback Runner subscribes to portrait changes separately.
+  const {saved}=useSavedOutfit(userId,'map');
   const canvas=useRef<HTMLCanvasElement>(null);
   // Only the rendering layer receives the marker anchor. GPS and routing
   // continue to use the original fix, even when it falls inside a building.

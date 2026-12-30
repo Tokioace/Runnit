@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
-import { initialLook, teamLook, rememberLookArt, saveLook, coachLooks, profileLook } from '../src/street/motion/settings.ts'
+import { initialLook, teamLook, rememberLookArt, saveLook, coachLooks, profileLook, preferenceKey } from '../src/street/motion/settings.ts'
 import { outfitStore } from '../src/street/motion/savedOutfit.ts'
 import { creatorModel, editCreator } from '../src/street/motion/creatorChoices.ts'
 
@@ -79,6 +79,41 @@ for(const transition of ['subscribe','resume'])test('owner model switch without 
   replace(first)
   hide(false)
   assert.equal(updates,3)
+})
+
+test('map keeps the live mesh across portrait exports and page restores but follows the active runner',t=>{
+  const first={...teamLook(0,false),face:8,hair:1}
+  const second={...teamLook(1,false),face:6,hair:9}
+  const {page,replace}=outfitDevice(t,first)
+  const map=outfitStore('owner','map')
+  const fallback=outfitStore('owner')
+  const current=map.snapshot()
+  let changes=0,images=0
+  const stop=map.subscribe(()=>changes++)
+  const stopImages=fallback.subscribe(()=>images++)
+  page.dispatchEvent(Object.assign(new Event('storage'),{key:preferenceKey('owner','runnerArt')}))
+  assert.equal(images,1)
+  page.dispatchEvent(new Event('pageshow'))
+  saveLook('owner',first)
+  saveLook('other',second)
+  assert.equal(map.snapshot(),current)
+  assert.equal(changes,0)
+  replace(second)
+  page.dispatchEvent(new Event('pageshow'))
+  assert.deepEqual(map.snapshot().saved,second)
+  saveLook('owner',{...second,hair:0})
+  assert.deepEqual(map.snapshot().saved,{...second,hair:0})
+  assert.equal(changes,2)
+  stop()
+  stopImages()
+  const other=outfitStore('other','map')
+  const active=other.snapshot()
+  const stopOther=other.subscribe(()=>changes++)
+  assert.deepEqual(active.saved,second)
+  saveLook('owner',first)
+  assert.equal(other.snapshot(),active)
+  assert.equal(changes,2)
+  stopOther()
 })
 
 test('a resumed replay follows the saved identity without restarting an unchanged lane',t=>{

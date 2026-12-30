@@ -1,7 +1,7 @@
 import {useMemo,useSyncExternalStore} from 'react';
 import {matchesArt,preferenceKey,profileLook} from './settings.ts';
 
-type View='profile'|'inline'|'theater'|'off';
+type View='profile'|'inline'|'theater'|'map'|'off';
 const empty={saved:undefined,change:0};
 const inactive={subscribe:()=>()=>{},snapshot:()=>empty};
 
@@ -10,7 +10,7 @@ const inactive={subscribe:()=>()=>{},snapshot:()=>empty};
 export function outfitStore(userId?:string,view:View='profile') {
   // A public route must never read a private profile, even without a path.
   if(view==='off')return inactive;
-  const replay=view!=='profile';
+  const profile=view==='profile';
   const look = preferenceKey(userId,'runner');
   const art = preferenceKey(userId,'runnerArt');
   let state = {saved:profileLook(userId),change:0};
@@ -22,15 +22,15 @@ export function outfitStore(userId?:string,view:View='profile') {
       repaint();
     }
     // The profile also needs a fresh image after exporting the same kit.
-    // Replays only consume the 12 IDs. Keep their live GL scene intact.
-    function changed() { refresh(replay); }
+    // Map and replay GL scenes only depend on the 12 outfit IDs.
+    function changed() { refresh(!profile); }
     // A save can precede React's subscription or happen while the WebView
     // is suspended. Keep an unchanged runner's live rendering intact.
     function reconcile() {
       if(!document.hidden)refresh(true);
     }
     function storage({key}:StorageEvent) {
-      if(key===null || key===look || (!replay&&key===art)) changed();
+      if(key===null || key===look || (profile&&key===art)) changed();
     }
     window.addEventListener('runnit:outfit', changed);
     window.addEventListener('storage', storage);
