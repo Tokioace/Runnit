@@ -126,6 +126,11 @@ try {
   }
   async function change(peer,label,verb,state,nextLabel,{loseResponse=false}={}){
     const start=calls.length
+    if(label==='Entfernen' || label==='Sperren'){
+      assert.equal(await action(peer,label).count(),0)
+      await person(peer).locator('summary').click()
+      assert.equal(calls.length,start,'Expanding actions must not change a contact')
+    }
     await action(peer,label).click()
     await confirm.waitFor()
     assert.equal(calls.length,start,'Action must wait for confirmation')
@@ -163,7 +168,7 @@ try {
   await action(sky,'Annehmen').waitFor()
   assert.ok(calls.every(item=>item==='list'))
 
-  await change(sky,'Annehmen','accept','accepted','Entfernen')
+  await change(sky,'Annehmen','accept','accepted','Chat')
   await change(sky,'Entfernen','remove','available','Anfragen')
   await change(dash,'Ablehnen','decline','available','Anfragen')
   await change(neon,'Anfragen','request','outgoing','Zurückziehen')
@@ -186,7 +191,8 @@ try {
   // The other runner accepts. A manual refresh and a resume must both read fresh data.
   Object.assign(neon,{state:'accepted',version:version()})
   await button('Aktualisieren').click()
-  await action(neon,'Entfernen').waitFor()
+  await action(neon,'Chat').waitFor()
+  await person(neon).locator('summary').click()
   await action(neon,'Entfernen').click()
   await confirm.waitFor()
   Object.assign(neon,{state:'available',version:version()})

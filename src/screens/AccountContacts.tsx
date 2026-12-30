@@ -2,8 +2,8 @@ import ChatLobby from './ChatLobby';
 import { useRivalInbox } from '../hooks/useRivalInbox';
 import type { RivalInbox } from '../db/rivalInbox';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { MessageCircleMore, RefreshCw, Shield, UserRoundPlus, UsersRound } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Ellipsis, RefreshCw, Shield, UserRoundPlus, UsersRound } from 'lucide-react';
 import { allowedRivalActions, rivalContacts, RivalContactsUnavailable,
   type RivalContact, type RivalMutation, type RivalState } from '../db/rivalContacts';
 import { supabase } from '../lib/supabaseClient';
@@ -46,10 +46,11 @@ type ListProps = {
   choose:(value?:Confirmation)=>void;
   submit:(value:Confirmation)=>void;
   openPlan?:(peer:RivalContact)=>void;
+  refresh?:()=>void;
   openChat?:(peer:RivalContact)=>void;
 };
 
-export function ContactList({contacts, inbox, confirmation, busy, choose, submit, openChat, openPlan}:ListProps) {
+export function ContactList({contacts, inbox, confirmation, busy, choose, submit, refresh, openChat, openPlan}:ListProps) {
   const [filter,setFilter]=useState<typeof inboxFilters[number]>('Alle');
   const threads=new Map(inbox?.threads.map(item=>[item.peer_id,item]));
   const alerts=(peer:RivalContact)=>{
@@ -69,7 +70,11 @@ export function ContactList({contacts, inbox, confirmation, busy, choose, submit
   const rows=confirmation && contacts.includes(confirmation.peer) && !visible.includes(confirmation.peer)
     ? [confirmation.peer,...visible] : visible;
   return <section className="aero-glass ar-contact-list">
-    <h2><UsersRound size={20} aria-hidden/>Deine Rivalen</h2>
+    <div className="ar-directory-title">
+      <h2><UsersRound size={20} aria-hidden/>Mein Netzwerk</h2>
+      {refresh && <button type="button" className="aero-glass" aria-label="Aktualisieren"
+        disabled={busy || !!confirmation} onClick={refresh}><RefreshCw size={17} aria-hidden/></button>}
+    </div>
     {filters.length>1 && (filter!=='Alle' || contacts.length>1) &&
       <div className="soc-tabs aero-glass" role="group" aria-label="Postfach filtern">
         {filters.map(key=><button type="button" key={key} disabled={busy || !!confirmation}
@@ -81,6 +86,13 @@ export function ContactList({contacts, inbox, confirmation, busy, choose, submit
       .sort((a,b)=>Number(!!alerts(b))-Number(!!alerts(a))).map(peer=>{
       const counts=alerts(peer);
       const selected = confirmation?.peer===peer ? confirmation : undefined;
+      const actions=allowedRivalActions(state);
+      const secondary=(action:RivalMutation)=>action==='block' || (state==='accepted' && action==='remove');
+      const actionButton=(action:RivalMutation)=>
+        <button key={action} className={action==='request'||action==='accept'?'aero-cta':'aero-button'}
+          disabled={busy || !!confirmation} onClick={()=>choose({peer,action})}>
+          {action==='request' && <UserRoundPlus size={17} aria-hidden/>}{label(action,peer)}
+        </button>;
       return <article className="ar-contact" key={peer.id} data-state={state}>
         <div className="soc-line">
           <RaceCrest name={peer.name}/>
@@ -102,12 +114,14 @@ export function ContactList({contacts, inbox, confirmation, busy, choose, submit
             onClick={()=>openChat(peer)}>Chat</button>}
           {state==='accepted' && openPlan && <button className="aero-button" disabled={busy || !!confirmation}
             onClick={()=>openPlan(peer)}>{counts?.plan?'Termin öffnen':'1v1 planen'}</button>}
-          {allowedRivalActions(state).map(action=>
-            <button key={action} className={action==='request'||action==='accept'?'aero-cta':'aero-button'}
-              disabled={busy || !!confirmation} onClick={()=>choose({peer,action})}>
-              {action==='request' && <UserRoundPlus size={17} aria-hidden/>}{label(action,peer)}
-            </button>)}
+          {actions.filter(action=>!secondary(action)).map(actionButton)}
         </div>}
+        {!selected && actions.some(secondary) && <details className="ar-options" name="contact-actions">
+          <summary className="aero-glass" aria-label={'Weitere Aktionen für '+peer.name}>
+            <Ellipsis size={22} aria-hidden/>
+          </summary>
+          <div className="soc-tools">{actions.filter(secondary).map(actionButton)}</div>
+        </details>}
       </article>;
     }))}
   </section>;
@@ -206,17 +220,12 @@ export default function AccountContacts({userId,session}:Props) {
   if (lobby) return <ChatLobby session={session} userId={userId} contacts={rows} inbox={inbox} busy={busy && !rows} error={error}
     openChat={openChat}/>;
   return <AccountSocial tab="contacts">
-    <div className="soc-tools">
-      <Link className="aero-cta" to="/rivals?tab=contacts&open=inbox">
-        <MessageCircleMore size={17} aria-hidden/>Chat-Lobby
-      </Link>
-      <button className="aero-button" disabled={busy} onClick={()=>lifecycle.current?.refresh()}>
-        <RefreshCw size={17} aria-hidden/>{error?'Neu laden':'Aktualisieren'}
-      </button>
-    </div>
+    {error && <button className="aero-button" disabled={busy} onClick={()=>lifecycle.current?.refresh()}>
+      <RefreshCw size={17} aria-hidden/>Neu laden
+    </button>}
     {busy && <p role="status">Kontakte werden aktualisiert …</p>}
     {error && <p role="alert">{error}</p>}
-    {rows && <ContactList contacts={rows} inbox={inbox} busy={busy} confirmation={confirmation} choose={choose}
+    {rows && <ContactList refresh={error?undefined:()=>lifecycle.current?.refresh()} contacts={rows} inbox={inbox} busy={busy} confirmation={confirmation} choose={choose}
       openPlan={peer=>{
         if (!lifecycle.current?.available() || confirmation || !currentRows.current?.includes(peer) || peer.state!=='accepted') return;
         select({peer,owner:session});

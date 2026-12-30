@@ -53,6 +53,15 @@ test('each rendered row offers only transitions applicable to its own state',()=
   assert.match(list([]),/abgeschlossenen Duellen/)
 })
 
+test('destructive contact actions start collapsed while messaging and planning stay accessible',()=>{
+  const html=list([{...available,state:'accepted'}],{openChat(){},openPlan(){}});
+  const [direct,more]=html.split('<details');
+  assert.match(direct,/>Chat<.*>1v1 planen</);
+  assert.doesNotMatch(direct,/Sperren|Entfernen/);
+  assert.match(more,/Weitere Aktionen für Twilight.*Entfernen.*Sperren/);
+  assert.doesNotMatch(more.split('>')[0],/open/);
+});
+
 test('the confirmation belongs to a specific response object, even for duplicate names',()=>{
   const same={...available,id:'private-second'}
   const confirmation={peer:same,action:'block'}
@@ -72,7 +81,8 @@ test('expired sessions cannot render contact controls or private data',()=>{
   assert.equal(render(AbortSignal.abort()),'')
   const html=render(new AbortController().signal)
   assert.match(html,/Duellbilanz/)
-  assert.match(html,/Aktualisieren/)
+  assert.match(html,/Chat-Lobby/)
+  assert.doesNotMatch(html,/chat-lobby-row|Aktualisieren/)
   assert.doesNotMatch(html,/private-|Bestätigen|Anfragen/)
 })
 

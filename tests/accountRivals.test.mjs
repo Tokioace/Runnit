@@ -97,6 +97,21 @@ test('Rivals hides names and stale history on anonymization, refresh, error or s
   assert.match(render([{...older,occurredAt:'2026-11-20T01:00:00Z'}]),/ersten bestätigten/);
 });
 
+test('Rivals, contacts, calendar and Crew all expose separate inbox and management links',()=>{
+  const sessionSignal=new AbortController().signal;
+  for (const tab of ['', 'contacts', 'calendar', 'crew']){
+    const location=tab?'/rivals?tab='+tab:'/rivals';
+    const html=renderToStaticMarkup(h(StaticRouter,{location},h(Screen,{userId:'owner',sessionSignal})));
+    const nav=html.match(/<nav class="rival-nav"[^>]*>(.*?)<\/nav>/)?.[1];
+    assert.ok(nav,location);
+    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m=>m[1]),[
+      '/rivals?tab=contacts&amp;open=inbox','/rivals?tab=contacts','/rivals?tab=crew','/rivals?tab=calendar',
+    ]);
+    assert.doesNotMatch(html,/chat-lobby-row|soc-conversation|account-chat/);
+    assert.equal((nav.match(/aria-current="page"/g)??[]).length,tab?1:0);
+  }
+});
+
 test('a contact deep link needs a live account session and never supplies an action or peer',()=>{
   const screen=sessionSignal=>renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=contacts&action=accept&peer=stranger'},
     h(Screen,{userId:'owner',sessionSignal})));

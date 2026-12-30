@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { MessageCircleMore, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { dismissChat, isChatDismissed, newChatPreview, newCrewArrival } from '../lib/chatEntry';
@@ -46,6 +47,7 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
   const area=useRef<HTMLDivElement>(null);
   const [point,move]=useState(()=>chatPosition(userId,session)??chatSpawn);
   const [corner,setCorner]=useState<ChatCorner>();
+  const [badgeSlot,setBadgeSlot]=useState<Element|null>(null);
   const [hidden,hide]=useState(()=>isChatDismissed(session));
   const [target,setTarget]=useState<'ready'|'over'|'gone'>();
   const [expired,expire]=useState(false);
@@ -70,21 +72,24 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
   // from the previous screen must not open a thread or save a drag here.
   useLayoutEffect(()=>{cancelGesture();},[pathname,search]);
   useLayoutEffect(()=>{
+    // When dismissed, move just the count to the fixed inbox shortcut.
+    // Share the orb's session-scoped subscriptions, never poll a second time.
+    setBadgeSlot(hidden && pathname==='/rivals'?document.querySelector('.rival-inbox-count'):null);
     const root=area.current,orb=root?.querySelector('.chat-orb');
     const crew=document.querySelector('.sr-bar .sr-icon:last-child');
-    const crewTitle=document.querySelector('.account-crews .soc-head h1');
+    const socialTitle=document.querySelector(':is(.account-rivals,.account-social) .soc-head h1');
     const ranking=document.querySelector('.ranking-focus, .account-records, .ranking-privacy');
     const header=document.querySelector('.run-atelier .kit-studio header');
     const gallery=document.querySelector('.run-atelier .kit-gallery');
     const sets=header?.querySelector('.kit-collection');
-    if(!root || !orb || !(crew || crewTitle || ranking || header || eventPanel)){setCorner(undefined);return;}
+    if(!root || !orb || !(crew || socialTitle || ranking || header || eventPanel)){setCorner(undefined);return;}
     const map=document.querySelector('.sr-head .sr-area');
     const rail=ranking?.querySelector('.ranking-rail, .record-tabs, .ranking-consent input');
     const measure=()=>setCorner({
       area:root.getBoundingClientRect(),diameter:orb.getBoundingClientRect().width,
       eventPanel:eventPanel?.getBoundingClientRect(),
       crew:crew?.getBoundingClientRect(),map:map?.getBoundingClientRect(),
-      crewTitle:crewTitle?.getBoundingClientRect(),
+      socialTitle:socialTitle?.getBoundingClientRect(),
       rail:rail?.getBoundingClientRect(),ranking:!!ranking,
       studio:header && gallery && sets ? {
         header:header.getBoundingClientRect(),gallery:gallery.getBoundingClientRect(),sets:sets.getBoundingClientRect(),
@@ -92,7 +97,7 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
     });
     measure();
     const observer=new ResizeObserver(measure);
-    for(const element of [root,crew,crewTitle,map,ranking,rail,header,gallery,sets,eventPanel])if(element)observer.observe(element);
+    for(const element of [root,crew,socialTitle,map,ranking,rail,header,gallery,sets,eventPanel])if(element)observer.observe(element);
     return ()=>observer.disconnect();
   },[pathname,search,hidden,expired,eventPanel]);
   useLayoutEffect(()=>{
@@ -240,6 +245,8 @@ export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalI
         {label}<bdi>{inbox.preview}</bdi>
       </span>}
     </button>}
+    {hidden && badgeSlot && unread>0 && createPortal(
+      <strong aria-label={label}>{unread>99?'99+':unread}</strong>,badgeSlot)}
     {target && <div className="orb-drop" aria-hidden="true"
       onAnimationEnd={event=>{if(event.animationName==='orb-burst')setTarget(undefined);}}>
       <X strokeWidth={3} size={31}/>

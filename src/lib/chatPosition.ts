@@ -47,7 +47,7 @@ export type ChatCorner={
   area:Area & Pick<Bounds,'left'|'top'>;
   diameter:number;
   crew?:Bounds;
-  crewTitle?:Bounds;
+  socialTitle?:Bounds;
   map?:Bounds;
   rail?:Bounds;
   ranking?:boolean;
@@ -62,13 +62,13 @@ export function clearChatCorner(point:ChatPoint,corner?:ChatCorner):ChatPoint {
   const {area,diameter,crew,map}=corner;
   if(!area.width || !area.height || !diameter)return point;
   const x=area.left+point.x*area.width,y=area.top+point.y*area.height;
-  // The Crew creation button sits under the default bubble on tall phones.
+  // The default bubble can mask duel results, contact filters or Crew controls.
   // Use the free space beside the title only for the default position.
-  if(corner.crewTitle && point.x===chatSpawn.x && point.y===chatSpawn.y){
-    const center=(corner.crewTitle.top+corner.crewTitle.bottom)/2;
+  if(corner.socialTitle && point.x===chatSpawn.x && point.y===chatSpawn.y){
+    const center=(corner.socialTitle.top+corner.socialTitle.bottom)/2;
     // On small phones the bubble is taller than the title. Keep its tail
     // above the row of links that follows the heading.
-    const top=Math.min(center-diameter/2,corner.crewTitle.bottom-diameter-6);
+    const top=Math.min(center-diameter/2,corner.socialTitle.bottom-diameter-6);
     return {x:1,y:unit((top-area.top)/area.height)};
   }
   // Include the tail and reserve the badge footprint even with no unread mail.

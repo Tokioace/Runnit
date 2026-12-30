@@ -30,7 +30,7 @@ function LobbyFrame({userId,error,ready,crew,children,unread}:Common & {
   const navigate=useNavigate();
   const {state}=useLocation();
   // Switching lists replaces just the lobby. No roster or peer in history.
-  const source=state?.fromChatOrb?{fromChatOrb:true}:undefined;
+  const source=state?.fromChatOrb?{fromChatOrb:true}:state?.fromRivals?{fromRivals:true}:undefined;
   const exit=crew?management:directory;
   return <main className="aero-page soc-scene soc-chat chat-lobby" data-inbox-ready={ready||undefined}>
     <div className="aero-wrap">
@@ -63,7 +63,7 @@ function LobbyFrame({userId,error,ready,crew,children,unread}:Common & {
             'Erst wenn du eine Nachricht im Chat ansiehst, erhält der Absender die Lesebestätigung.'}</p>
       </section>
       <Link to={exit} className="aero-glass lobby-contacts"><UsersRound size={20} aria-hidden/>
-        {crew?'Crews verwalten':'Kontakte'} <ChevronRight size={19} aria-hidden/></Link>
+        {crew?'Crews verwalten':'Kontakte verwalten'} <ChevronRight size={19} aria-hidden/></Link>
     </div>
   </main>;
 }

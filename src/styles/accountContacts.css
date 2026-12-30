@@ -23,3 +23,15 @@
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
   }
 }
+.account-contacts .ar-directory-title {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.account-contacts .ar-directory-title h2 {margin:0}
+.ar-directory-title button {display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;color:#beefff}
+.account-contacts .ar-contact:has(.ar-options) {position:relative}
+.account-contacts .ar-contact:has(.ar-options) .soc-line {padding-right:52px}
+.ar-options summary {
+  position:absolute;right:0;top:10px;display:grid;place-items:center;list-style:none;
+  width:44px;height:44px;cursor:pointer;color:#c5f9ff;border-radius:50%;
+}
+.ar-options summary::-webkit-details-marker {display:none}
+.ar-options[open] summary {color:var(--aero-lime);box-shadow:inset 0 0 0 2px var(--aero-lime)}
+.ar-options .soc-tools {margin-top:7px}

@@ -1,4 +1,4 @@
-// node scripts/qa-account-inbox.mjs dist /tmp/account-inbox [--legacy-1500 | --lobby | --replace --reconnect [--film] [--crews]]
+// node scripts/qa-account-inbox.mjs dist /tmp/account-inbox [--rivals [--film] | --legacy-1500 | --lobby | --replace --reconnect [--film] [--crews]]
 // Regular offline web build, synthetic account. Intercept all HTTP and sockets.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -6,6 +6,7 @@ import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 
 const [dist,output]=process.argv.slice(2)
+const rivals=process.argv.includes('--rivals')
 const legacy=process.argv.includes('--legacy-1500')
 const replace=process.argv.includes('--replace')
 const dismissal=replace || process.argv.includes('--dismiss')
@@ -20,8 +21,8 @@ const lobby=process.argv.includes('--lobby')
 const bubble=legacy||lobby||soap||recovery||gestures||process.argv.includes('--bubble')
 const summary=legacy?'summary':bubble?'activity_preview':'activity'
 assert.ok(dist && output,'Expected offline preview dist and screenshot directory')
-if(film)assert.ok(replace && reconnect && !resolve(output).startsWith(process.cwd()+sep) &&
-  resolve(output)!==process.cwd(),'Use --film with --replace --reconnect and a temporary output outside the project')
+if(film)assert.ok((rivals || replace && reconnect) && !resolve(output).startsWith(process.cwd()+sep) &&
+  resolve(output)!==process.cwd(),'Use --film with --rivals or --replace --reconnect and a temporary output outside the project')
 await mkdir(output,{recursive:true})
 const root=resolve(dist)
 const origin='http://127.0.0.1:4173'
@@ -72,7 +73,9 @@ async function recordFilm(context,page,width){
   await page.evaluate(()=>{
     const now=()=>(performance.timeOrigin+performance.now())/1000
     const tape=window.orbTape={sounds:[],events:[],now}
+    const recordTouches=!!document.querySelector('.rival-nav')
     for(const type of ['pointerdown','pointerup','click'])document.addEventListener(type,event=>{
+      if(recordTouches && event.type==='pointerdown')tape.events.push({at:now(),type:'touch',x:event.clientX,y:event.clientY})
       const el=event.target.closest('.chat-orb,.chat-lobby-row,.lobby-tabs a,.crew-chat-tools button')
       if(el)tape.events.push({at:now(),type,target:el.matches('.chat-orb')?'orb':
         el.matches('.chat-lobby-crew')?'crew':el.matches('.crew-chat-tools button')?'back':
@@ -130,14 +133,17 @@ async function recordFilm(context,page,width){
       timeline.sounds.push({at:at-zero,kind,file,channels:2,format:'f32le',...details})
     }
     await writeFile(resolve(dir,'timeline.json'),JSON.stringify(timeline,null,2))
-    assert.deepEqual(sounds.map(s=>s.kind),['dismiss','incoming','tap'])
-    console.log('Film',dir,frames.length,'frames and three bubble sounds with gain applied')
+    assert.deepEqual(sounds.map(s=>s.kind),rivals?['dismiss']:['dismiss','incoming','tap'])
+    console.log('Film',dir,frames.length,'frames and',sounds.length,'bubble sounds with gain applied')
   }
 }
 
 async function exercise(width,height){
   const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1,
-    timezoneId:'UTC',reducedMotion:soap||recovery?'no-preference':'reduce',serviceWorkers:'block'})
+    timezoneId:'UTC',reducedMotion:soap||recovery||film?'no-preference':'reduce',serviceWorkers:'block'})
+  let hasResults=false
+  const created_at=new Date(Date.now()-86400000).toISOString()
+  const rivalId=uuid(812)
   let arrived=false
   let failNextRead=recovery
   const errors=[], calls=[]
@@ -167,6 +173,8 @@ async function exercise(width,height){
     }
     if(url.origin===service && req.headers().authorization==='Bearer '+session.access_token){
       if(req.method()==='GET'){
+        if(hasResults && path==='/rest/v1/duel_results')return send([{duel_id:rivalId,user_id:identity,time_ms:8700,steps_count:30,distance_m:60,created_at,duels:{target_distance_m:60}}])
+        if(hasResults && path==='/rest/v1/duels' && url.searchParams.has('id'))return send([{id:rivalId,status:'completed',target_distance_m:60,host_user_id:identity,challenger_user_id:peer.id,created_at}])
         if(path==='/auth/v1/user')return send(session.user)
         if(path==='/rest/v1/users')return send([{id:identity,leaderboard_opt_in:false}])
         if(path==='/rest/v1/duels' && url.searchParams.get('or')?.includes(identity))return send([])
@@ -179,6 +187,7 @@ async function exercise(width,height){
       if(req.method()==='POST' && !url.search){
         try {
           const args=req.postDataJSON()
+          if(path==='/rest/v1/rpc/get_duel_results' && hasResults && args.p_duel_id===rivalId)return send([{user_id:identity,time_ms:8700,username:'AeroPilot'},{user_id:peer.id,time_ms:8890,username:'Skyline'}])
           if(path==='/rest/v1/rpc/rival_crew_inbox'){
             assert.deepEqual(args,{p_user_id:identity,p_action:'list',p_delivery:[]})
             return send({ok:true,crews:[],delivery:[]})
@@ -188,7 +197,7 @@ async function exercise(width,height){
             assert.ok(['chosen-group','chat'].includes(stage))
             return route.fulfill({status:404,json:{code:'PGRST202',message:'Missing rival_chat_receipts'}})
           }
-          if(crews && path==='/rest/v1/rpc/rival_crews'){
+          if((crews || rivals) && path==='/rest/v1/rpc/rival_crews'){
             assert.equal(stage,'groups')
             assert.deepEqual(args,{p_user_id:identity,p_action:'list',p_crew_id:null,p_revision:null,
               p_peer_id:null,p_version:null,p_title:null})
@@ -216,7 +225,7 @@ async function exercise(width,height){
               failNextRead=false
               return route.fulfill({status:403,json:{message:'Contacts unavailable'}})
             }
-            return send({ok:true,contacts:legacy||lobby||soap?[previousPeer,incoming,peer]:[peer,incoming]})
+            return send({ok:true,contacts:legacy||lobby||soap||rivals?[previousPeer,incoming,peer]:[peer,incoming]})
           }
           if(path==='/rest/v1/rpc/rival_reporting_available'){
             assert.equal(stage,'chat')
@@ -457,6 +466,114 @@ async function exercise(width,height){
   try {
     await page.goto(origin+'/qa-session')
     await page.evaluate(value=>localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(value)),session)
+    if(rivals){
+      await page.evaluate(id=>{
+        for(const r of ['/rivals','/home'])localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'tip:'+r]),'seen')
+      },identity)
+      const nav=page.locator('.rival-nav')
+      const orb=page.locator('.chat-orb')
+      const checkBar=async()=>{
+        const links=nav.getByRole('link')
+        assert.equal(await links.count(),4)
+        for(const [i,name] of ['Chat-Lobby','Kontakte','Crews','Termine'].entries()){
+          assert.ok(await links.nth(i).and(nav.getByRole('link',{name})).isVisible(),name)
+        }
+        assert.ok(await nav.locator('a').evaluateAll(links=>links.every(link=>{
+          const b=link.getBoundingClientRect()
+          return b.width>=44 && b.height>=44 && link.scrollWidth<=link.clientWidth &&
+            link.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
+        })),'Missing or covered navigation target')
+        if(await orb.count())assert.ok(await orb.evaluate(el=>{
+          const b=el.getBoundingClientRect()
+          return [...document.querySelectorAll('main :is(h1,a,button)')].every(item=>{
+            const c=item.getBoundingClientRect()
+            return !c.width || c.bottom<b.top-6 || c.top>b.bottom+4 || c.right<b.left-4 || c.left>b.right+5
+          })
+        }),'Default orb covers a menu control or title')
+      }
+      const pause=async()=>{if(film)await page.waitForTimeout(1400)}
+      await page.goto(origin+home)
+      await page.locator('.aero-dock a[href="/rivals"]').tap()
+      await page.locator('.account-rivals').getByText(/Nach deinem ersten/).waitFor()
+      await capture(null,'Rivalen')
+      await checkBar()
+      hasResults=true
+      await page.reload()
+      await page.locator('.ar-opponent').waitFor()
+      await orb.locator('strong').filter({hasText:/^2$/}).waitFor()
+      await capture(null,'Rivalen-1v1')
+      if(!film){
+        await page.setViewportSize({width:height,height:width})
+        await capture(null,'Rivalen-quer')
+        await checkBar()
+        await page.setViewportSize({width,height})
+        await capture(null,'Rivalen-zurueck')
+        await checkBar()
+        stage='contacts'
+        await nav.getByRole('link',{name:'Kontakte'}).tap()
+        await accepted.waitFor()
+        await capture(null,'Kontakte-mit-Blase')
+        await checkBar()
+        stage='home'
+        await page.locator('.account-contacts .soc-head > a').tap()
+        await page.locator('.ar-opponent').waitFor()
+        await orb.locator('strong').waitFor()
+      }
+      const finish=film?await recordFilm(context,page,width):undefined
+      await pause()
+      const f=await finger(orb)
+      try{
+        const target=await f.down(true)
+        await f.move(target)
+        await page.locator('[data-dismiss=over]').waitFor()
+        await page.waitForTimeout(240)
+        await f.end()
+      }finally{await f.close()}
+      await orb.waitFor({state:'detached'})
+      await nav.locator('.rival-inbox-count strong').filter({hasText:/^2$/}).waitFor()
+      await capture(null,'Rivalen-ohne-Blase')
+      await checkBar()
+      await pause()
+      stage='contacts'
+      await nav.getByRole('link',{name:'Chat-Lobby'}).tap()
+      await room.locator('.chat-lobby-row').first().waitFor()
+      await capture(null,'Lobby')
+      assert.equal(await page.locator('.account-contacts,.account-chat,.chat-orb').count(),0)
+      await pause()
+      stage='groups'
+      await room.locator('.lobby-tabs a').last().tap()
+      await room.locator('.chat-lobby-crew').first().waitFor()
+      await capture(null,'Crew-Lobby')
+      await pause()
+      stage='home'
+      await room.getByRole('button',{name:'Zurück'}).tap()
+      await page.locator('.ar-opponent').waitFor()
+      assert.equal(page.url(),origin+'/rivals')
+      assert.equal(await orb.count(),0)
+      await pause()
+      stage='contacts'
+      await nav.getByRole('link',{name:'Kontakte'}).tap()
+      await accepted.waitFor()
+      await capture(null,'Kontakte')
+      await checkBar()
+      assert.equal(await page.locator('.chat-lobby,.account-chat').count(),0)
+      assert.equal(await nav.locator('[aria-current=page]').textContent(),'Kontakte')
+      await pause()
+      await nav.getByRole('link',{name:'Chat-Lobby'}).tap()
+      await room.locator('.chat-lobby-row').first().waitFor()
+      await pause()
+      await room.getByRole('button',{name:'Zurück'}).tap()
+      await accepted.waitFor()
+      assert.equal(page.url(),origin+contacts)
+      await nav.locator('.rival-inbox-count strong').filter({hasText:/^2$/}).waitFor()
+      await pause()
+      await finish?.()
+      assert.equal(acknowledged,false)
+      assert.ok(!calls.includes('chat:messages'))
+      assert.deepEqual(errors,[])
+      console.log('Rivals',width,'ok. Separate contacts and lobby, hidden orb, Crew switch, no chat read.')
+      return
+    }
     if(bubble && (!legacy || width===390))await page.evaluate(id=>localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'chatPreview']),'on'),identity)
     if(legacy){
       await checkHome(3)

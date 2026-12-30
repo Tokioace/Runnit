@@ -3021,10 +3021,10 @@ try {
         const fits=await page.locator('.account-rivals .soc-head .soc-caption').evaluate(el=>{
           const links=[...el.querySelectorAll('a')]
           const first=links[0].getBoundingClientRect()
-          const destinations=['/rivals?tab=contacts','/stats','/leaderboard?tab=records']
-          return links.length===3&&el.scrollWidth<=el.clientWidth&&links.every((link,i)=>{
+          const destinations=['/rivals?tab=contacts&open=inbox','/rivals?tab=contacts','/rivals?tab=crew','/rivals?tab=calendar']
+          return links.length===destinations.length&&el.scrollWidth<=el.clientWidth&&links.every((link,i)=>{
             const r=link.getBoundingClientRect()
-            const aligned=innerHeight>innerWidth?r.y===first.y:r.x===first.x
+            const aligned=innerHeight>innerWidth?r.y===first.y:(i%2===0?r.x===first.x:r.x>first.x)
             return link.getAttribute('href')===destinations[i]&&aligned&&r.height>=44&&r.width>=44&&
               [r.top+3,r.bottom-3].every(y=>link.contains(document.elementFromPoint(r.x+r.width/2,y)))
           })

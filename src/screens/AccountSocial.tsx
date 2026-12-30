@@ -1,25 +1,40 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Crown, Dna } from 'lucide-react';
+import { CalendarDays, Crown, Dna, MessageCircleMore, Shield, Swords, UsersRound } from 'lucide-react';
 import { Screen } from '../street/social/RankingUI';
 import '../styles/accountSocial.css';
 
-const tabs=[
-  ['contacts','Kontakte'],['calendar','Termine'],['crew','Crew'],['','Duellbilanz'],
-] as const;
+type Section='contacts'|'calendar'|'crew';
 
-export default function AccountSocial({tab,children}:{tab:'contacts'|'calendar'|'crew';children:ReactNode}){
+// Keep the same four targets, in the same order, on every management screen.
+// The inbox opens the conversation picker without selecting a recipient.
+export function RivalNav({current}:{current?:Section}){
+  return <nav className="rival-nav" aria-label="Rivalen">
+    <Link to="/rivals?tab=contacts&open=inbox" state={{fromRivals:true}}>
+      <MessageCircleMore size={22} aria-hidden/>Chat-Lobby<span className="rival-inbox-count"/>
+    </Link>
+    <Link to="/rivals?tab=contacts" aria-current={current==='contacts'?'page':undefined}>
+      <UsersRound size={22} aria-hidden/>Kontakte
+    </Link>
+    <Link to="/rivals?tab=crew" aria-current={current==='crew'?'page':undefined}>
+      <Shield size={22} aria-hidden/>Crews
+    </Link>
+    <Link to="/rivals?tab=calendar" aria-current={current==='calendar'?'page':undefined}>
+      <CalendarDays size={21} aria-hidden/>Termine
+    </Link>
+  </nav>;
+}
+
+export default function AccountSocial({tab,children}:{tab:Section;children:ReactNode}){
   const crew=tab==='crew';
-  return <Screen title={crew?'Crew':'Rivals'} scene={crew?'crew':'rivals'}
+  return <Screen title={crew?'Crews':tab==='contacts'?'Kontakte':'Termine'} scene={crew?'crew':'rivals'}
     className={'account-social account-'+(crew?'crews':tab)} back="/rivals"
-    caption={<>
-      <Link to="/dna"><Dna size={19} aria-hidden/>Meine DNA</Link>
-      <Link to="/leaderboard"><Crown size={19} aria-hidden/>Ranglisten</Link>
-    </>}>
-    <nav aria-label="Rivalen" className="soc-tabs aero-glass">
-      {tabs.map(([id,label])=><Link key={id} to={id?'/rivals?tab='+id:'/rivals'}
-        aria-current={id===tab?'page':undefined}>{label}</Link>)}
-    </nav>
+    caption={<RivalNav current={tab}/>}>
     <div className="account-social-body">{children}</div>
+    <nav className="rival-more aero-glass" aria-label="Weitere Ziele">
+      <Link to="/rivals"><Swords size={17} aria-hidden/>Duellbilanz</Link>
+      <Link to="/dna"><Dna size={17} aria-hidden/>Meine DNA</Link>
+      <Link to="/leaderboard"><Crown size={17} aria-hidden/>Ranglisten</Link>
+    </nav>
   </Screen>;
 }

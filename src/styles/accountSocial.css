@@ -1,11 +1,50 @@
 .account-social {padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
-.account-social .soc-tabs a {display:grid;place-items:center;text-decoration:none}
+.account-social-body {display:grid;gap:8px;grid-template-columns:minmax(0,1fr);min-width:0}
+.account-social .soc-head h1 {font-size:clamp(1.6rem,8vw,3rem)}
+.rival-inbox-count {position:absolute;top:-3px;right:4%;pointer-events:none}
+.rival-inbox-count strong {
+  display:block;min-width:20px;padding:1px 4px;color:white;font:800 .76rem/16px var(--aero-font);
+  text-align:center;background:linear-gradient(#ff6168,#cc0128);border:1px solid white;
+  border-radius:20px;box-shadow:0 2px 5px #00153288;
+}
+.soc-head .soc-caption:has(.rival-nav) {width:100%}
+.rival-nav,.rival-more {
+  display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));padding:3px;
+  background:var(--aero-glass);border:1px solid #b9efffc9;border-radius:21px 12px;
+  box-shadow:var(--aero-rim);
+}
+.soc-head .rival-nav a,.rival-more a {
+  position:relative;display:flex;align-items:center;justify-content:center;text-decoration:none;
+  min-width:0;min-height:44px;padding:4px 1px;gap:3px;flex-direction:column;
+  border-radius:17px 9px;background:none;box-shadow:none;outline-offset:-3px;
+  color:#f1fbff;font:italic 780 clamp(.755rem,3.8vw,.94rem)/1.15 var(--aero-font);
+}
+.rival-nav a+a::before,.rival-more a+a::before {
+  content:"";position:absolute;left:0;top:14%;height:72%;width:1px;
+  background:linear-gradient(transparent,#99dfffab 30% 70%,transparent);
+}
+.soc-head .rival-nav svg,.rival-more svg {color:#96f6ff;filter:drop-shadow(0 1px 3px #0098de)}
+.soc-head .rival-nav a:first-child svg {color:var(--aero-lime);fill:#90ff0036}
+.soc-head .rival-nav a:is([aria-current],:active),.rival-more a:active {
+  color:#002049;background:linear-gradient(#faffe9,#ddff32 48%,#b4f500);
+  box-shadow:inset 0 2px 3px white,inset 0 -2px 3px #71ac00,0 0 8px #baff0077;text-shadow:none;
+}
+.soc-head .rival-nav a:is([aria-current],:active) svg,.rival-more a:active svg {color:inherit;filter:none}
+.rival-nav a:is([aria-current],:active)::before,.rival-nav a:is([aria-current],:active)+a::before {display:none}
+.rival-more {grid-auto-flow:column;grid-auto-columns:1fr;grid-template-columns:none;padding-block:0}
+.rival-more a {flex-direction:row;gap:6px;flex-wrap:wrap;font-size:.95rem}
+.account-social .rival-more a {font-size:clamp(.76rem,3.6vw,.91rem)}
 @media (max-width:370px),(max-height:660px) {
   .account-social.soc-scene .soc-head {min-height:0}
+  .account-social .rival-more a {flex-direction:column;gap:2px}
 }
-.account-social-body {display:grid;gap:8px;grid-template-columns:minmax(0,1fr);min-width:0}
-@media (min-width:560px) and (max-height:540px) and (orientation:landscape) {
-  .account-social .soc-tabs a {font-size:.89rem;padding-inline:3px}
+@media(min-width:560px) and (max-height:540px) and (orientation:landscape) {
+  :is(.soc-rivals,.soc-crew) .soc-head:has(.rival-nav)>div {margin-top:min(50%,16dvh)}
+  :is(.soc-rivals,.soc-crew) .soc-head:has(.rival-nav)>a {top:calc(min(50cqi,16dvh) + 4px)}
+  .account-social .soc-head:has(.rival-nav) h1 {font-size:clamp(16px,11cqi,30px)}
+  .soc-head .rival-nav {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:2px}
+  .soc-head .rival-nav a {font-size:clamp(.75rem,8cqi,.92rem);gap:1px}
+  .rival-nav a:nth-child(3)::before {display:none}
   .account-social .soc {align-content:start}
   .account-social-body > section {padding:9px 12px}
   .account-social-body h2 {font-size:1.15rem;margin-bottom:6px}
