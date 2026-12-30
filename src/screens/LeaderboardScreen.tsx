@@ -1,3 +1,4 @@
+import { RankingPodium } from './RankingPodium.tsx';
 import { RankingPanel } from './RankingPanel.tsx';
 import { rememberArea, useRankingVisit } from '../lib/rankingVisit.ts';
 import {legacySprint60} from '../lib/legacySprint60';
@@ -56,7 +57,7 @@ function valueText(value:number,metric:Exclude<Metric,'times'>):string {
 function countLabel(count:number,singular:string,plural:string):string {
  return String(count)+' '+(count===1?singular:plural);
 }
-function Board({title,rows,metric,userId,showTotals=true,regional=false,portraitOwner,loading,error,refresh,scopeLabel='GLOBAL'}:{showTotals?:boolean;regional?:boolean;scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;portraitOwner?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
+function Board({title,rows,metric,userId,showTotals=true,regional=false,limit,portraitOwner,loading,error,refresh,scopeLabel='GLOBAL'}:{limit:10|100;showTotals?:boolean;regional?:boolean;scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;portraitOwner?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
  const own=userId?rows.find(r=>r.user_id===userId):undefined;
  // The extra regional row can disprove an outright tenth place. Beyond
  // the visible list a 951 personal time can lack either neighbour, so only
@@ -64,12 +65,31 @@ function Board({title,rows,metric,userId,showTotals=true,regional=false,portrait
  const ownTimeOnly=!showTotals&&(regional||own?.rank_position===100);
  const ties=tiedTimes(!showTotals&&metric==='times'?rows.map(row=>row.value):[]);
  const format=metric==='times'?boardClock(rows.map(row=>({ms:row.value}))):(value:number)=>valueText(value,metric);
- return <section className="aero-glass soc-league record-board" aria-label={'Top 10 · '+title} aria-busy={loading}>
-  <header><h2>{title}</h2><span className="soc-standing">{scopeLabel} · Top 10</span></header>
+ // The regional and ELO endpoints can append a separate personal rank.
+ // Keep it out of the continuous list and never invent the missing places.
+ const field=rows.filter(row=>row.rank_position<=limit);
+ // Null metrics may leave a gap. Never promote the next score into it, or
+ // award a medal for an ambiguous tie on a legacy leaderboard.
+ const first=field.slice(0,3);
+ const stop=first.findIndex((row,index)=>row.rank_position!==index+1||ties.has(row.value));
+ const leaders=first.slice(0,stop<0?first.length:stop).map(row=>({
+   id:row.user_id,name:row.username,rank:row.rank_position,row,
+ }));
+ const crowned=!error&&!loading&&leaders.length>0;
+ const rest=field.slice(leaders.length);
+ const range='Top '+limit;
+ const heading=<header className={crowned?'sr-only':undefined}><h2>{title}</h2><span className="soc-standing">{scopeLabel} · {range}</span></header>;
+ return <section className={'soc-league record-board '+(crowned?'ranking-board record-podium':'aero-glass')} aria-label={range+' · '+title} aria-busy={loading}>
+  {crowned?<div className="ranking-crown">
+   {heading}
+   <RankingPodium leaders={leaders} mine={portraitOwner===userId?leaders.find(place=>place.row===own):undefined}
+     time={place=>format(place.row.value)}
+     detail={showTotals?place=>(place.row===own?'Du · ':'')+countLabel(place.row.races_count,'Duell','Duelle'):undefined}/>
+  </div>:heading}
   {loading?<p role="status">Ergebnisse laden …</p>:
    error?<div role="alert"><p>{error}</p><button type="button" className="aero-button" onClick={refresh}><RefreshCw size={18} aria-hidden/>Erneut laden</button></div>:
    rows.length===0?<p role="status">Noch keine freigegebenen Ergebnisse in dieser Wertung.</p>:
-   <ol>{rows.filter(row=>row.rank_position<=10).slice(0,10).map(row=>
+   rest.length>0&&<ol start={leaders.length+1}>{rest.map(row=>
     <li key={row.user_id} className={'soc-row'+(row.user_id===userId?' soc-earned':'')}>
      <div className="soc-line" data-rank={ties.has(row.value)?'tie':row.rank_position}>
       <BoardRank rank={row.rank_position} tied={ties.has(row.value)}/>
@@ -82,7 +102,7 @@ function Board({title,rows,metric,userId,showTotals=true,regional=false,portrait
       <strong>{format(row.value)}</strong>
      </div>
     </li>)}</ol>}
-  {!loading&&!error&&own&&own.rank_position>10&&<p>{ties.has(own.value)?'Du · Zeitgleich':ownTimeOnly?'Deine Bestzeit':<>Dein Rang <b>#{own.rank_position}</b></>} · {format(own.value)}</p>}
+  {!loading&&!error&&own&&!showTotals&&own.rank_position>limit&&<p>{ties.has(own.value)?'Du · Zeitgleich':ownTimeOnly?'Deine Bestzeit':<>Dein Rang <b>#{own.rank_position}</b></>} · {format(own.value)}</p>}
  </section>;
 }
 
@@ -329,7 +349,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
     // 951 breaks ties using mixed historic totals. Read one more result
     // to compare the cutoff without granting the eleventh runner a place.
     const lookAhead=regional&&legacyTotals&&metric==='times';
-    const recordLimit=regional?(lookAhead?11:10):100;
+    const recordLimit=lookAhead?11:100;
     // The distance parameter is required even for cross-distance metrics.
     const response=await withRequestDeadline(signal=>(tab==='ladder'
      ?supabase.rpc('list_beta_duel_leaderboard',{p_target_distance_m:null,p_limit:100})
@@ -388,8 +408,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  };
  const rival=rivals[0];
  const ownLadderRow=tab==='ladder'&&userId&&consent===true?rows.find(r=>r.user_id===userId):undefined;
- // The records endpoints can return a personal result outside the
- // displayed top ten. Never substitute a public position for a tied time
+ // A personal result can fall outside the loaded field. Never substitute a public position for a tied time
  // or an ambiguous last place on the legacy server.
  const own=tab!=='rivals'&&!skipBoard&&!currentBoard?.standings&&!error&&userId
    ?rows.find(row=>row.user_id===userId):undefined;
@@ -397,6 +416,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const ambiguous=own&&legacyTotals&&timeBoard&&(
    rows.some(row=>row!==own&&row.value===own.value) ||
    (own.rank_position>10&&(regional||own.rank_position===100)));
+ const fieldLimit=legacyTotals||(tab==='ladder'&&eloEnabled)?10:100;
  const ownResult=own&&!ambiguous?(tab==='ladder'
    ? String(own.value)+(eloEnabled?' ELO':' '+(own.value===1?'Sieg':'Siege'))
    :metric==='times'?boardClock(rows.map(row=>({ms:row.value})))(own.value):valueText(own.value,metric)):undefined;
@@ -422,6 +442,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
         <span><strong>{category}</strong><span>Filter · <bdi>{area}</bdi></span></span>
         <ChevronDown size={17} aria-hidden/>
       </button>}
+      {!hasFilters&&!personalOnly&&<span className="ranking-period">{eloEnabled?'ELO':'Duellsiege'}</span>}
       <Link to={back} aria-label="Zeitvergleich" title="Zeitvergleich"><Swords size={19} aria-hidden/>{!hasFilters&&'Zeitvergleich'}</Link>
     </>}>
    <nav className="soc-tabs aero-glass record-tabs" role="tablist" aria-label="Ranglistenbereiche">
@@ -489,7 +510,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
        </section>}
       </>}
     </>:tab==='ladder'?<>
-     {!personalOnly&&<Board title={eloEnabled?'ELO':'Duellsiege'} rows={rows} metric="wins" userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
+     {!personalOnly&&<Board limit={fieldLimit} title={eloEnabled?'ELO':'Duellsiege'} rows={rows} metric="wins" userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
      <aside className="aero-glass record-personal" aria-label="Deine Wettkampfbilanz">
       {userId?<><strong>Dein Verlauf · <bdi>{currentName}</bdi></strong>
        {historyNotice??(history.totals.completedDuels>0 ? <>
@@ -512,14 +533,14 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
        regionArgs={regional&&regionArgs?regionArgs:undefined} suspended={suspended} sessionSignal={portraitOwner?sessionSignal:undefined}
        chosen={chosen} compare={id=>setSelected({key:comparisonKey,session:sessionSignal,id})}
        closeComparison={()=>setSelected(undefined)}/>
-       : <Board showTotals={!legacyTotals} regional={regional} title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
+       : <Board limit={fieldLimit} showTotals={!legacyTotals} regional={regional} title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
       rows={rows} metric={metric} userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
     </>}
     {personalOnly || currentBoard?.standings ? null : tab==='rivals'
      ? userId&&!historyNotice&&<p className="soc-note">{historyScope}</p>
-     : <p className="soc-note">Öffentliche Rangliste aus freigegebenen 1v1-Ergebnissen. Beta · Noch nicht manipulationssicher.</p>}
+     : <p className="soc-note">{rows.length>=fieldLimit&&<>Top {fieldLimit} · </>}Öffentliche Rangliste aus freigegebenen 1v1-Ergebnissen. Beta · Noch nicht manipulationssicher.</p>}
     {own&&ownResult&&<PersonalPlace rank={own.rank_position} name={own.username} result={ownResult}
-      userId={portraitOwner||undefined} jump={own.rank_position<=10}/>}
+      userId={portraitOwner||undefined} jump={own.rank_position<=fieldLimit}/>}
    </RankingPanel>
  </Screen>;
 }

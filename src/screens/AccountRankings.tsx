@@ -445,18 +445,24 @@ export function PersonalPlace({rank,name,result,userId,delta,jump}:{
   return <button type="button" className="ranking-self soc-standing"
     aria-label={'Zu deinem Rang '+rank+' · '+name+' · '+result}
     onClick={event=>{
-      const row=event.currentTarget.closest('.soc-results')?.querySelector<HTMLElement>('.soc-earned');
-      if(!row)return;
+      const panel=event.currentTarget.closest<HTMLElement>('.soc-results');
+      const row=panel?.querySelector<HTMLElement>('.soc-earned');
+      if(!panel || !row)return;
       row.tabIndex=-1;
       row.focus({preventScroll:true});
-      if(row.closest('.ranking-podium'))row.closest('.soc-results')?.scrollTo(0,0);
-      else row.scrollIntoView({block:'center'});
+      if(row.closest('.ranking-podium')){panel.scrollTop=0;return;}
+      // Center only within the moving field. scrollIntoView also nudges
+      // the outer document on short screens, displacing both pinned bars.
+      const top=panel.querySelector('.ranking-crown')?.getBoundingClientRect().bottom??panel.getBoundingClientRect().top;
+      const bottom=event.currentTarget.getBoundingClientRect().top;
+      const box=row.getBoundingClientRect();
+      panel.scrollTop+=(box.top+box.bottom-top-bottom)/2;
     }}>{content}</button>;
 }
 
 const foreground=()=>typeof document==='undefined' || (document.visibilityState==='visible' && navigator.onLine!==false);
 
-function LivePodium({leaders,distance,region,session,suspended,...props}:ComponentProps<typeof RankingPodium>&{
+function LivePodium({leaders,distance,region,session,suspended,...props}:ComponentProps<typeof RankingPodium<PublicStandings['scores'][number]>>&{
   distance:SprintDistance;region?:SprintRegion;session?:AbortSignal;suspended?:boolean;
 }) {
   const [update,setUpdate]=useState<{source:typeof leaders;rows:typeof leaders}>();

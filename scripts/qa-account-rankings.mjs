@@ -139,11 +139,16 @@ try {
       if(scene==='rankings-ladder'||scene==='rankings-rivals'||scene==='rankings-return'){
         const note=page.locator('.account-records .soc-results > .soc-note')
         assert.ok(await note.evaluate(el=>{
-          const panel=el.closest('.soc-results').getBoundingClientRect()
+          const panel=el.closest('.soc-results')
+          const before=panel.scrollTop
+          panel.scrollTop=panel.scrollHeight
+          const top=(panel.querySelector('.ranking-podium')||panel).getBoundingClientRect().bottom
+          const bottom=panel.querySelector('.ranking-self')?.getBoundingClientRect().top??panel.getBoundingClientRect().bottom
           const range=document.createRange()
           range.selectNodeContents(el)
           const text=range.getBoundingClientRect()
-          return text.top>=panel.top-1 && text.bottom<=panel.bottom+1
+          panel.scrollTop=before
+          return text.top>=(panel.querySelector('.ranking-podium')?top:panel.getBoundingClientRect().top)-1 && text.bottom<=bottom+1
         }),'Clipped record note at '+width+' in '+scene)
       }
       if(['rankings','rankings-picked','rankings-versus'].includes(scene)){
@@ -352,12 +357,12 @@ try {
     if(athlete){
       assert.equal(await mine.count(),1)
       assert.equal(await mine.locator('[data-rank]').getAttribute('data-rank'),String(rank))
-      if(container===board){
+      if(await mine.locator('.podium-figure').count()){
         // The podium uses the full Creator capture. A WebGL salute can
         // overlay it, while the comparison retains the same account's head.
         const body='svg.podium-runner[data-view="body"] image'
         assert.equal(await mine.locator(body).getAttribute('href'),'/street/athletes/'+athlete+'-body.webp')
-        assert.equal(await match.locator(head).getAttribute('href'),portrait(athlete))
+        if(container===board)assert.equal(await match.locator(head).getAttribute('href'),portrait(athlete))
         assert.equal(await lines.locator(body).count(),1)
         assert.equal(await lines.locator(head).count(),0)
         const others=container.locator('.soc-row:not(.soc-earned)')
@@ -371,6 +376,56 @@ try {
     assert.equal(await lines.locator('.sr-crest').count(),await lines.count()-(athlete?1:0))
   }
   await login(owner,teamLook(1,false))
+  // The standard, non-paged endpoint can supply 100 verified records.
+  // Never discard places 11–100 or let the pinned surfaces cover a row.
+  const field=Array.from({length:100},(_,i)=>{
+    const rank=i+1
+    const runner=rank===82?owner:rank===1?neon:rank===2?sky:account(100+rank,'Sprint'+rank)
+    return score(rank,runner,8170+rank*11)
+  })
+  standings.set(60,field)
+  await page.goto(origin+'/leaderboard?view=records&distance=60')
+  const fieldPanel=records.locator('.soc-results')
+  const fieldBoard=fieldPanel.locator('.record-board[aria-busy=false]')
+  await fieldBoard.locator('.soc-row').first().waitFor()
+  await page.screenshot({path:resolve(output,'field-start.png')})
+  assert.equal(await fieldBoard.locator('.soc-row').count(),100,'Missing scores beyond the first ten')
+  assert.equal(await fieldBoard.locator('.podium-place').count(),3)
+  assert.equal(await fieldBoard.locator('ol .soc-row').count(),97)
+  assert.equal(await fieldBoard.locator('ol .soc-line').first().getAttribute('data-rank'),'4')
+  const jump=records.getByRole('button',{name:/Zu deinem Rang 82/})
+  for(const [width,height] of [[320,568],[390,844],[440,956],[568,320],[844,390]]){
+    await page.setViewportSize({width,height})
+    const measure=()=>fieldPanel.evaluate(panel=>{
+      const rect=selector=>panel.querySelector(selector).getBoundingClientRect()
+      const top=rect('.ranking-podium'),foot=rect('.ranking-self'),row=rect('.soc-earned')
+      return {y:top.top,bottom:foot.top,space:foot.top-top.bottom,
+        inside:row.top>=top.bottom-1&&row.bottom<=foot.top+1,clipped:panel.scrollWidth>panel.clientWidth+1}
+    })
+    await fieldPanel.evaluate(panel=>{panel.scrollTop=0})
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+    const start=await measure()
+    assert.ok(!start.clipped && start.space>=44,'No room for a record at '+width+' '+JSON.stringify(start))
+    const button=await jump.boundingBox()
+    await page.touchscreen.tap(button.x+button.width/2,button.y+button.height/2)
+    const mid=await measure()
+    assert.ok(mid.inside && Math.abs(mid.y-start.y)<=1 && Math.abs(mid.bottom-start.bottom)<=1,
+      'Jump or podium obscured at '+width+' '+JSON.stringify({start,mid}))
+    if(width===390)await page.screenshot({path:resolve(output,'field-mine.png')})
+    await fieldPanel.evaluate(panel=>{panel.scrollTop=panel.scrollHeight})
+    const end=await measure()
+    assert.ok(Math.abs(end.y-start.y)<=1 && Math.abs(end.bottom-start.bottom)<=1,'Podium moved at end '+width)
+    await fieldBoard.locator('[data-rank="100"]').evaluate(line=>line.scrollIntoView({block:'nearest'}))
+    assert.ok(await fieldBoard.locator('[data-rank="100"]').evaluate(line=>{
+      const rect=line.getBoundingClientRect(),panel=line.closest('.soc-results')
+      return rect.bottom<=panel.querySelector('.ranking-self').getBoundingClientRect().top+1 &&
+       rect.top>=panel.querySelector('.ranking-podium').getBoundingClientRect().bottom-1
+    }),'Last row is covered at '+width)
+  }
+  console.log('100 records, pinned podium and personal jump OK')
+  standings.set(60,[])
+  await page.setViewportSize({width:390,height:844})
+  await page.goto(origin+'/?classic=1')
   // Exercise the profile shortcut without inferring or changing consent.
   await page.goto(origin+'/dna?distance=60&tab=form')
   const dna=page.locator('.account-dna')

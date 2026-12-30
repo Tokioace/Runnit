@@ -8,7 +8,7 @@ import { BoardRank } from '../street/social/RankingUI';
 import RaceCrest from '../street/ui/RaceCrest';
 import '../styles/rankingPodium.css';
 
-type Score=PublicStandings['scores'][number];
+type Place=Pick<PublicStandings['scores'][number],'id'|'name'|'rank'|'look'>;
 
 export function RankChange({delta}:{delta?:number}) {
   if (!delta) return null;
@@ -22,7 +22,7 @@ export function RankChange({delta}:{delta?:number}) {
 
 // Keep a verified local still or the crest visible while the pose loads.
 // Never retain a pose across changes of rank, appearance or sharing.
-function Figure({score,look,local=false}:{score:Score;look?:Look;local?:boolean}){
+function Figure({score,look,local=false}:{score:Place;look?:Look;local?:boolean}){
   const {rank}=score;
   const [pose,setPose]=useState<{look:Look;rank:number;src?:string}>();
   useEffect(()=>{
@@ -47,7 +47,7 @@ function Figure({score,look,local=false}:{score:Score;look?:Look;local?:boolean}
   </>;
 }
 
-function OwnerFigure({score}:{score:Score}) {
+function OwnerFigure({score}:{score:Place}) {
   const {saved}=useSavedOutfit(score.id);
   // The published pose still wins. Only an identical saved outfit may
   // supply the owner's verified Creator image while 3D is unavailable.
@@ -140,11 +140,11 @@ function Medal({rank}:{rank:number}) {
   </svg>;
 }
 
-type Props={
+type Props<Score extends Place>={
   leaders:Score[];mine?:Score;rival?:Score;changes?:ReadonlyMap<string,number>;
-  time:(score:Score)=>string; compare:(id:string)=>void;
+  time:(score:Score)=>string; compare?:(id:string)=>void; detail?:(score:Score)=>string;
 };
-export function RankingPodium({leaders,mine,rival,time,changes,compare}:Props) {
+export function RankingPodium<Score extends Place>({leaders,mine,rival,time,changes,compare,detail}:Props<Score>) {
   // A published snapshot wins even on its owner's device. A later change
   // in the Creator cannot alter the figure that other viewers see.
   const ownPlace=leaders.find(score=>score===mine);
@@ -164,10 +164,11 @@ export function RankingPodium({leaders,mine,rival,time,changes,compare}:Props) {
             <div className="podium-insignia"><Laurel/><BoardRank rank={score.rank} tied={false}/><Laurel/></div>
             <bdi title={score.name}>{score.name}</bdi>
             <strong>{time(score)}</strong>
+            {detail && <small>{detail(score)}</small>}
           </div>
           <RankChange delta={changes?.get(score.id)}/>
         </div>
-        {mine && score!==mine && <button className="soc-versus" type="button" aria-label={'Mit '+score.name+' vergleichen'}
+        {compare && mine && score!==mine && <button className="soc-versus" type="button" aria-label={'Mit '+score.name+' vergleichen'}
           aria-pressed={score===rival} onClick={()=>compare(score.id)}><Swords size={16} aria-hidden/></button>}
       </div>)}
     </div>

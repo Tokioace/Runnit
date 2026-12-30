@@ -10,7 +10,7 @@ const screen = read('src/screens/LeaderboardScreen.tsx');
 
 test('results use content-sized rows inside a scrollable street panel', () => {
   assert.match(shared, /\.soc-results \{[^}]*overflow:auto;[^}]*align-content:start;/);
-  assert.match(screen, /rows\.filter\(row=>row\.rank_position<=10\)\.slice\(0,10\)/);
+  assert.match(screen, /rows\.filter\(row=>row\.rank_position<=limit\)/);
   const panel=read('src/screens/RankingPanel.tsx');
   assert.match(screen, /<RankingPanel panel=\{contentRef\}[^>]*role="tabpanel" tabIndex=\{0\} id="competition-panel"/);
   assert.match(panel, /<div \{\.\.\.props\} id=\{id\} ref=\{panel\} className="soc-results"/);
@@ -30,7 +30,7 @@ test('compact public and private ranking notes wrap inside the scrolling results
   });
   assert.deepEqual(compact, new Set(['.account-rankings', '.account-records']));
   assert.match(screen, /<p className="soc-note">\{historyScope\}<\/p>/);
-  assert.match(screen, /<p className="soc-note">Öffentliche Rangliste .*Noch nicht manipulationssicher/);
+  assert.match(screen, /<p className="soc-note">\{rows\.length>=fieldLimit&&<>Top \{fieldLimit\} · <\/>\}Öffentliche Rangliste .*Noch nicht manipulationssicher/);
 });
 
 test('rival summaries show recorded races and skip empty rows', () => {

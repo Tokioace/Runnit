@@ -120,3 +120,26 @@ dialog.record-options {
   body:has(.chat-orb-area) .soc-scene.account-records .soc:has(.soc-results) {padding-right:64px}
   .account-records .record-tabs svg {display:none}
 }
+
+/* The note and private duel summary scroll below the public scores.
+   Keep the podium anchored to the entire panel, even past the final row. */
+.account-records .record-podium {display:contents}
+.account-records .record-podium .ranking-crown {
+  margin:0;
+  border-radius:var(--aero-radius) var(--aero-radius) 0 0;
+  overflow:clip;
+}
+.account-records .record-podium ol {
+  margin-top:-8px;
+  padding:0 10px 4px;
+  background:linear-gradient(115deg,#073566fa,#041d3df5 60%,#064783ee);
+  border-radius:0 0 15px 15px;
+}
+.record-podium .podium-plinth small {
+  display:block;
+  color:#c0efff;
+  font:650 .73rem/1.1 var(--aero-font);
+}
+@media (orientation:landscape) and (max-height:460px) {
+  .record-podium .podium-plinth small {position:absolute;width:1px;height:1px;overflow:hidden}
+}
