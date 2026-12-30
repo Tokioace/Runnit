@@ -1832,6 +1832,8 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
       setRegionalRuns([]);
       return;
     }
+    const login = street ? sessionSignal : authUser.sessionSignal;
+    if (login?.aborted) return;
     let active = true;
     const regionalReadController = new AbortController();
     const regionalQueue = createDuelRecoveryQueue(async () => {
@@ -1869,7 +1871,9 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
     }, 90_000);
     document.addEventListener('visibilitychange', whenRegionalVisible);
     window.addEventListener('online', whenRegionalVisible);
-    return () => {
+    // Logout can precede React cleanup. Cancel the queued reconnect too.
+    const close = () => {
+      if (!active) return;
       active = false;
       regionalQueue.close();
       regionalReadController.abort();
@@ -1880,7 +1884,9 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
         requestRegionalDiscoveryRef.current = null;
       }
     };
-  }, [authUser?.id, wideMapView, plan]);
+    login?.addEventListener('abort', close, { once: true, signal: regionalReadController.signal });
+    return close;
+  }, [authUser?.id, authUser?.sessionSignal, wideMapView, plan]);
 
   // Fetch only this authenticated host's open, unjoined lobbies. Keep the
   // cancellation action independent from the 5-km map search and Leaflet popup.
@@ -1892,6 +1898,8 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
       setCancelConfirmation(null);
       return;
     }
+    const login = street ? sessionSignal : authUser.sessionSignal;
+    if (login?.aborted) return;
     let active = true;
     const hostedDiscoveryController = new AbortController();
     const hostedDiscoveryQueue = createDuelRecoveryQueue(async () => {
@@ -1942,7 +1950,8 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
     hostedDiscoveryQueue.request();
     document.addEventListener('visibilitychange', whenHostedVisible);
     window.addEventListener('online', whenHostedVisible);
-    return () => {
+    const close = () => {
+      if (!active) return;
       active = false;
       hostedDiscoveryQueue.close();
       hostedDiscoveryController.abort();
@@ -1952,7 +1961,9 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
         requestHostedDiscoveryRef.current = null;
       }
     };
-  }, [authUser?.id]);
+    login?.addEventListener('abort', close, { once: true, signal: hostedDiscoveryController.signal });
+    return close;
+  }, [authUser?.id, authUser?.sessionSignal]);
 
   // Mobile Safari may suspend Realtime while the tab is hidden or the screen
   // locks. Recover existing confirmed matches on mount, on focus and during

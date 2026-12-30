@@ -1,7 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {stripTypeScriptTypes} from 'node:module';
+import {createDuelRecoveryQueue} from '../src/lib/duelRecovery.ts';
+import {withRequestDeadline} from '../src/lib/requestDeadline.ts';
+import {listHostedOpenDuels} from '../src/db/cancelHostedDuel.ts';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+
+for(const [kind,section] of [['hosted','// Fetch only this authenticated host'],['regional','// A regional view']]){
+ for(const street of [false,true])test((street?'street ':'account ')+kind+' map events stop in-flight and queued reads on logout before React cleanup',async()=>{
+  const map=read('src/screens/MapScreen.tsx');
+  const start=map.indexOf('useEffect(() => {',map.indexOf(section));
+  const end=map.indexOf('\n  }, [authUser?.id',start);
+  assert.ok(start>0&&end>start);
+  const login=new AbortController(),signals=[],replies=[],published=[];
+  const authUser={id:'11111111-1111-4111-8111-111111111111',sessionSignal:street?undefined:login.signal};
+  const finishAccountRef={current:authUser.id};
+  const query={select:()=>query,eq:()=>query,is:()=>query,order:()=>query,in:()=>query,gt:()=>query,limit:()=>query,
+   abortSignal:signal=>{signals.push(signal);return new Promise(resolve=>replies.push(()=>resolve({data:[],error:null})));}};
+  const document=Object.assign(new EventTarget(),{visibilityState:'visible'});
+  const window=Object.assign(new EventTarget(),{setInterval:()=>1,clearInterval:()=>{}});
+  const publish=()=>published.push('retired');
+  const deps={window,document,authUser,finishAccountRef,street,sessionSignal:street?login.signal:undefined,wideMapView:true,plan:null,
+   supabase:{from:()=>query},SPRINT_DISTANCES:[50,60,100],createDuelRecoveryQueue,withRequestDeadline,listHostedOpenDuels,
+   requestHostedDiscoveryRef:{},requestRegionalDiscoveryRef:{},offerRevision:{current:0},hostedCreationRevisionRef:{current:0},
+   setLoadingHosted:()=>{},setHostedOpenDuels:publish,setRegionalRuns:publish,setHostedDuelsLoadError:publish};
+  const effect=stripTypeScriptTypes(map.slice(start+'useEffect('.length,end)+'\n}');
+  const mount=new Function(...Object.keys(deps),'return ('+effect+')();');
+  const cleanup=mount(...Object.values(deps));
+  try{
+   assert.equal(signals.length,1);
+   window.dispatchEvent(new Event('online')); // queued behind the first request
+   finishAccountRef.current=null;
+   login.abort();
+   const cancelled=signals[0].aborted;
+   replies[0]();
+   await new Promise(resolve=>setImmediate(resolve));
+   document.dispatchEvent(new Event('visibilitychange'));
+   assert.equal(signals.length,1,'no follow-up from the retired login');
+   assert.ok(cancelled,'transport was cancelled immediately');
+   assert.deepEqual(published,[]);
+   mount(...Object.values(deps))?.();
+   assert.equal(signals.length,1,'a late effect cannot start after logout');
+  }finally{cleanup?.();}
+ });
+}
 test('map has one authoritative auth source and account-keyed component lifetime',()=>{
  const app=read('src/App.tsx'),map=read('src/screens/MapScreen.tsx');
  assert.match(app, /<Route path="\/map" element=\{<MapScreen key=\{raceSessionKey\(auth\.user\)\} auth=\{auth\}/);
