@@ -1,4 +1,4 @@
-// node scripts/qa-account-chat.mjs dist /tmp/account-chat
+// node scripts/qa-account-chat.mjs dist /tmp/account-chat [--audio]
 // Production entry, synthetic sessions, intercepted HTTP only. No live services.
 import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
@@ -8,6 +8,7 @@ import { resolve, sep } from 'node:path'
 
 const { chromium } = createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT || 'playwright')
 const [dist, output] = process.argv.slice(2)
+const audioOnly=process.argv.includes('--audio')
 assert.ok(dist && output, 'Expected offline preview dist and screenshot directory')
 await mkdir(output, {recursive:true})
 const root = resolve(dist)
@@ -95,7 +96,7 @@ async function chat(route,args){
   return route.fulfill({json:{ok:true,messages:[row],more:false}})
 }
 const browser = await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
-try {
+async function run(){
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',
     timezoneId:'UTC',isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
   const errors = []
@@ -144,6 +145,22 @@ try {
   const page=await context.newPage()
   page.on('pageerror',err=>errors.push(err.message))
   page.setDefaultTimeout(7500)
+  if(audioOnly)await page.addInitScript(()=>{
+    // Observe the actual two-channel, 309 ms incoming effect in bubbleSound.
+    // Leave the original start, output, context state and sound settings intact.
+    const start=AudioBufferSourceNode.prototype.start
+    const log=window.chatAudio={starts:0,ends:0,running:true}
+    AudioBufferSourceNode.prototype.start=function(...args){
+      const result=start.apply(this,args)
+      const audio=this.buffer
+      if(audio?.numberOfChannels===2 && audio.length===Math.ceil(audio.sampleRate*.309)){
+        log.starts++
+        log.running&&=this.context.state==='running'
+        this.addEventListener('ended',()=>log.ends++,{once:true})
+      }
+      return result
+    }
+  })
   async function capture(scene,target){
     for(const [width,height] of [[390,844],[320,568]]){
       await page.setViewportSize({width,height})
@@ -180,6 +197,45 @@ try {
   await page.goto(origin+'/rivals?tab=contacts')
   await openChat(peer).waitFor()
   assert.equal(await openChat(pending).count(),0)
+  if(audioOnly){
+    reporting=true
+    await enter()
+    await message(latest).waitFor()
+    const check=async(count,phase)=>{
+      if(count)await page.waitForFunction(n=>window.chatAudio.ends>=n,count)
+      assert.deepEqual(await page.evaluate(()=>window.chatAudio),{starts:count,ends:count,running:true},phase)
+      assert.deepEqual(errors,[])
+    }
+    const incoming='Morgen um acht am Stadion?'
+    const reconnect=async(addMessage)=>{
+      await context.setOffline(true)
+      await thread.getByRole('status').filter({hasText:'Offline.'}).waitFor()
+      assert.equal(await posts.count(),0)
+      if(addMessage)append(incoming)
+      gateReady=undefined
+      await context.setOffline(false)
+      await message(incoming).last().waitFor()
+      assert.equal(gateReady,true)
+    }
+    await check(0,'first page')
+    await reconnect(true)
+    await check(1,'new message during network loss')
+    await capture('chat-audio-reconnect',message(incoming))
+    await reconnect(false)
+    await check(1,'unchanged thread on reconnect')
+    await input.fill(replies[0])
+    await button('Senden').tap()
+    await message(replies[0]).waitFor()
+    await check(1,'own reply')
+    await reconnect(true)
+    assert.equal(await message(incoming).count(),2)
+    await check(2,'same text with a new incoming ID')
+    assert.equal(sends.length,1)
+    await context.close()
+    assert.deepEqual(errors,[])
+    console.log('Direct chat audio OK: 2 incoming starts, none for first load, duplicate or own reply')
+    return
+  }
   await enter()
   await thread.getByText('Chat noch nicht verfügbar',{exact:true}).waitFor()
   assert.equal(gateReady,false)
@@ -342,4 +398,5 @@ try {
   await capture('chat-blocked')
   await context.close()
   assert.deepEqual(errors,[])
-} finally { await browser.close() }
+}
+try { await run() } finally { await browser.close() }

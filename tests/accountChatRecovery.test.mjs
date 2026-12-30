@@ -18,7 +18,10 @@ const peer={id:'peer',state:'accepted',version:'revision',name:'Private'}
 const empty={messages:[],more:false}
 
 function mount(t,online=true){
-  const window=Object.assign(new EventTarget(),{navigator:{onLine:online},setInterval(){},clearInterval(){}})
+  const sounds=[]
+  let poll
+  const window=Object.assign(new EventTarget(),{navigator:{onLine:online},
+    setInterval(run){return poll=run},clearInterval(run){if(poll===run)poll=undefined}})
   const document=Object.assign(new EventTarget(),{visibilityState:'visible'})
   const auth=new AbortController(),requests=[],checks=[],reports=[],slots=[],exports={}
   let index=0
@@ -42,6 +45,7 @@ function mount(t,online=true){
   t.after(()=>slots.forEach(slot=>slot.cleanup?.()))
   const imports={
     react:hooks,'react/jsx-runtime':jsx,'../lib/contactRefresh':contact,'../lib/visibleRefresh':visible,
+    '../street/motion/bubbleSound':{playBubbleSound:kind=>sounds.push(kind)},
     '../street/social/RankingUI':{Screen:'main'},'lucide-react':{LockKeyhole:'i',Send:'i',Flag:'i'},
     'react-router-dom':{Link:'a'},'../lib/supabaseClient':{},
     '../db/rivalReporting':{
@@ -72,11 +76,37 @@ function mount(t,online=true){
     }
   }
   render()
-  return {requests,checks,reports,find,auth,ChatLog:exports.ChatLog,ReportForm:exports.ReportForm,emit(name){
+  return {requests,checks,reports,find,auth,sounds,poll:()=>poll(),ChatLog:exports.ChatLog,ReportForm:exports.ReportForm,emit(name){
     if(name==='offline'||name==='online')window.navigator.onLine=name==='online'
     window.dispatchEvent(new Event(name))
   }}
 }
+
+test('a new incoming message on reconnect chimes once in the open chat, even with identical text',async t=>{
+  const {requests,emit,find,sounds,poll,ChatLog}=mount(t)
+  const message=(id,sender_id=peer.id)=>({id,sender_id,client_id:'nonce-'+id,text:'Sprint?'})
+  const deliver=async rows=>{
+    requests.at(-1).resolve({messages:rows,more:false})
+    await setImmediate()
+    assert.deepEqual(find(ChatLog).messages,rows)
+  }
+  await setImmediate()
+  await deliver([message(1)])
+  assert.deepEqual(sounds,[])
+  emit('offline')
+  emit('online')
+  await setImmediate()
+  await deliver([message(2),message(1)])
+  assert.deepEqual(sounds,['incoming'])
+  poll()
+  await deliver([message(2),message(1)])
+  poll()
+  await deliver([message(3,'owner'),message(2),message(1)])
+  assert.deepEqual(sounds,['incoming'])
+  poll()
+  await deliver([message(4),message(3,'owner'),message(2),message(1)])
+  assert.deepEqual(sounds,['incoming','incoming'])
+})
 
 test('cached chat stays retired through focus and reconnect until pageshow, then rechecks access',async t=>{
   const {requests,checks,emit,find,auth}=mount(t)

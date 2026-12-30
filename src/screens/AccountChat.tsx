@@ -124,7 +124,9 @@ export default function AccountChat({userId,session,peer}:Props) {
       if(!before.current){
         const previous=newest.current;
         newest.current=Math.max(previous??0,result.messages[0]?.id??0);
-        if(background && previous!==undefined && result.messages.some(row=>row.sender_id===peer.id && row.id>previous)){
+        // A reconnect or focus refresh can receive a new message before
+        // the next poll. The first page of this visit only sets a baseline.
+        if(previous!==undefined && result.messages.some(row=>row.sender_id===peer.id && row.id>previous)){
           playBubbleSound('incoming');
         }
       }
