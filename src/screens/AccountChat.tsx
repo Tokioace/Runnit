@@ -1,5 +1,6 @@
 import AccountReport from './AccountReport';
 import { markRivalSeen, RivalInboxUnavailable } from '../db/rivalInbox';
+import { playBubbleSound } from '../street/motion/bubbleSound';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, Flag, LockKeyhole, MessageSquare, Send } from 'lucide-react';
@@ -79,6 +80,7 @@ export default function AccountChat({userId,session,peer}:Props) {
   const log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const lastSeen = useRef(0);
+  const newest = useRef<number>();
   const missingInbox = useRef(false);
   const reload = useCallback(async (outbound?:Outbound, background=false)=>{
     if (session.aborted || !lifecycle.current?.available() || flight.current || submitted.current) return;
@@ -119,6 +121,13 @@ export default function AccountChat({userId,session,peer}:Props) {
       }
       // Every authenticated page carries a fresh message identity for
       // the private read cursor, even when the text is unchanged.
+      if(!before.current){
+        const previous=newest.current;
+        newest.current=Math.max(previous??0,result.messages[0]?.id??0);
+        if(background && previous!==undefined && result.messages.some(row=>row.sender_id===peer.id && row.id>previous)){
+          playBubbleSound('incoming');
+        }
+      }
       display(result);
       show('ready');
     } catch(error) {
@@ -236,6 +245,7 @@ export default function AccountChat({userId,session,peer}:Props) {
     const retire=()=>{clearTimeout(timer);controller.abort();};
     window.addEventListener('scroll',schedule,true);
     window.addEventListener('focus',schedule);
+    window.addEventListener('runnit:chat-revealed',schedule);
     window.addEventListener('blur',schedule);
     window.addEventListener('resize',schedule);
     window.addEventListener('pagehide',retire);
@@ -250,6 +260,7 @@ export default function AccountChat({userId,session,peer}:Props) {
       window.removeEventListener('offline',retire);
       window.removeEventListener('scroll',schedule,true);
       window.removeEventListener('focus',schedule);
+      window.removeEventListener('runnit:chat-revealed',schedule);
       window.removeEventListener('blur',schedule);
       window.removeEventListener('resize',schedule);
       document.removeEventListener('visibilitychange',schedule);

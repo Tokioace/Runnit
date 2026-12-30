@@ -143,6 +143,7 @@ export default function AccountContacts({userId,session}:Props) {
       }
     } catch (e) {
       if (current()) {
+        cancelChatEntry(session);
         display(undefined);
         warn(e instanceof RivalContactsUnavailable ? e.message : pending
           ? 'Änderung nicht bestätigt. Lade zuerst den aktuellen Kontaktstatus.'
@@ -169,6 +170,7 @@ export default function AccountContacts({userId,session}:Props) {
     };
     const hide = (offline:boolean)=>{
       retire();
+      cancelChatEntry(session);
       choose(undefined);
       display(undefined);
       setBusy(false);
@@ -184,12 +186,25 @@ export default function AccountContacts({userId,session}:Props) {
   },[load,chat]);
   const fromBubble=query.get('open')==='inbox';
   useEffect(()=>{
-    if(!fromBubble || !rows || !inbox || busy || confirmation || chat || planning ||
+    if(!fromBubble||session.aborted)return;
+    // A failed read or an old server without an inbox leaves a regular
+    // contacts page. A retry is never a tap on a private conversation.
+    const fallback=()=>{
+      if(session.aborted)return;
+      cancelChatEntry(session);
+      navigate({tab:'contacts'},{replace:true});
+    };
+    if(error){fallback();return;}
+    const timer=window.setTimeout(fallback,1800);
+    return ()=>window.clearTimeout(timer);
+  },[fromBubble,error,session,navigate]);
+  useEffect(()=>{
+    if(!fromBubble || error || !rows || !inbox || busy || confirmation || chat || planning ||
       !lifecycle.current?.available() || rows!==currentRows.current) return;
     const peer=takeChat(session,rows,inbox);
     if(peer)select({peer,owner:session});
     navigate(peer ? {tab:'contacts',chat:'1'} : {tab:'contacts'},{replace:true});
-  },[fromBubble,rows,inbox,busy,confirmation,chat,planning,session,navigate]);
+  },[fromBubble,error,rows,inbox,busy,confirmation,chat,planning,session,navigate]);
   useEffect(()=>{
     if(!fromBubble)cancelChatEntry(session);
   },[session,fromBubble]);
@@ -197,7 +212,7 @@ export default function AccountContacts({userId,session}:Props) {
   if (chat && planning) return <AccountPlans key={chat.version} userId={userId} session={session} peer={chat}/>;
   if (chat) return <AccountChat key={chat.version} userId={userId} session={session} peer={chat}/>;
   return <AccountSocial tab="contacts">
-    <div className="soc-tools">
+    <div className="soc-tools" data-inbox-ready={!!error || (!fromBubble && !!rows && !busy) || undefined}>
       <button className="aero-button" disabled={busy} onClick={()=>lifecycle.current?.refresh()}>
         <RefreshCw size={17} aria-hidden/>{error?'Neu laden':'Aktualisieren'}
       </button>

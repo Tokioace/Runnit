@@ -6,7 +6,10 @@ import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 
 const [dist,output]=process.argv.slice(2)
-const bubble=process.argv.includes('--bubble')
+const soap=process.argv.includes('--soap')
+const reconnect=soap && process.argv.includes('--reconnect')
+const recovery=process.argv.includes('--recovery')
+const bubble=soap||recovery||process.argv.includes('--bubble')
 const summary=bubble?'preview':'summary'
 assert.ok(dist && output,'Expected offline preview dist and screenshot directory')
 await mkdir(output,{recursive:true})
@@ -37,7 +40,9 @@ try {
 
 async function exercise(width,height){
   const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1,
-    timezoneId:'UTC',reducedMotion:'reduce',serviceWorkers:'block'})
+    timezoneId:'UTC',reducedMotion:soap||recovery?'no-preference':'reduce',serviceWorkers:'block'})
+  let arrived=false
+  let failNextRead=recovery
   const errors=[], calls=[]
   // Older incoming messages remain reachable behind a full page of the
   // reader's own replies. Loading those replies must leave the badge alone.
@@ -65,7 +70,10 @@ async function exercise(width,height){
         if(path==='/rest/v1/users')return send([{id:identity,leaderboard_opt_in:false}])
         if(path==='/rest/v1/duels' && url.searchParams.get('or')?.includes(identity))return send([])
         if(['/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path) &&
-          url.searchParams.get('user_id')==='eq.'+identity)return send([])
+          url.searchParams.get('user_id')==='eq.'+identity){
+          if(reconnect)await new Promise(resolve=>setTimeout(resolve,240))
+          return send([])
+        }
       }
       if(req.method()==='POST' && !url.search){
         try {
@@ -77,8 +85,13 @@ async function exercise(width,height){
           }
           if(path==='/rest/v1/rpc/rival_contacts'){
             assert.ok(stage==='contacts'||stage==='back')
+            if(soap)await new Promise(resolve=>setTimeout(resolve,130))
             assert.deepEqual(args,{p_user_id:identity,p_action:'list',p_peer_id:null,p_version:null})
             calls.push(stage+':contacts')
+            if(failNextRead){
+              failNextRead=false
+              return route.fulfill({status:403,json:{message:'Contacts unavailable'}})
+            }
             return send({ok:true,contacts:[peer,incoming]})
           }
           if(path==='/rest/v1/rpc/rival_reporting_available'){
@@ -97,6 +110,7 @@ async function exercise(width,height){
             }
             assert.deepEqual(args,{...pair,p_action:'list',p_before:older?3:null,p_text:null,p_client_id:null})
             calls.push('chat:messages')
+            if(soap)await new Promise(resolve=>setTimeout(resolve,150))
             return send({ok:true,messages,more:false})
           }
           if(path===inbox){
@@ -120,7 +134,7 @@ async function exercise(width,height){
             assert.deepEqual(args,{p_user_id:identity,p_action:action,p_peer_id:null,p_version:null,p_through:null})
             if(action==='list')assert.ok(calls.includes(stage+':contacts'))
             calls.push(stage+':'+action)
-            const unread=acknowledged?0:2
+            const unread=acknowledged?0:soap?Number(arrived):2
             return send({ok:true,requests:1,plans:1,unread,
               ...(action==='preview'?{preview:unread?messages[0].text:null}:{}),
               threads:action!=='list'?[]:[{peer_id:peer.id,version:peer.version,unread,plan:true}]})
@@ -221,6 +235,104 @@ async function exercise(width,height){
     await page.goto(origin+'/qa-session')
     await page.evaluate(value=>localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(value)),session)
     if(bubble)await page.evaluate(id=>localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'chatPreview']),'on'),identity)
+    if(recovery){
+      await checkHome(4)
+      const orb=page.locator('.chat-orb')
+      await orb.tap()
+      await page.locator('.orb-passage').waitFor({state:'attached'})
+      await page.evaluate(()=>document.dispatchEvent(new Event('pause')))
+      await page.locator('.orb-passage').waitFor({state:'detached'})
+      await page.evaluate(()=>document.dispatchEvent(new Event('resume')))
+      await page.waitForTimeout(800)
+      assert.equal(page.url(),origin+home)
+      await orb.locator('strong').waitFor()
+      stage='contacts'
+      await orb.tap()
+      await page.getByRole('button',{name:'Neu laden'}).waitFor()
+      await page.waitForURL(origin+contacts)
+      await page.locator('.orb-passage').waitFor({state:'detached'})
+      await page.getByRole('button',{name:'Neu laden'}).click()
+      await badge.getByText('2 neu',{exact:true}).waitFor()
+      await page.waitForTimeout(1450)
+      assert.equal(page.url(),origin+contacts)
+      assert.ok(!acknowledged && !calls.includes('chat:messages'))
+      assert.equal(await thread.count(),0)
+      assert.deepEqual(errors,[])
+      console.log('Recovery',width,'pause and retry stayed out of private chat')
+      return
+    }
+    if(soap){
+      await checkHome(2)
+      if(reconnect){
+        const level=await page.locator('.sr-welcome').getByText(/Level .*XP/).elementHandle()
+        const response=page.waitForResponse(r=>r.url().startsWith(service+'/rest/v1/ghost_run_sessions?'))
+        await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+        await response
+        assert.ok(await level.evaluate(el=>el.isConnected),'Home level disappeared on refresh')
+      }
+      const orb=page.locator('.chat-orb')
+      await page.locator('.aero-dock a[aria-label="Profil"]').tap()
+      await page.locator('.st-identity .st-records').waitFor()
+      await orb.waitFor()
+      await page.evaluate(()=>document.fonts.ready)
+      await page.waitForTimeout(650)
+      assert.equal(await orb.locator('strong').count(),0)
+      await page.evaluate(()=>{
+        window.orbTrace=[]
+        const entry=document.querySelector('.st-entry')
+        const records=entry.querySelector('.st-records')
+        const profile=()=>[entry.innerText,...['.st-identity-band','.st-records','.st-entry .aero-cta'].map(selector=>{
+          const box=document.querySelector(selector)?.getBoundingClientRect()
+          return box && [box.x,box.y,box.width,box.height].join(',')
+        })].join('|')
+        const initial=profile()
+        window.profileShift=false
+        let active=true
+        const check=()=>{
+          const overlay=document.querySelector('.orb-passage')
+          if(overlay){
+            const glass=overlay.querySelector('.orb-film').getBoundingClientRect()
+            const covered=overlay.classList.contains('orb-covered')
+            const ready=!!document.querySelector('.account-chat .soc-conversation')
+            const revealing=overlay.classList.contains('orb-reveal')
+            const exposingList=!!document.querySelector('.account-contacts') && (!covered || getComputedStyle(overlay).opacity!=='1')
+            window.orbTrace.push({width:glass.width,covered,ready,exposingList,revealing})
+          }else if(window.orbTrace.length)active=false
+          else if(!records.isConnected || profile()!==initial)window.profileShift=true
+          if(active)requestAnimationFrame(check)
+        }
+        requestAnimationFrame(check)
+      })
+      // Default to the real 30s poll. Separately reproduce the original
+      // reconnect while the slower history refresh is still pending.
+      arrived=true
+      if(reconnect)await page.evaluate(()=>{
+        window.dispatchEvent(new Event('offline'))
+        window.dispatchEvent(new Event('online'))
+      })
+      await orb.locator('bdi').filter({hasText:messages[0].text}).waitFor({timeout:38000})
+      assert.equal(await orb.locator('strong').textContent(),'1')
+      await page.waitForTimeout(1500)
+      assert.equal(await page.evaluate(()=>window.profileShift),false,'Profile moved or disappeared on arrival')
+      assert.ok(!acknowledged)
+      stage='contacts'
+      await orb.tap()
+      await page.locator('.orb-passage').waitFor({state:'attached'})
+      await thread.locator('.soc-message').filter({hasText:messages[0].text}).waitFor()
+      await page.locator('.orb-passage').waitFor({state:'detached'})
+      const trace=await page.evaluate(()=>window.orbTrace)
+      assert.ok(trace.some(p=>p.width>height && p.covered && p.ready))
+      assert.ok(!trace.some(p=>p.exposingList))
+      assert.ok(trace.some(p=>p.revealing) && !trace.some(p=>p.revealing && !p.ready))
+      assert.equal(page.url(),origin+contacts+'&chat=1')
+      assert.equal(await orb.count(),0)
+      assert.ok(!acknowledged)
+      await page.waitForTimeout(1450)
+      assert.equal(acknowledged,true)
+      await capture()
+      console.log('Soap',width,reconnect?'reconnect':'poll','steady profile, frames',trace.length,'direct chat, no contacts flash, verified receipt after reveal')
+      return
+    }
     await checkHome(4)
     const orb=page.locator('.chat-orb')
     assert.equal(await orb.locator('strong').textContent(),'2')
@@ -264,6 +376,7 @@ async function exercise(width,height){
       stage='contacts'
       await orb.tap()
       await thread.locator('.soc-message').filter({hasText:messages[0].text}).waitFor()
+      await page.locator('.orb-passage').waitFor({state:'detached'})
       assert.equal(page.url(),origin+contacts+'&chat=1')
       assert.equal(await orb.count(),0)
       assert.ok(calls.includes('contacts:list') && calls.includes('chat:messages'))

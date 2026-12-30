@@ -8,14 +8,20 @@ Für den Offline-Browserlauf auf `experiment/runnit-personal-aero` werden Konten
 VITE_RUNNIT_PODIUM_ENABLED=true RUNNIT_NATIVE_BACKEND_MODE=offline node scripts/build-native-preview-web.mjs
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-menus
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-chat --bubble
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-seifenblase --soap
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-wiederverbinden --soap --reconnect
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-unterbrechung --recovery
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-inbox
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-contacts.mjs dist /tmp/runnit-kontakte
 ```
+
+Beim Eintreffen einer Nachricht im Profil bleiben Level, XP, Bestzeit und der Creator an ihrem Platz. `--soap` wartet auf den regulären Postfachabruf. `--soap --reconnect` simuliert zusätzlich eine Rückkehr ins Netz mit verzögerter Profilantwort. Beide prüfen das Layout in jedem Animationsbild bis zum Antippen.
 
 1. Die Bubble mit dem Finger in die Bildschirmmitte ziehen und loslassen. Ohne Einrasten und ohne den Chat zu öffnen muss sie an dieser Stelle bleiben. Zwischen Home, Karte, Rennen, Rangliste, Rivalen, Profil und den Untermenüs wechseln. Die Bubble erneut verschieben und die App öffnen. Bei Drehung, auf kleinen Geräten und an den Rändern müssen Zahl und Schaltfläche erreichbar bleiben. Während einer Messung, im offenen Chat, beim Tippen und über Dialogen muss die Bubble pausieren. Nach Schließen des Tutorials die letzte Position prüfen.
 2. Im Profil auf die verschobene Bubble tippen. Bei genau einem bestätigten ungelesenen Gespräch muss dieses öffnen, sonst die Kontakte. Nachrichten erst nach sichtbarer Anzeige als gelesen bestätigen. Vorschautext ist freiwillig. Bei Kontowechsel, Verbindungsverlust und Widerruf auf alte Inhalte prüfen.
 3. In der synthetischen 60-m-Rangliste die drei Runner und die Zeiten prüfen. Danach vom eigenen Rang 280 zur Zeit auf Rang 279 springen. Unter Freigaben einen gespeicherten Look teilen und wieder entfernen. Vor einer Aktivierung den SQL-Kandidaten samt Widerruf und Löschung ausschließlich im dafür vorgesehenen isolierten Testschema prüfen.
 4. Beide Creator-Modelle mit den neuen Gesichtern und Haaren im Profil und Replay vergleichen. Auf der Karte Standort, Richtung, Gehen, Laufen, Stillstand, veraltetes GPS und die Rückkehr zur flachen Ansicht prüfen. Synthetische Stadtbilder und simulierte Positionen ersetzen die iPhone-Prüfung vor Ort nicht.
+5. Bei aktivierten Effekten und freigeschaltetem Ton eine neue private Nachricht empfangen. Das Doppelblub darf beim Wechsel zwischen Menüs nicht erneut erklingen. Beim Antippen muss ein einzelnes Plopp einsetzen. Die Blase soll vom Ablageort aus den Bildschirm ausfüllen und direkt den bestätigten Chat freigeben. Aufblitzen der Kontaktliste, des Ladehinweises oder eine vorzeitige Lesebestätigung gelten als Fehler. Bei reduzierter Bewegung muss die Vergrößerung entfallen. Bei einer App-Pause während der Berührung oder einem fehlgeschlagenen Kontaktabruf darf ein erneuter Abruf keine Unterhaltung öffnen.
 
 ## Start A finden
 

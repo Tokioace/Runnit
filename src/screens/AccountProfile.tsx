@@ -19,19 +19,19 @@ export function GuestProfile() {
 export default function AccountProfile({userId,name,sessionSignal,signOut}:Props) {
   const navigate=useNavigate();
   const [initialDistance]=useState(()=>sprintSelection('').distance);
-  const {races,ghostSessions,loading,error,refresh,now}=useRunnerHistory(userId,false,sessionSignal);
+  const {races,ghostSessions,loading,hasBoundedHistory,error,refresh,now}=useRunnerHistory(userId,false,sessionSignal);
   const confirmation=useRef<HTMLDialogElement>(null);
   const pending=useRef(false);
   const [leaving,leave]=useState(false);
   const [failed,warn]=useState(false);
   const data=useMemo(()=>{
-    if(loading||error)return;
+    if((loading&&!hasBoundedHistory)||error||sessionSignal?.aborted)return;
     const profile=accountSprintProfile(races,ghostSessions,now.getTime(),sessionSignal,initialDistance);
     const from=now.getTime()-28*86400000;
     const form=profile.recent.filter(row=>row.distance===profile.distance&&row.at>from)
       .slice(0,10).reverse().map(row=>row.ms);
     return {...profile,form};
-  },[loading,error,now,races,ghostSessions,sessionSignal,initialDistance]);
+  },[loading,hasBoundedHistory,error,now,races,ghostSessions,sessionSignal,initialDistance]);
   async function logout(){
     if(pending.current||!confirmation.current?.open||sessionSignal?.aborted)return;
     pending.current=true;

@@ -30,7 +30,8 @@ const formatDate = (date: string) => {
 
 export default function DashboardScreen({ displayName, userId, sessionSignal, selectSolo }: DashboardProps) {
   const accountStandings = useMemo(() => createHomeStandingsLoader(supabase),[]);
-  const { races, totals, ghostSessions, now, loading, error, refresh } = useRunnerHistory(userId, false, sessionSignal, 'times');
+  const { races, totals, ghostSessions, now, loading: reading, hasBoundedHistory, error, refresh } = useRunnerHistory(userId, false, sessionSignal, 'times');
+  const loading = reading && !hasBoundedHistory;
 
   const [messagesOpen, setMessagesOpen] = useState(false);
   const name = userId ? displayName?.trim() || 'RUNNER' : 'GAST';

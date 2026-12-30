@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 
 import { MessageCircleMore } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { newChatPreview, requestChat } from '../lib/chatEntry';
+import { openBubble } from '../lib/chatTransition';
+import { playBubbleSound } from '../street/motion/bubbleSound';
 import { chatPosition, moveChat, saveChatPosition, type ChatPoint } from '../lib/chatPosition';
 import type { RivalInbox } from '../db/rivalInbox';
 import { useRivalInbox } from '../hooks/useRivalInbox';
@@ -62,6 +64,7 @@ export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
   const [point,move]=useState(()=>chatPosition(userId,session));
   const [expired,expire]=useState(false);
   const [hint,show]=useState(false);
+  const [arrived,bob]=useState(false);
   const unread=inbox?.unread??0;
   const gesture=useRef<Gesture>();
   const manual=useRef(!!point);
@@ -87,7 +90,11 @@ export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
     };
   },[session]);
   useEffect(()=>{
-    const changed=newChatPreview(session,inbox);
+    const changed=newChatPreview(session,inbox,()=>{
+      if(document.hidden||document.querySelector('.orb-passage')||!area.current?.getClientRects().length)return;
+      playBubbleSound('incoming');
+      bob(true);
+    });
     show(changed);
     if(!changed)return;
     const timeout=setTimeout(()=>show(false),4500);
@@ -119,7 +126,8 @@ export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
     move(g.start);
   };
   return <div ref={area} className="chat-orb-area">
-    <button type="button" className="chat-orb" style={{left:x*100+'%',top:y*100+'%'}}
+    <button type="button" data-quiet="" className={'chat-orb'+(arrived?' orb-arrived':'')} style={{left:x*100+'%',top:y*100+'%'}}
+      onAnimationEnd={event=>{if(event.animationName==='orb-bob')bob(false);}}
       aria-label={unread?'Chat öffnen · '+label:'Chats öffnen'}
       aria-description="Zum Verschieben ziehen oder die Pfeiltasten verwenden."
       onPointerDown={event=>{
@@ -149,8 +157,13 @@ export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
       onClick={event=>{
         event.stopPropagation();
         if(session.aborted || suppress.current){event.preventDefault();return;}
-        if(unread)requestChat(session);
-        navigate('/rivals?tab=contacts'+(unread?'&open=inbox':''));
+        if(document.querySelector('.orb-passage'))return;
+        playBubbleSound('tap');
+        show(false);
+        openBubble(event.currentTarget,session,()=>{
+          if(unread)requestChat(session);
+          navigate('/rivals?tab=contacts'+(unread?'&open=inbox':''));
+        });
       }}>
       <span className="chat-orb-glass" aria-hidden="true">
         <Runner userId={userId} portrait imageOnly className="chat-orb-runner"/>

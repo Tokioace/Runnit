@@ -82,8 +82,10 @@ try {
   const orb=page.locator('.chat-orb')
   const point=async()=>{
     await orb.waitFor()
-    const b=await orb.boundingBox()
-    return {x:b.x+b.width/2,y:b.y+b.height/2}
+    return orb.evaluate(el=>{
+      const b=el.getBoundingClientRect()
+      return {x:b.x+b.width/2,y:b.y+b.height/2}
+    })
   }
   const capture=async name=>{
     await page.evaluate(()=>document.fonts.ready)

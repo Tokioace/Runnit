@@ -2,6 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {newChatPreview,requestChat,takeChat,cancelChatEntry} from '../src/lib/chatEntry.ts'
 
+test('arrival chimes once on fresh increases even with private text previews off',()=>{
+  const session=new AbortController()
+  let count=0
+  for(const unread of [4,4,0,1,1,3,2,2])
+    assert.equal(newChatPreview(session.signal,{unread},()=>count++),false)
+  session.abort()
+  newChatPreview(session.signal,{unread:10},()=>count++)
+  assert.equal(count,2)
+})
+
 test('only an increase in this login can display a preview, never a remount or missing snapshot',()=>{
   const first=new AbortController(),second=new AbortController()
   const update=(unread,preview='Sprint?')=>newChatPreview(first.signal,{unread,preview})

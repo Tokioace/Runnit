@@ -60,21 +60,23 @@ test('device preference contains only normalized coordinates and is isolated by 
 
 // Drive the production pointer handlers without the device or a backend.
 const source=readFileSync(new URL('../src/screens/ChatOrb.tsx',import.meta.url),'utf8')
-const load=new Function('exports','require',ts.transpileModule(source,{compilerOptions:{
+const load=new Function('exports','require','document',ts.transpileModule(source,{compilerOptions:{
   target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,
 }}).outputText)
 function mount(t,inbox){
   storage(t)
-  const session=new AbortController(),routes=[],exports={}
+  const session=new AbortController(),routes=[],sounds=[],exports={}
   positions.saveChatPosition('owner',session.signal,{x:.25,y:.75})
   const deps={
     react:{useRef:current=>({current}),useState:v=>[typeof v==='function'?v():v,()=>{}],
       useLayoutEffect(){},useEffect(){}},'react/jsx-runtime':jsx,
     'react-router-dom':{useNavigate:()=>route=>routes.push(route)},
     '../lib/chatPosition':positions,'../lib/chatEntry':entry,'../street/motion/Runner':{default:()=>null},
+    '../lib/chatTransition':{openBubble:(_el,_session,open)=>open()},
+    '../street/motion/bubbleSound':{playBubbleSound:effect=>sounds.push(effect)},
     'lucide-react':{MessageCircleMore:'svg'},
   }
-  load(exports,name=>deps[name])
+  load(exports,name=>deps[name],{querySelector:()=>null})
   const view=exports.ChatOrb({session:session.signal,userId:'owner',inbox})
   view.ref.current={getBoundingClientRect:()=>({width:300,height:600})}
   const handlers=view.props.children.props
@@ -82,11 +84,11 @@ function mount(t,inbox){
   assert.ok(portrait.portrait && portrait.imageOnly)
   const touch=(x=0,y=0)=>({clientX:x,clientY:y,isPrimary:true,pointerId:1,button:0,currentTarget:{setPointerCapture(){}}})
   const click=()=>handlers.onClick({stopPropagation(){},preventDefault(){}})
-  return {session,handlers,touch,click,routes}
+  return {session,handlers,touch,click,routes,sounds}
 }
 
 test('dragging, pointer cancellation and stale taps cannot open or acknowledge a conversation',t=>{
-  const {handlers,touch,click,session,routes}=mount(t,{unread:2})
+  const {handlers,touch,click,session,routes,sounds}=mount(t,{unread:2})
   const peer={id:'a',version:'b',state:'accepted'}
   const take=()=>entry.takeChat(session.signal,[peer],{threads:[{peer_id:'a',version:'b',unread:2}]})
   handlers.onPointerDown(touch())
@@ -98,11 +100,13 @@ test('dragging, pointer cancellation and stale taps cannot open or acknowledge a
   handlers.onPointerCancel(touch())
   click()
   assert.deepEqual(routes,[])
+  assert.deepEqual(sounds,[])
   assert.equal(take(),undefined)
   handlers.onPointerDown(touch())
   handlers.onPointerUp(touch(2,1))
   click()
   assert.deepEqual(routes,['/rivals?tab=contacts&open=inbox'])
+  assert.deepEqual(sounds,['tap'])
   assert.equal(take(),peer)
   assert.equal(take(),undefined)
   session.abort()
