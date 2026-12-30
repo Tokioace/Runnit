@@ -86,14 +86,14 @@ function popupScene(){
  const window={setInterval:f=>{timers.set(++seq,f);return seq;},clearInterval:id=>timers.delete(id)};
  const document={hidden:false,querySelector:()=>null,addEventListener:(k,f)=>listeners.set(k,f),removeEventListener:(k,f)=>{if(listeners.get(k)===f)listeners.delete(k);}};
  class Marker{constructor({element}){this.element=element;markers.push(this);}setLngLat(){return this;}addTo(){return this;}remove(){this.removed=true;}}
- let duringFlight=false,afterFlight,returned=0
+ let duringFlight=false,afterFlight,returned=0;
  const camera={
    visit(_point,_button,arrive){
      afterFlight=()=>arrive(()=>returned++)
      if(!duringFlight)afterFlight()
    },
    cancel(){afterFlight=undefined},
- }
+ };
  class Popup{constructor(){popups.push(this);}getElement(){return {querySelector:()=>({setAttribute(){},addEventListener:(_,handler)=>{this.pressX=handler}})}}setLngLat(){return this;}setDOMContent(detail){this.detail=detail;return this;}setPadding(){}on(k,f){this.close=f;}addTo(){return this;}remove(){if(!this.removed){this.removed=true;this.close?.();}}}
  const markerElement=()=>({dataset:{},classList:{names:new Set(),add(c){this.names.add(c)},remove(c){this.names.delete(c)},contains(c){return this.names.has(c)}},addEventListener(k,f){this.click=f;}});
  const detailElement=(run,join,cancel)=>{const clock={dateTime:run.expiresAt,textContent:''},action={disabled:false},box={classList:{toggle(){}}};const distance={};return {clock,action,join,cancel,distance,querySelector:s=>s.endsWith('time')?clock:s.endsWith('cta')?action:s.includes('event-runner')?distance:box};};

@@ -276,7 +276,7 @@ async function exercise(width,height){
             assert.deepEqual(args,{p_user_id:identity,p_action:action,p_peer_id:null,p_version:null,p_through:null})
             if(action==='list')assert.ok(calls.includes(stage+':contacts'))
             calls.push(stage+':'+action)
-            if(homeTotals && (stage==='updated'||rivals && stage==='home'))return send({ok:true,...homeTotals,threads:[],
+            if(homeTotals && (stage==='updated' || (rivals && stage==='home')))return send({ok:true,...homeTotals,threads:[],
               latest_us:homeTotals.unread?1798560000000000:null})
             if(legacy)return send({ok:true,requests:1,plans:1,
               unread:legacyThreads.reduce((n,t)=>n+t.unread,0),threads:action==='list'?legacyThreads:[]})

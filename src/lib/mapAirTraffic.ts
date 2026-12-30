@@ -173,9 +173,9 @@ export function startAirTraffic(map:GLMap){
   }
   function draw(now:number){
     frame=0;
-    if(!visible()||!routes.length){stop();return}
+    if(!visible()||!routes.length){stop();return;}
     const m=skylineProjection(map);
-    if(!m){stop();return}
+    if(!m){stop();return;}
     const unit=MercatorCoordinate.fromLngLat(map.getCenter()).meterInMercatorCoordinateUnits();
     const terrain=map.getTerrain();
     function project(point:[number,number],meters:number){
@@ -213,7 +213,7 @@ export function startAirTraffic(map:GLMap){
     if(!frame && visible() && routes.length)frame=requestAnimationFrame(draw);
   }
   function refresh(){
-    if(!visible()){stop();return}
+    if(!visible()){stop();return;}
     const node=map.getCanvas();
     const dpr=Math.min(2,window.devicePixelRatio||1);
     width=node.clientWidth;height=node.clientHeight;

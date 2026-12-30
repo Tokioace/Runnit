@@ -43,7 +43,7 @@ function ArrivalLayer({map,state,points,userId,onEnter,stride}:Props & {map?:GLM
   },[]);
   const [projection,update]=useState<{map:GLMap;start:{x:number;y:number};feet?:{x:number;y:number}}>();
   useLayoutEffect(()=>{
-    if(!map){first.current=undefined;return}
+    if(!map){first.current=undefined;return;}
     const draw=()=>{
       const {lng}=map.getCenter();
       const project=([x,y]:Point)=>map.project([x+360*Math.round((lng-x)/360),y]);

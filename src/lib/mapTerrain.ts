@@ -39,7 +39,7 @@ async function tile(key:string,signal:AbortSignal){
     if(signal.aborted||length<24)throw Error('Incomplete tile');
     const bytes=new Uint8Array(length);
     let offset=0;
-    for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
+    for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
     const header=new DataView(bytes.buffer);
     if(header.getUint32(0)!==0x89504e47||header.getUint32(4)!==0x0d0a1a0a||
        header.getUint32(8)!==13||header.getUint32(12)!==0x49484452||
@@ -48,7 +48,7 @@ async function tile(key:string,signal:AbortSignal){
   }catch(error){
     void reader.cancel().catch(()=>{});
     throw error;
-  }finally{reader.releaseLock()}
+  }finally{reader.releaseLock();}
 }
 
 // MapLibre treats HTTP 404 as a request for more ancestor tiles. Give this

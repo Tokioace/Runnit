@@ -689,7 +689,7 @@ export function skylineLayer(map:GLMap, footprintLayer:string, tileSource='openm
   function retire(){
     if(!mounted)return;
     mounted=false;
-    if(scenes.get(map)===remember){scenes.delete(map);projections.delete(map)}
+    if(scenes.get(map)===remember){scenes.delete(map);projections.delete(map);}
     map.off('idle',refresh);
     map.off('moveend',invalidate);
     map.off('sourcedata',source);

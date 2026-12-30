@@ -709,7 +709,7 @@ async function checkPairDuringCreation(host,origin,root,output,session){
       const req=route.request(),url=new URL(req.url())
       if(req.method()==='GET' && url.origin===origin){
         const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+url.pathname)
-        if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
+        if(file.startsWith(root+sep))return route.fulfill({path:file})
       }
       errors.push('Unexpected request '+url.pathname)
       return route.abort()
@@ -974,7 +974,7 @@ async function runScenario(scenario){
       const req=route.request(),url=new URL(req.url()),path=url.pathname
       if(req.method()==='GET'&&url.origin===origin&&!path.startsWith('/api/')){
         const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
-        if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
+        if(file.startsWith(root+sep))return route.fulfill({path:file})
       }
       if(url.origin===backend && req.headers().authorization==='Bearer '+session.access_token){
         if(isInboxRPC(path))return unavailableInbox(route,session,'summary',errors)
@@ -1239,6 +1239,8 @@ async function runScenario(scenario){
       console.error(errors)
       throw error
     }
+    // Keep interception active until the last map document has closed.
+    await page.close()
     await context.close()
     assert.deepEqual(errors,[])
     console.log('Offline map and host setup. Intercepted optional location lookups:',lookups)

@@ -41,7 +41,7 @@ export function watchForecast(map:GLMap,owner:string,show:(state:Forecast)=>void
         return;
       }
     }
-    if(!navigator.onLine){show('unavailable');return}
+    if(!navigator.onLine){show('unavailable');return;}
     const request=pending=new AbortController();
     const requested=cell;
     // Keep a still-valid sky in place while refreshing the same cell.
