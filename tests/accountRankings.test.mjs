@@ -70,6 +70,19 @@ test('verified places survive ties, comparisons preserve milliseconds and reveal
   assert.match(results(scores[1]),/Gleichstand/)
 })
 
+test('the comparison pairs the two exact clocks with public names and keeps the map action separate',()=>{
+  const rows=scores.map((s,i)=>({...s,name:['NeonRush','AeroPilot','Other'][i]}))
+  const show=()=>render(h(RankedResults,{board:{scores:rows,mine:rows[1]},chosen:rows[0].id,
+    distance:100,compare:()=>{}})).split('</section>')[0]
+  const match=show()
+  assert.match(match,/href="\/profile".*Du · .*<bdi>AeroPilot<\/bdi><strong>8,102 s<\/strong>/)
+  assert.match(match,/class="ranking-vs"[^>]+aria-hidden="true".*<linearGradient.*<bdi>NeonRush<\/bdi><strong>8,101 s<\/strong>/)
+  assert.match(match,/class="soc-pressure".*role="status".*1 ms zurück.*href="\/map\?distance=100".*Duell finden/)
+  assert.doesNotMatch(match,/private-|<b[^>]*>VS<\/b>|data-long=/)
+  rows[0].name='Langer Name <&> am Ziel'
+  assert.match(show(),/data-long="true".*<bdi>Langer Name &lt;&amp;&gt; am Ziel<\/bdi>/)
+})
+
 test('unlisted viewers and unavailable rivals never receive a fabricated comparison',()=>{
   assert.doesNotMatch(results(undefined),/Dein Rang|vergleichen|Zeitvergleich|Gleichstand/)
   const unavailable=results(scores[1],null)
@@ -197,7 +210,7 @@ test('the complete board keeps the 280th place, the exact next target and all ro
     changes:new Map([[rows[279].id,3],[rows[278].id,-1]]),
   }))
   const html=show()
-  assert.match(html,/Ziel #279.*Run278.*Dein Rang <strong>#280<\/strong>/)
+  assert.match(html,/Run278.*Ziel #279.*Dein Rang <strong>#280<\/strong>/)
   assert.match(html,/3 Plätze gestiegen seit dem letzten Abruf/)
   assert.match(html,/1 Platz gefallen seit dem letzten Abruf/)
   assert.equal(html.match(/data-rank="/g)?.length,281)

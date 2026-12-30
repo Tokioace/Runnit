@@ -291,26 +291,14 @@
   }
   .account-rankings .soc {gap:6px}
   .account-rankings .soc-results {gap:6px}
-  .account-rankings .soc .soc-match {padding:4px 7px;gap:3px}
-  .account-rankings .soc-duo .soc-badge {width:clamp(40px,11vw,62px)}
   .account-rankings .soc .soc-note {font-size:.865rem;line-height:1.16;padding:7px 9px}
 }
 
-/* On a short phone, put the target beside the comparison so the runners
-   can still occupy a third of the available results panel. */
+/* Keep the visibility line above the dock on a short phone, including
+   when the full comparison and action strip precede the podium. */
 @media (orientation:portrait) and (max-height:605px) {
   @container standings (min-width:17rem) {
-    .account-rankings .soc .soc-match:has(+ .ranking-board .ranking-podium + .soc-row, + .ranking-board .podium-visibility) {
-      grid-template-columns:minmax(0,1fr) 32%;
-      gap:6px;
-      & .soc-duo {grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
-      & .soc-duo .soc-badge {display:none}
-      & .soc-duo strong {font-size:.95rem}
-      & .soc-pressure {flex-direction:column;justify-content:center;gap:2px;padding:0}
-      & .soc-pressure strong {font-size:.84rem;text-align:center}
-      & .soc-pressure a {padding:3px 4px;width:100%}
-    }
-    .ranking-podium:has(+ .soc-row) {--figure:clamp(94px,34cqw,136px)}
+    .ranking-podium:has(+ .soc-row) {--figure:clamp(80px,min(34cqw,calc(100dvh - 477px)),136px)}
   }
 }
 .ranking-board > header:has(button.soc-standing) h2 {font-size:clamp(.9rem,4cqw,1.14rem);gap:4px}

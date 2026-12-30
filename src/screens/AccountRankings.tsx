@@ -2,7 +2,7 @@ import { rankingMovement } from '../lib/rankingMovement';
 import { RankingPodium, RankChange } from './RankingPodium.tsx';
 import { rankingSelection, selectedRival } from '../lib/rankingSelection';
 import { rankingPrivacy } from '../lib/rankingPrivacy';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowDownToLine, ArrowUpToLine, CalendarDays, ChevronRight, Flag, Ghost, Globe2, LockKeyhole, MapPin, RefreshCw, Swords, Trophy, UserRound } from 'lucide-react';
 import { createAccountRankingsLoader, rankedOpponent, type PublicStandings } from '../db/homeStandings';
@@ -156,6 +156,32 @@ function Results({viewer,sessionSignal,distance,selected,remember}:{
   </div>;
 }
 
+// Draw the bevel and its reflected horizon in the letters themselves. Each
+// mounted board owns its paint server, including during route transitions.
+function Versus() {
+  const chrome=useId();
+  const letters='M9 22H26L30 49L48 22H65L36 62H18Z '+
+    'M120 22H83Q73 22 68 31L66 35Q62 44 75 46L91 48Q94 48 93 50Q92 52 89 52H61L54 62H92Q104 62 109 52L111 48Q115 40 104 38L84 35Q82 35 83 33Q84 32 87 32H113Z';
+  return <svg className="ranking-vs" viewBox="0 0 128 86" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id={chrome} x1="0" x2="0" y1="0" y2="1">
+        <stop stopColor="#fff"/><stop offset=".2" stopColor="#e9fbff"/>
+        <stop offset=".46" stopColor="#8bdcff"/><stop offset=".49" stopColor="#2e6fb9"/>
+        <stop offset=".73" stopColor="#9fe7ff"/><stop offset=".92" stopColor="white"/>
+        <stop offset="1" stopColor="#83c2ff"/>
+      </linearGradient>
+    </defs>
+    <path d="M1 43L63 27L27 17L76 23L127 39L73 54L109 68L46 58Z" fill="#00d9ff" opacity=".66"/>
+    <path d="M78 4L37 48L55 46L36 83L91 34L71 37L102 2Z" fill="#caff17" stroke="#faffb8" strokeWidth="2"/>
+    <g transform="rotate(-7 64 43)" strokeLinejoin="round">
+      <path d={letters} transform="translate(-1 4)" fill="#07558c" stroke="#001941" strokeWidth="7"/>
+      <path d={letters} fill={'url(#'+chrome+')'} stroke="#031e47" strokeWidth="5" paintOrder="stroke"/>
+      <path d="M10 23H25L28 42M48 23H62M72 28Q76 23 84 23H117M61 53H89" fill="none" stroke="#fff" strokeWidth="2.4"/>
+    </g>
+    <path d="M106 3L108 14L122 16L108 18L106 30L104 18L90 16L104 14Z" fill="white"/>
+  </svg>;
+}
+
 // Both sides must be listed together in this exact response. Home supplies an
 // optional ID, never a time, rank or fallback when an opt-in has disappeared.
 export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mine,changes,region,regionArgs,sessionSignal,suspended}:{
@@ -184,18 +210,23 @@ export function RankedResults({board,distance,chosen,compare,signedIn=!!board.mi
   const map = duelMapEntry(distance,signedIn);
   return <>
     {chosen!==undefined && !rival && <p role="status">Dieser Vergleich ist nicht mehr verfügbar.</p>}
-    {mine && rival && <section className="aero-glass soc-match" tabIndex={-1} aria-label="Direkter Zeitvergleich">
-      <div className="soc-duo">
-        <Link to="/profile"><Runner userId={mine.id} head className="soc-badge"/>
-          <span>Du<strong>{clock(mine.ms,gap)}</strong></span></Link>
-        <b aria-hidden>VS</b>
-        <div className="ranking-rival"><span>{ahead===rival && <small className="ranking-target">Ziel #{rival.rank}</small>}<bdi className="soc-duo-name">{rival.name}</bdi>
-          <strong>{clock(rival.ms,gap)}</strong></span>
+    {mine && rival && <section className="aero-glass soc-match ranking-match" tabIndex={-1} aria-label="Direkter Zeitvergleich">
+      <div className="soc-duo" data-long={Math.max(mine.name.length,rival.name.length)>10 || undefined}>
+        <Link to="/profile" className="ranking-side">
+          <Runner userId={mine.id} head className="soc-badge"/>
+          <span><span className="sr-only">Du · </span><bdi>{mine.name}</bdi><strong>{time(mine)}</strong></span>
+        </Link>
+        <Versus/>
+        <div className="ranking-side">
+          <span><bdi>{rival.name}</bdi><strong>{time(rival)}</strong></span>
           <RaceCrest name={rival.name} className="soc-badge"/>
         </div>
       </div>
       <div className="soc-pressure">
-        <strong role="status" aria-atomic="true">{delta===0?'Gleichstand':boardMargin(gap)+(delta>0?' zurück':' vorn')}</strong>
+        <div role="status" aria-atomic="true">
+          {ahead===rival && <small className="ranking-target">Ziel #{rival.rank}</small>}
+          <strong>{delta===0?'Gleichstand':boardMargin(gap)+(delta>0?' zurück':' vorn')}</strong>
+        </div>
         <Link to={map} className="aero-cta"><Flag size={19} aria-hidden/>Duell finden</Link>
       </div>
     </section>}
