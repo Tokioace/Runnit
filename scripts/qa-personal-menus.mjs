@@ -11,7 +11,12 @@ const savedLook=process.argv.includes('--look')
 const medals=process.argv.includes('--medals')
 const turning=process.argv.includes('--turn')
 const eventFlight=process.argv.includes('--event')
+const ownEvent=eventFlight && process.argv.includes('--own')
 const still=eventFlight && process.argv.includes('--still')
+const portrait=eventFlight && process.argv.includes('--compact')?{width:320,height:568}:
+  eventFlight && process.argv.includes('--large')?{width:440,height:956}:{width:390,height:844}
+const wide=eventFlight && process.argv.includes('--landscape')
+const viewport=wide?{width:portrait.height,height:portrait.width}:portrait
 const alley=eventFlight||turning||process.argv.includes('--alley')
 const root=resolve(process.argv[2]||'dist')
 const out=resolve(process.argv[3])
@@ -19,7 +24,7 @@ await mkdir(out,{recursive:true})
 const origin='http://127.0.0.1:4173'
 const service='https://runnit-preview.invalid'
 const sub='10000000-0000-4000-8000-000000000001'
-const eventHost='10000000-0000-4000-8000-000000000002'
+const eventHost=ownEvent?sub:'10000000-0000-4000-8000-000000000002'
 const session_id='20000000-0000-4000-8000-000000000001'
 const session={access_token:'header.'+Buffer.from(JSON.stringify({sub,session_id})).toString('base64url')+'.sig',
   refresh_token:'local-fixture',expires_at:Math.floor(Date.now()/1000)+3600,
@@ -29,7 +34,7 @@ const leaders=[teamLook(0,false),look,{...teamLook(1,false),skin:4,hair:9,face:4
 const {chromium}=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
 const browser=await chromium.launch({executablePath:process.env.STREET_QA_BROWSER,args:['--enable-unsafe-swiftshader']})
 try {
-  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,
+  const context=await browser.newContext({viewport,hasTouch:true,isMobile:true,
     reducedMotion:turning||(eventFlight&&!still)?'no-preference':'reduce',serviceWorkers:'block',deviceScaleFactor:medals?3:turning?1.5:alley||savedLook?2:1})
   const page=await context.newPage()
   page.setDefaultTimeout(eventFlight?90000:25000)
@@ -50,7 +55,7 @@ try {
       if(req.method()==='GET'){
         if(path==='/auth/v1/user')return send(session.user)
         if(eventFlight && path==='/rest/v1/users' && url.searchParams.get('id')==='in.('+eventHost+')')
-          return send([{id:eventHost,username:'NeonRush'}])
+          return send([{id:eventHost,username:ownEvent?'AeroPilot':'NeonRush'}])
         if(path==='/rest/v1/users')return send([{id:sub,leaderboard_opt_in:true}])
         if(['/rest/v1/duels','/rest/v1/ghost_run_sessions','/rest/v1/duel_results'].includes(path))return send([])
       }
@@ -192,8 +197,20 @@ try {
     await portrait()
     await capture('private')
     assert.equal(published,null)
+    // Simulate reopening the board on the same device without 3D support.
+    // Sharing the same outfit must not replace the owner's image by initials.
+    leaders[own-1]=kit
+    published=encodePodiumLook(kit)
+    await page.addInitScript(()=>Object.defineProperty(window,'WebGL2RenderingContext',{value:undefined}))
+    await page.reload()
+    await page.getByText('Dein Look · Öffentliche Momentaufnahme',{exact:true}).waitFor()
+    const savedBody=page.locator('.podium-place[data-place="2"] .podium-runner image')
+    await savedBody.waitFor()
+    assert.ok(await savedBody.evaluate((el,key)=>el.href.baseVal===JSON.parse(localStorage.getItem(key)).body,keys[1]))
+    assert.equal(await page.locator('.podium-pose').count(),0)
+    await capture('shared-no-webgl')
     assert.deepEqual(errors,[])
-    console.log('Creator OK: face, hair and colour committed before notification, portrait in bubble and private silver pose')
+    console.log('Creator OK: saved look in bubble, private silver pose and matching shared image without WebGL2')
   }else if(medals){
     const podium=page.locator('.ranking-podium')
     const verify=async(hasRunner)=>{
@@ -347,10 +364,39 @@ try {
     await page.locator('.chat-orb-hint').waitFor({state:'hidden'})
     await page.locator('.runnit-gl-gps:not([data-warning])').waitFor()
     if(eventFlight){
-      const flag=page.locator('button.runnit-gl-run.event-beacon:not(.is-demo,.is-own)')
+      const flag=page.locator('button.runnit-gl-run.event-beacon:not(.is-demo)'+(ownEvent?'.is-own':':not(.is-own)'))
       const popup=page.locator('.runnit-gl-race-popup')
       await flag.waitFor()
       await capture('event-before')
+      const restingOrb=await point()
+      const reachable=async target=>assert.ok(await target.evaluate(el=>{
+        const b=el.getBoundingClientRect()
+        return b.top>=0 && b.left>=0 && b.bottom<=innerHeight && b.right<=innerWidth &&
+          el.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))
+      }),String(target)+' outside the screen or obstructed')
+      await reachable(flag)
+      const compass=page.locator('.map-compass')
+      await reachable(compass)
+      if(viewport.width===320)assert.ok(await compass.evaluate(el=>{
+        const tool=el.getBoundingClientRect()
+        const gps=document.querySelector('[data-street-map]>span[role=status]').getBoundingClientRect()
+        const runner=document.querySelector('.map-athlete[data-live]').getBoundingClientRect()
+        return gps.right<tool.left && tool.right<runner.left+runner.width/2
+      }),'Leave space between the GPS status and the runner on compact screens')
+      if(!still && process.argv.includes('--interrupt')){
+        const interrupted=await flag.evaluate(button=>{
+          button.click()
+          const started=button.classList.contains('is-approaching')
+          document.dispatchEvent(new Event('pause'))
+          const stopped=!button.matches('.is-approaching,.is-viewing')
+          document.dispatchEvent(new Event('resume'))
+          return started && stopped
+        })
+        assert.ok(interrupted)
+        await page.waitForTimeout(1300)
+        assert.equal(await popup.count(),0,'An interrupted flight must never reveal an event later')
+        await reachable(flag)
+      }
       const before=await flag.evaluate(button=>{
         const gps=document.querySelector('.runnit-gl-gps')
         const read=()=>{
@@ -393,11 +439,17 @@ try {
         assert.ok(await page.evaluate(()=>window.qaInstant),'Reduced motion must open the event on the same click')
         assert.equal(await popup.evaluate(el=>el.getAnimations({subtree:true}).length),0)
       }else assert.ok(flight.approach && !flight.early && flight.arrival-flight.approach>500)
-      assert.ok(Math.abs(at[0]-195)<3 && Math.abs(at[0]-before[0])>50)
+      const expectedX=viewport.width*(wide ? .63 : .5)
+      assert.ok(Math.abs(at[0]-expectedX)<3 && Math.hypot(at[0]-before[0],at[1]-before[1])>50)
+      await reachable(flag)
+      await reachable(popup.locator('.maplibregl-popup-close-button'))
+      await reachable(popup.locator('.runnit-gl-run-cta'))
+      await unobstructed('.event-landing .maplibregl-popup-close-button','.event-landing .runnit-gl-run-cta')
       assert.ok(await flag.evaluate(el=>el.classList.contains('is-viewing') && !el.classList.contains('is-approaching')))
       const details=await popup.innerText()
       assert.match(details,/\b60\s*m\b/i)
-      assert.match(details,/@NeonRush/i)
+      assert.match(details,ownEvent?/DEIN OFFENES RENNEN/i:/@NeonRush/i)
+      assert.equal(await popup.locator('.runnit-gl-run-cta').textContent(),ownEvent?'ABSAGEN':'BEITRETEN »')
       assert.match(details,/\b91\s*m\s+entfernt\b/i)
       assert.ok(await popup.locator('.runnit-gl-run-cta').isEnabled())
       await popup.locator('.maplibregl-popup-close-button').tap()
@@ -405,6 +457,7 @@ try {
       await page.waitForFunction(origin=>window.qaFlight.read().every((n,i)=>Math.abs(n-origin[i])<2),before)
       await page.locator('.runnit-gl-gps:not([data-warning]) .map-athlete[data-live]').waitFor()
       await capture('event-return')
+      await near(restingOrb.x,restingOrb.y)
       assert.ok(await flag.evaluate(el=>!el.matches('.is-approaching,.is-viewing')))
       assert.ok(fixes.length && fixes.every(([lat,lng])=>lat===center.latitude && lng===center.longitude))
       assert.deepEqual(errors,[])

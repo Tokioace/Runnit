@@ -20,8 +20,12 @@ const occupied='.account-chat,.race-arcade-screen,.runnit-map-locate-slot [aria-
 export function MenuChatOrb({userId,session}:Props) {
   const {pathname,search}=useLocation();
   const [blocked,block]=useState(()=>!!document.querySelector(occupied));
+  const [eventPanel,setEventPanel]=useState<Element|null>(null);
   useLayoutEffect(()=>{
-    const update=()=>block(!!document.querySelector(occupied));
+    const update=()=>{
+      block(!!document.querySelector(occupied));
+      setEventPanel(pathname==='/map'?document.querySelector('.runnit-gl-race-popup.event-landing'):null);
+    };
     update();
     if(!['/map','/rivals','/ghost-run'].includes(pathname))return;
     const observer=new MutationObserver(changes=>{
@@ -35,10 +39,10 @@ export function MenuChatOrb({userId,session}:Props) {
   // the button remains available to return to the ordinary lobby.
   const opening=pathname==='/rivals' && new URLSearchParams(search).get('open')==='inbox';
   const inbox=useRivalInbox(userId,session,'summary',!blocked && !opening);
-  return blocked?null:<ChatOrb userId={userId} session={session} inbox={inbox}/>;
+  return blocked?null:<ChatOrb userId={userId} session={session} inbox={inbox} eventPanel={eventPanel}/>;
 }
 
-export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
+export function ChatOrb({userId,session,inbox,eventPanel}:Props & {inbox?:RivalInbox;eventPanel?:Element|null}) {
   const navigate=useNavigate();
   const {pathname,search}=useLocation();
   const area=useRef<HTMLDivElement>(null);
@@ -68,12 +72,13 @@ export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
     const header=document.querySelector('.run-atelier .kit-studio header');
     const gallery=document.querySelector('.run-atelier .kit-gallery');
     const sets=header?.querySelector('.kit-collection');
-    if(!root || !orb || !(crew || routes || header)){setCorner(undefined);return;}
+    if(!root || !orb || !(crew || routes || header || eventPanel)){setCorner(undefined);return;}
     const map=document.querySelector('.sr-head .sr-area');
     const hundred=document.querySelector('.account-rankings .soc-head + .soc-tabs button:last-child');
     const results=document.querySelector('.account-rankings .soc-results');
     const measure=()=>setCorner({
       area:root.getBoundingClientRect(),diameter:orb.getBoundingClientRect().width,
+      eventPanel:eventPanel?.getBoundingClientRect(),
       crew:crew?.getBoundingClientRect(),map:map?.getBoundingClientRect(),
       routes:routes?.getBoundingClientRect(),hundred:hundred?.getBoundingClientRect(),
       results:results?.getBoundingClientRect(),
@@ -83,9 +88,9 @@ export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
     });
     measure();
     const observer=new ResizeObserver(measure);
-    for(const element of [root,crew,map,routes,hundred,results,header,gallery,sets])if(element)observer.observe(element);
+    for(const element of [root,crew,map,routes,hundred,results,header,gallery,sets,eventPanel])if(element)observer.observe(element);
     return ()=>observer.disconnect();
-  },[pathname,search,hidden,expired]);
+  },[pathname,search,hidden,expired,eventPanel]);
   useLayoutEffect(()=>{
     const retire=()=>{cancelGesture();expire(true);};
     session.addEventListener('abort',retire);

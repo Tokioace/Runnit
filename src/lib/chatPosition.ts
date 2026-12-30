@@ -51,6 +51,7 @@ export type ChatCorner={
   routes?:Bounds;
   hundred?:Bounds;
   results?:Bounds;
+  eventPanel?:Bounds;
   studio?:{header:Bounds;gallery:Bounds;sets:Bounds};
 };
 
@@ -64,6 +65,15 @@ export function clearChatCorner(point:ChatPoint,corner?:ChatCorner):ChatPoint {
   // Include the tail and reserve the badge footprint even with no unread mail.
   const overlaps=(box?:Bounds,left=x,top=y)=>box && left-4<box.right && left+diameter+5>box.left &&
     top-6<box.bottom && top+diameter+4>box.top;
+  // Keep the entire close button clear, not just its centre. Project only
+  // while the card is open. Leave the light in the middle of the map free.
+  const panel=corner.eventPanel;
+  if(panel && overlaps(panel)){
+    const right=area.left+area.width;
+    if(right-8>=panel.right)return chatSpawn;
+    const above=panel.top-diameter-12;
+    return {x:point.x<.5?0:1,y:unit((above-area.top)/area.height)};
+  }
   // Keep the entire swatch strip and collection button usable. This slot
   // is under the model switch and next to the gallery, above the portrait.
   // Never write this screen-specific adjustment to the user's preference.

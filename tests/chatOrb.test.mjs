@@ -29,6 +29,22 @@ test('dragging is relative to the grab point and constrained on both axes at eac
   assert.deepEqual(positions.moveChat(start,0,0,{width:0,height:0}),start)
 })
 
+test('a map event keeps its full touch area while the orb preserves its resting position',()=>{
+  const area={left:12,top:12,width:248,height:431}
+  const corner={area,diameter:48,eventPanel:{left:39,right:281,top:247,bottom:444}}
+  for(const point of [positions.chatSpawn,{x:.18,y:.9}]){
+    const projected=positions.clearChatCorner(point,corner)
+    assert.ok(area.top+projected.y*area.height+48+8<corner.eventPanel.top)
+    assert.equal(projected.x,point.x<.5?0:1)
+    assert.equal(positions.clearChatCorner(projected,corner),projected)
+    assert.equal(positions.clearChatCorner(point,{area,diameter:48}),point)
+  }
+  const wide={...corner,area:{...area,width:768,height:264},eventPanel:{left:10,right:300,top:66,bottom:326}}
+  assert.equal(positions.clearChatCorner({x:.2,y:.5},wide),positions.chatSpawn)
+  const clear={x:.8,y:.3}
+  assert.equal(positions.clearChatCorner(clear,wide),clear)
+})
+
 test('Home keeps Crew and the map clear without replacing the saved position',()=>{
   const area={left:12,top:12,width:314,height:702}
   const corner={area,diameter:52,crew:{left:334,top:16,right:381,bottom:60},
