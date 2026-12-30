@@ -1,5 +1,5 @@
 import {useMemo,useSyncExternalStore} from 'react';
-import {matchesArt,preferenceKey,profileLook,type Look} from './settings.ts';
+import {matchesArt,preferenceKey,profileLook} from './settings.ts';
 
 type View='profile'|'inline'|'theater'|'off';
 const empty={saved:undefined,change:0};

@@ -175,17 +175,20 @@ export function saveLook(userId: string | undefined, look: Look, rememberArt?: (
 const fields=Object.keys(choices) as (keyof Look)[];
 export function matchesArt(kit:Look, cached:Partial<Look>|undefined, stored:string|null){
   if(!cached || typeof cached!=='object')return false;
+  let expected=cached;
   // Single-model versions saved both records before the model field existed.
   // Only pair those records with each other. A newer look can share the same
   // colours and clothes without belonging to that original model.
   if(cached.model===undefined){
     if(!stored || kit.model!==0)return false;
-    const original=JSON.parse(stored);
-    if(!original || original.model!==undefined || Object.keys(original).length!==fields.length-1 ||
+    let original:Partial<Look>;
+    try { original=JSON.parse(stored); } catch { return false; }
+    if(!original || typeof original!=='object' || Array.isArray(original) ||
+      original.model!==undefined || Object.keys(original).length!==fields.length-1 ||
       fields.some(key=>original[key]!==cached[key]))return false;
-    cached={...cached,model:0};
+    expected={...cached,model:0};
   }
-  return Object.keys(cached).length===fields.length && fields.every(key=>kit[key]===cached[key]);
+  return Object.keys(expected).length===fields.length && fields.every(key=>kit[key]===expected[key]);
 }
 
 export function isRunnerImage(src:unknown):src is string {
