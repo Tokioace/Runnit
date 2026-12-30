@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {stripTypeScriptTypes} from 'node:module'
 import {Point} from 'maplibre-gl'
 import {createEventCamera} from '../src/lib/eventCamera.ts'
 
-test('only an explicit locate leaves the event and follows a delayed GPS fix once',()=>{
-  const src=readFileSync(new URL('../src/components/map/ArcadeMapLibreView.tsx',import.meta.url),'utf8')
+const src=readFileSync(new URL('../src/components/map/ArcadeMapLibreView.tsx',import.meta.url),'utf8')
+
+function locationScene(zoom=17){
   const start=src.indexOf('  const pin = userCoords ?? displayPin;')
   const end=src.indexOf('\n  useEffect(',src.indexOf('const requested = previousRecenter.current',start))
   assert.ok(start>=0&&end>start)
@@ -13,12 +15,17 @@ test('only an explicit locate leaves the event and follows a delayed GPS fix onc
     'userCoords','displayPin','ipCoords','recenterTick','eventCameraRef','activeRunPopupRef',
     'finiteCoords','firstGPS','firstIP','tilted','cityPitch',src.slice(start,end))
   const moves=[]
-  const mapRef={current:{getZoom:()=>17,easeTo:options=>moves.push(options.center)}}
+  const mapRef={current:{getZoom:()=>zoom,easeTo:options=>moves.push(options.center)}}
   const previous={current:0},deadline={current:0},firstGPS={current:false}
   const camera={current:{flying:true,cancel(){this.flying=false}}}
   const popup={current:null}
   const update=(gps,tick)=>render(fn=>fn(),mapRef,true,previous,deadline,gps,null,null,
     tick,camera,popup,Boolean,firstGPS,{current:false},true,68)
+  return {update,moves,mapRef,camera,popup,deadline}
+}
+
+test('only an explicit locate leaves the event and follows a delayed GPS fix once',()=>{
+  const {update,moves,camera,popup}=locationScene()
   update({lng:9,lat:48},0)
   camera.current.flying=false
   popup.current={remove(){popup.current=null}}
@@ -30,6 +37,34 @@ test('only an explicit locate leaves the event and follows a delayed GPS fix onc
   update({lng:9,lat:48.0003},1)
   assert.deepEqual(moves,[[9,48.0001],[9,48.0002]])
   assert.equal(popup.current,null)
+})
+
+test('opening a group supersedes the pending locate even when the next GPS fix arrives mid-zoom',()=>{
+  const target=[9.0004,48.0005]
+  for(const groupedPin of [true,false]){
+    const {update,moves,mapRef,camera,deadline}=locationScene(groupedPin?16.65:10)
+    camera.current.flying=false
+    update({lng:9,lat:48},1)
+    assert.ok(deadline.current>performance.now())
+    if(groupedPin){
+      const start=src.indexOf('const groupCount = Number(el.dataset.groupCount')
+      const end=src.indexOf("if (el.classList.contains('is-approaching')",start)
+      assert.ok(start>=0&&end>start)
+      const open=new Function('el','map','closePopup','recenterDeadline','originalRun','eventPopupLngLat',src.slice(start,end))
+      open({dataset:{groupCount:'3'}},mapRef.current,()=>{},deadline,{},()=>target)
+    }else{
+      const start=src.indexOf('const onCommunityClusterClick =')
+      const end=src.indexOf("map.on('style.load'",start)
+      assert.ok(start>=0&&end>start)
+      const open=new Function('map','mapRef','latestViewRef','hotspotClickRevision','recenterDeadline',
+        stripTypeScriptTypes(src.slice(start,end))+'\nreturn onCommunityClusterClick;')
+      open(mapRef.current,mapRef,{current:'map'},{current:0},deadline)({features:[{geometry:{type:'Point',coordinates:target}}]})
+    }
+    update({lng:9,lat:48.00001},1)
+    assert.deepEqual(moves,[[9,48],target])
+    update({lng:9,lat:48.00002},2)
+    assert.deepEqual(moves.at(-1),[9,48.00002])
+  }
 })
 
 function scene(t,{compact=true,landscape=false,instant=false,tilt=68}={}){

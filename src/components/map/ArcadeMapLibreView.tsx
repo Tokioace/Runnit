@@ -446,6 +446,7 @@ export default function ArcadeMapLibreView({
       const geometry = event.features?.[0]?.geometry;
       if (!geometry || geometry.type !== 'Point') return;
       const coordinates = geometry.coordinates;
+      recenterDeadline.current = 0;
       map.easeTo({ center: [coordinates[0], coordinates[1]], zoom: Math.min(map.getZoom() + 2.5, 13), duration: 400 });
     };
     map.on('style.load', onStyle);
@@ -734,7 +735,9 @@ export default function ArcadeMapLibreView({
     // At close street zoom the own event flag must NOT wear a blue satellite.
     // The local athlete keeps its independent GPS anchor.
     // The combined cyan accessory belongs exclusively to low-zoom real orbs.
-    const gps = latestGpsRef.current;
+    // Clip the provisional marker too. Its anchor is display-only and
+    // never enters the GPS, hosting or community-layer refs.
+    const gps = latestGpsRef.current ?? gpsMarkerRef.current?.getLngLat();
     if (gpsMarkerRef.current && gps && validMapPoint(gps)) {
       updateMarker(gpsMarkerRef.current, gps);
     }
@@ -1210,6 +1213,8 @@ export default function ArcadeMapLibreView({
 
         const groupCount = Number(el.dataset.groupCount || '0');
         if (groupCount > 1) {
+          // A delayed fix from Locate must not undo the user's group zoom.
+          recenterDeadline.current = 0;
           closePopup();
           // Keep geographic anchors intact. Reveal individual flags with zoom;
           // exact coordinate duplicates open the searchable list at street scale.
