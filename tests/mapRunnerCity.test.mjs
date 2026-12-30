@@ -141,6 +141,21 @@ const notch=ring([[1,1],[31,1],[31,11],[11,11],[11,31],[1,31],[1,1]])
 const courtyard=[box(1,1,30,30),box(8,8,12,16).reverse()]
 const windings=polygon=>[polygon,polygon.map(r=>r.toReversed())]
 
+test('long roofs keep a common metre scale along the block even after rotation and reversed winding',()=>{
+  for(const length of [20,115]){
+    const footprint=ring([[0,0],[length,0],[length,8],[0,8],[0,0]].map(([x,y])=>[.8*x-.6*y,.6*x+.8*y]))
+    for(const shape of windings([footprint])){
+      const {data,walls,roofs}=blockInstances([cityLot(shape,origin)])
+      assert.ok(roofs>1)
+      for(const row of rows(data,walls,roofs)){
+        const [c,s]=row.slice(14,16)
+        assert.ok(Math.abs(c-.8)<1e-5 && Math.abs(s-.6)<1e-5)
+        assert.ok(Math.abs(Math.hypot(c,s)-1)<1e-6)
+      }
+    }
+  }
+})
+
 test('roofs preserve the entire L-shaped notch and courtyard in either winding',()=>{
   for(const [polygon,expectedArea,edges] of [
     [[notch],30*30-20*20,6],

@@ -115,7 +115,7 @@ export function buildCrown(lot:Parcel,coords:number[],indices:number[],output:nu
   const detail=random();
   // Atrium villas with a panoramic winter garden, and terraced blocks
   // with floating balconies. Other homes retain the existing sky gardens,
-  // twisted glass fins and suspended pools of this district.
+  // twisted glass fins and glazed roof galleries of this district.
   if(lot.residence && (lot.seed&3)===0){
     const material=glass();
     const count=lot.residence===2?3:2;

@@ -1,5 +1,6 @@
 import { MercatorCoordinate } from 'maplibre-gl';
 import { buildings, buildingIndex, buildCrown, mixParcel, massing } from './mapArchitecture.ts';
+import { orientedBounds } from './mapLandmarkFootprints.ts';
 import earcut from 'earcut';
 
 type XY = readonly [number,number];
@@ -112,9 +113,13 @@ export function blockInstances(lots:Lot[],trees:number[]=[]){
     }
     const indices=earcut(coords,holes);
     buildCrown(lot,coords,indices,crowns,plan);
+    // Spare roof attributes hold one unit axis per footprint. All triangles
+    // use the same frame so seams continue through notches and around holes.
+    const {angle}=orientedBounds(lot);
+    const c=Math.cos(angle),s=Math.sin(angle);
     for(let i=0;i<indices.length;i+=3){
       const xy=(k:number)=>[coords[2*k],coords[2*k+1]];
-      roofs.push(...head,...xy(indices[i]),...xy(indices[i+1]),...xy(indices[i+2]),0,0,...traits);
+      roofs.push(...head,...xy(indices[i]),...xy(indices[i+1]),...xy(indices[i+2]),c,s,...traits);
     }
   }
   const data=new Float32Array(walls.length+roofs.length+trees.length+crowns.length);

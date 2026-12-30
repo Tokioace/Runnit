@@ -184,7 +184,8 @@ void main(){
   if(shadow)world=vec3(ground+vec2(.23,.18)*height,.07);
   gl_Position=matrix*vec4(world,1.);
   local=vec3(n,t);
-  uv=vec2(extra.x+right*extra.y,mix(extra.z,extra.w,right));
+  uv=roof?vec2(dot(pos,extra.zw),dot(pos,vec2(-extra.w,extra.z))):
+    vec2(extra.x+right*extra.y,mix(extra.z,extra.w,right));
   facade=extent.z;
 }`;
 
@@ -318,21 +319,51 @@ void main(){
     vec3 canopy=mix(deep,sky,clamp(.45-.62*p.y+.22*sin(p.x*12.+p.y*4.),0.,1.));
     canopy=mix(canopy,porcelain,(.32*ribs+.19*stripe)*detail);
     vec3 lawn=mix(vec3(.03,.46,.20),vec3(.72,.93,.12),.51+.33*p.x-.21*p.y+.19*grid);
-    float water=sin(21.*p.y+sin(14.*p.x))*sin(43.*p.y+17.*p.x);
-    vec3 pool=mix(vec3(.02,.36,.83),lagoon,.42-.6*p.x)+.21*water*detail;
+    float lightwell=0.;
     int plan=deck&7;
     if(kind==GARDEN||kind==TERRACES)plan=0;
     if(kind==LAGOON)plan=1;
     if(kind==BIOSPHERE)plan=3;
-    if(plan==0){
-      if(border<.425)surface=lawn;
-      if(abs(p.x+.14)<.07||abs(p.y-.20)<.04)surface=porcelain;
-      if(length(p-vec2(.17,-.11))<.173)surface=pool;
-    }else if(plan==1){
-      float inlet=length(vec2(p.x*1.12,p.y+.10*sin(p.x*6.)));
-      if(inlet<.385)surface=ink;
-      if(inlet<.351)surface=pool;
-      if(inlet>.38&&inlet<.423&&p.y<.32)surface=accent;
+    if(plan<=1){
+      // Glazed galleries repeat in metres along the street-facing wing.
+      // A folded pearl sill catches the sun, with a thin strip of colour
+      // under the near edge. Fade subpixel frames before the glass itself.
+      float pitch=9.+5.*shift;
+      float bay=13.+7.*k;
+      float lane=uv.y-(plan==0?1.7:0.);
+      float row=floor(lane/pitch+.5);
+      float across=lane-pitch*row;
+      float along=uv.x+mod(row,2.)*bay*.5;
+      float span=along-bay*floor(along/bay+.5);
+      float radius=plan==0?1.05:1.55+.75*shift;
+      bool fins=tint<.43;
+      float sweep=(fins?-.65:.38)*across;
+      float taper=span/bay*(fins?.37:-.61);
+      vec2 bevel=abs(vec2(span+sweep,across))-vec2(bay*(.24+.08*tint),radius*(1.+taper));
+      float fillet=radius*(fins?.12:.29);
+      float pane=length(max(bevel+fillet,0.))+min(max(bevel.x,bevel.y)+fillet,0.)-fillet;
+      float blur=clamp(.54*max(fwidth(uv.y),fwidth(uv.x)),.048,1.3);
+      float joint=seam((span+sweep)*6./bay,.041);
+      float blade=(span+sweep*.51)*8./bay;
+      float brace=seam(blade,.136);
+      float shade=seam(blade+.18,.17);
+      float arc=clamp(.5+.5*across/radius,0.,1.);
+      float shine=1.-smoothstep(.0,.17,abs(arc-.68+.21*span/bay));
+      vec3 glass=mix(deep,mix(sky,lagoon,.13),.24+.74*arc)+.38*shine*porcelain;
+      if(fins)glass=mix(glass*(1.-.72*shade),porcelain,brace);
+      else glass=mix(glass,porcelain,.58*joint);
+      surface=mix(shell,porcelain,fins?.81:.59)-.066*detail*max(seam(uv.x/4.,.019),seam(uv.y/3.,.018));
+      if(plan==0){
+        float planting=max(abs(across+pitch*.28)-pitch*.174,abs(span+.33*across)-bay*.41);
+        surface=mix(surface,lawn,1.-smoothstep(-blur,blur,planting));
+      }
+      vec3 sill=mix(vec3(.24,.45,.62),porcelain,smoothstep(.07,.53,pane));
+      float trim=(1.-smoothstep(.09,.13+blur,abs(pane-.59)))*smoothstep(.02,.4,across);
+      sill=mix(sill,accent,trim);
+      surface=mix(surface,sill,1.-smoothstep(.93-blur,.93+blur,pane));
+      float window=1.-smoothstep(-blur,blur,pane);
+      surface=mix(surface,glass,window);
+      lightwell=window*(.24+.46*shine+.21*joint)*(fins?1.-brace:1.)+.56*trim;
     }else if(plan==2){
       if(border<.42 && abs(p.x)>.04)surface=canopy;
       if(abs(p.y)<.045)surface=steel;
@@ -363,7 +394,7 @@ void main(){
       // One pair of lights on the parapet. The deck orientation changes
       // from lot to lot, but stays fixed while orbiting the neighbourhood.
       glow+=beacon((vec2(abs(p.x),p.y)-.418)*41.,mix(trim,vec3(1.,.15,.27),step(.72,shift)));
-      if(plan==1)glow+=.41*lagoon*(1.-smoothstep(.25,.36,d));
+      glow+=mix(lagoon,sky,.45)*lightwell;
       roof=mix(roof,moonlight(roof)+glow,night);
     }
     color=scene(roof);
