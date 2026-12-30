@@ -702,16 +702,24 @@ try {
       assert.equal(await popup.locator('.runnit-gl-run-cta').textContent(),ownEvent?'ABSAGEN':'BEITRETEN »')
       assert.match(details,/\b91\s*m\s+entfernt\b/i)
       assert.ok(await popup.locator('.runnit-gl-run-cta').isEnabled())
-      await popup.locator('.maplibregl-popup-close-button').tap()
+      const locate=process.argv.includes('--locate')
+      if(locate){
+        const button=page.getByRole('button',{name:'Meinen Standort anzeigen'})
+        await reachable(button)
+        await button.tap()
+      }else await popup.locator('.maplibregl-popup-close-button').tap()
       await popup.waitFor({state:'detached'})
-      await page.waitForFunction(origin=>window.qaFlight.read().every((n,i)=>Math.abs(n-origin[i])<2),before)
+      // Locate preserves the new zoom. Only the GPS pin should be back at
+      // its original position, whereas the X restores the entire camera.
+      await page.waitForFunction(({before,locate})=>window.qaFlight.read().every((n,i)=>
+        (locate && i<2) || Math.abs(n-before[i])<2),{before,locate})
       await page.locator('.runnit-gl-gps:not([data-warning]) .map-athlete[data-live]').waitFor()
       await capture('event-return')
       await near(restingOrb.x,restingOrb.y)
       assert.ok(await flag.evaluate(el=>!el.matches('.is-approaching,.is-viewing')))
       assert.ok(fixes.length && fixes.every(([lat,lng])=>lat===center.latitude && lng===center.longitude))
       assert.deepEqual(errors,[])
-      console.log('Event flight, popup, close and original GPS view OK')
+      console.log('Event flight, popup and return to GPS via',locate?'locate':'close','OK')
     }else if(turning){
       const {BEARING_DEGREES}=await import('../src/lib/mapDaylight.ts')
       // Send real browser geolocation callbacks, without speed or bearing.

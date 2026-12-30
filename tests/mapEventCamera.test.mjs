@@ -1,6 +1,35 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {createEventCamera} from '../src/lib/eventCamera.ts'
+
+test('only an explicit locate leaves the event and follows a delayed GPS fix once',()=>{
+  const src=readFileSync(new URL('../src/components/map/ArcadeMapLibreView.tsx',import.meta.url),'utf8')
+  const start=src.indexOf('  const pin = userCoords ?? displayPin;')
+  const end=src.indexOf('\n  useEffect(',src.indexOf('const requested = previousRecenter.current',start))
+  assert.ok(start>=0&&end>start)
+  const render=new Function('useEffect','mapRef','ready','previousRecenter','recenterDeadline',
+    'userCoords','displayPin','ipCoords','recenterTick','eventCameraRef','activeRunPopupRef',
+    'finiteCoords','firstGPS','firstIP','tilted','cityPitch',src.slice(start,end))
+  const moves=[]
+  const mapRef={current:{getZoom:()=>17,easeTo:options=>moves.push(options.center)}}
+  const previous={current:0},deadline={current:0},firstGPS={current:false}
+  const camera={current:{flying:true,cancel(){this.flying=false}}}
+  const popup={current:null}
+  const update=(gps,tick)=>render(fn=>fn(),mapRef,true,previous,deadline,gps,null,null,
+    tick,camera,popup,Boolean,firstGPS,{current:false},true,68)
+  update({lng:9,lat:48},0)
+  camera.current.flying=false
+  popup.current={remove(){popup.current=null}}
+  update({lng:9,lat:48.0001},0)
+  assert.deepEqual(moves,[])
+  assert.ok(popup.current)
+  update({lng:9,lat:48.0001},1)
+  update({lng:9,lat:48.0002},1)
+  update({lng:9,lat:48.0003},1)
+  assert.deepEqual(moves,[[9,48.0001],[9,48.0002]])
+  assert.equal(popup.current,null)
+})
 
 function scene(t,{compact=true,landscape=false,instant=false,tilt=68}={}){
   const doc=Object.assign(new EventTarget(),{hidden:false,querySelector:()=>null})

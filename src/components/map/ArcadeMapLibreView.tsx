@@ -553,7 +553,12 @@ export default function ArcadeMapLibreView({
       if (ipCoords && finiteCoords(ipCoords)) firstIP.current = true;
       return;
     }
-    if (requested) eventCameraRef.current?.cancel();
+    if (requested) {
+      // The event can remain in view after centering on the last known pin.
+      // Retire its card so it cannot suppress the requested fresh fix.
+      eventCameraRef.current?.cancel();
+      activeRunPopupRef.current?.remove();
+    }
     const followFix = !requested && performance.now() < recenterDeadline.current;
     if (requested) recenterDeadline.current = performance.now() + 20000;
     if (pin && finiteCoords(pin)) {
