@@ -20,7 +20,33 @@ Ziel bleibt eine vollständig geprüfte App vor dem externen TestFlight. Die fol
 - Das Kartenmodell nutzt dieselbe Sonnenrichtung wie die Fassaden. Himmelslicht und reflektiertes Licht hellen die Vorderseite auf. Die Figur wirft aus der aktuellen Pose einen Schatten auf den Boden. Der weiße Umriss und das leuchtende Podest entfallen. Die Beleuchtung gilt nur auf der Karte. Die gespeicherten Farben des Creators bleiben erhalten.
 - Nach der Abmeldung lädt die öffentliche Rangliste unabhängig von der beendeten Sitzung. Bei unvollständigen Looks ergänzt der Creator fehlende Gesichter und Frisuren passend zum Modell. Explizit gespeicherte Kombinationen bleiben erhalten. Bei 60 synthetischen GPS-Meldungen am selben Punkt ohne Rennen aktualisierte die Karte die Datenquelle nur einmal. Die Akkulast auf dem iPhone ist offen.
 
-### Stand bei `50922d0c`
+### Stand bei `b5b55e4d`
+
+Lokal bestanden 3.420 Node-Tests, TypeScript, beide Web-Builds und die Prüfung des Offline-Pakets. Die Standardrangliste durchlief die Browserprüfung einschließlich Gastzugriff, Rückkehr zur Rangliste und Kontowechsel. Der erste Lauf war beim Laden der Seite nach 7,5 Sekunden abgebrochen. Der Wiederholungslauf ohne gleichzeitige Buildlast bestand mit unverändertem Zeitlimit. Von 83 Prüfungen für das iOS-Paket bestanden 81, zwei wurden mangels Swift ausgelassen. Die folgenden Browseraufnahmen für die Designabnahme entstanden vor der letzten Änderung für beschädigte Altbestände.
+
+- In der erweiterten Rangliste laden Top Speed, Beschleunigung, Siege, Siegesserie und Anzahl der Duelle jetzt auch die Plätze nach den ersten 100 (`b706f8f0`, `64d70357`). Der Sprung von der Fußleiste zu Platz 280 zeigt den direkten Nachbarn auf Platz 279. In der Browserprobe mit 1.000 simulierten Einträgen blieben das Podest und der eigene Rang auch am Listenende sichtbar. Die neuen Seiten enthalten keine fremden Looks. Die Freigabe auf dem Sprintpodest bleibt davon unabhängig.
+- Die Abfrage `list_runnit_record_page` ist Teil des optionalen [SQL-Entwurfs](../db/release-candidates/runner_podium.sql). Im isolierten PostgreSQL mit PostGIS bestanden die Prüfungen mit 283 Testkonten und 281 gewerteten Plätzen. Bei einem Wechsel des Datenstands, fehlenden Plätzen oder doppelten Konten verwirft die App die Liste. Das Standardpaket und die bisherige ELO-Abfrage behalten ihre Grenzen. Die neue Abfrage ist auf dem Zielserver ungeprüft.
+- Die Kamera merkt sich die Position vor dem Event unabhängig vom Bildschirmformat (`17196df5`). Beim Drehen wartet die Karte auf die neue Projektion, bevor sie ein Event außerhalb des sichtbaren Bereichs schließt (`4a2f0d73`). Im lokalen Querformat mit 844 × 390 Pixeln lag der Standort nach dem Schließen wieder bei 422 × 167 Pixeln in der Kartenmitte oberhalb der Navigation.
+- Der gespeicherte Look wird bei der Rückkehr zur App erneut abgeglichen (`4f4ab839`). Die Replay-Ansichten behalten bei unverändertem Look ihre laufende Darstellung. Der Browserlauf prüfte den gespeicherten Runner in der Chat-Blase, auf Platz 2 und als freigegebene Momentaufnahme ohne WebGL2. Beschädigte Daten aus der Zeit vor der Modellauswahl führen beim Porträtvergleich zu keiner Übereinstimmung (`b5b55e4d`).
+- Am Ende einer auf 56 Zeichen begrenzten Chatvorschau konnte ein geschütztes Leerzeichen den Zähler verschwinden lassen. Die Vorschau entfernt dieses abschließende Leerzeichen. Die Prüfung der Datenbankfunktionen erkennt die aktuelle Postfachabfrage (`30a060ee`). Im Browser mit 320 und 390 Pixeln Breite blieb das Profil beim Netzwechsel stehen und die neue Nachricht öffnete direkt das Gespräch.
+
+### Nächste Nachweise für die neun Bereiche
+
+Die vier [iPhone-Bestätigungen für Build 1500](street-qa.md#iphone-test-von-11-1500) bleiben erhalten. Die Tabelle bündelt die nächsten Prüfungen für den neuen Stand. Eine erfolgreiche Einzelprüfung gibt keinen ganzen Bereich frei.
+
+| Bereich | Nächster Nachweis |
+|---|---|
+| Sprint und Sensoren | [50, 60 und 100 m mit unabhängiger Referenz](ghost-native-acceptance.md) auf dem iPhone messen. Abbruch und Wiederholung prüfen. |
+| 1v1 und Wertung | Zwei Konten auf zwei Geräten vom Check-in bis zum Ergebnis vergleichen. Eine unterbrochene Antwort darf keine doppelte Wertung erzeugen. |
+| Runner und Replay | Beide Creator-Modelle abnehmen und den gespeicherten Look nach dem App-Wechsel auf Karte, Podest und in beiden Replay-Ansichten vergleichen. |
+| Karte und Strecken | Flug zur Rennflagge, Rückkehr zum Standort und Start A im Freien prüfen. Die Kamera darf die Position des Runners nicht versetzen. |
+| Rivalen und Community | Mit zwei Konten Nachricht, Ausblenden, Wiedererscheinen und direkten Einstieg prüfen. Crew-Chat und blockierte Kontakte getrennt prüfen. |
+| Design und Audio | Bildfreigabe für die vier Entwürfe einholen. Auf dem iPhone die drei Blasentöne, reduzierte Bewegung und die [Rennsignale](street-qa.md#ton-nach-dem-testflight-update) prüfen. |
+| Konten und Fortschritt | Nach Update, Abmeldung und Kontowechsel eigene Historie, XP, gespeicherte Looks und Sichtbarkeit fremder Daten prüfen. |
+| Integration und Betrieb | Optionale SQL-Abfragen am vorgesehenen Testsystem abgleichen. Seitengrößen, Freigaben, Widerruf, Postfach und Rücknahme mit Testkonten belegen. |
+| iOS und TestFlight | Für den abgenommenen Stand Signatur, Upload und interne Installation belegen. Externe Verteilung bleibt bis zur ausdrücklichen Freigabe aus. |
+
+### Früherer Stand bei `50922d0c`
 
 - Unter „Rekorde“ und „Wertung“ blieben bisher bis zu 90 geladene Plätze verborgen. Bei den aktuellen Rekordlisten und Duellsiegen zeigt die App bis zu 100 gelieferte Plätze. Oben bleiben die ersten drei eindeutigen Plätze, unten der bestätigte eigene Rang. Die Darstellung nutzt den eigenen gespeicherten Runner und bei fehlender Freigabe fremder Looks die Initialen. Zeigt der Server zusätzlich Rang 280, bleibt dieser ohne Sprungtaste sichtbar. Die Zwischenplätze fehlen in dieser Antwort. Für ELO und die alte 951-Wertung bleibt die Grenze bei zehn. Die erweiterte Sprintliste lädt seitenweise.
 - Die Ortswahl zeigt „Deutschland“ bei neun geprüften Bildschirmgrößen ausgeschrieben. Die drei Distanztasten bleiben je mindestens 44 × 44 CSS-Pixel groß. Bei sehr langen Ortsnamen gibt es weiterhin eine Kürzung mit Auslassungspunkten. Die Taste hat eine vollständige zugängliche Bezeichnung.
