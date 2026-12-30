@@ -1,7 +1,9 @@
+import {recordSpeedPrecision} from '../src/lib/recordSpeed.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {getEventListeners} from 'node:events'
 import {recordPages} from '../src/db/sprintPages.ts'
+import {recordMovement,rankingMovement,movementLabel} from '../src/lib/rankingMovement.ts'
 
 const country={p_scope:'country',p_country:'DE',p_city:null}
 const make=(metric,edit=()=>{},count=281)=>{
@@ -76,4 +78,58 @@ test('record pages retire in-flight work on logout and accept ties in server ord
   assert.equal(stopped,true)
   const {read:tied}=make('wins',d=>d.rows.forEach(row=>row.wins_count=row.metric_value=0),1000)
   assert.equal((await tied())[999].user_id,'id-1000')
+})
+
+
+test('record movement compares server places within one category, region and login only',()=>{
+  const auth=new AbortController()
+  const berlin={p_scope:'city',p_country:'DE',p_city:'osm:R:62422'}
+  const hamburg={...berlin,p_city:'osm:R:62782'}
+  const first=[{user_id:'me',rank_position:280},{user_id:'other',rank_position:279}]
+  const second=[{user_id:'other',rank_position:280},{user_id:'me',rank_position:279}]
+  const read=(rows,group='speed',scope=berlin,viewer='me',full=true)=>
+    recordMovement(rows,group,scope,viewer,auth.signal,full)
+  assert.equal(read(first).size,0)
+  for(const scope of [country,hamburg,null])assert.equal(read(second,'speed',scope).size,0)
+  assert.deepEqual([...read(second)],[['other',-1],['me',1]])
+  for(const group of ['acceleration','wins','streak','duels','elo','ladder',50,60,100]){
+    assert.equal(read(second,group).size,0)
+    assert.equal(read(first,group).get('me'),-1)
+  }
+  assert.equal(read(second).size,0)
+  assert.equal(read(first,'speed',berlin,'me',false).size,0)
+  assert.equal(read(second,'speed',berlin,'me',false).get('me'),1)
+  assert.equal(read(first,'speed',berlin,'second').size,0)
+  assert.equal(read(second,'speed',berlin,'me').size,0)
+  assert.equal(read([]).size,0)
+  assert.equal(read(first).size,0)
+  auth.abort()
+  assert.equal(read(second).size,0)
+  assert.equal(recordMovement(second,'speed',berlin,'me').size,0)
+  assert.equal(recordMovement(second,'speed',berlin,undefined,new AbortController().signal).size,0)
+})
+
+test('crossing podium and page boundaries never invents changes for new or withdrawn runners',()=>{
+  const session=new AbortController().signal
+  const read=rows=>recordMovement(rows.map(([user_id,rank_position])=>({user_id,rank_position})),
+    'wins',undefined,'me',session,true)
+  read([['a',1],['b',3],['me',280]])
+  assert.equal(rankingMovement({scores:[{id:'me',rank:4,ms:6000}]},60,'me',session).size,0)
+  const deltas=read([['new',1],['me',2],['b',101]])
+  assert.deepEqual([...deltas],[['me',278],['b',-98]])
+  assert.equal(movementLabel(deltas.get('me')),'278 Plätze gestiegen seit dem letzten Abruf')
+  assert.equal(movementLabel(-1),'1 Platz gefallen seit dem letzten Abruf')
+  assert.equal(movementLabel(0),'')
+  assert.equal(movementLabel(deltas.get('new')),'')
+  assert.equal(movementLabel(deltas.get('a')),'')
+  assert.equal(read([['a',3]]).size,0)
+})
+
+test('Speed boards keep compact tenths unless hundredths separate different displayed results',()=>{
+  const digits=(...speeds)=>recordSpeedPrecision(speeds.map(value=>({value})))
+  assert.equal(digits(5,5,4.9),1)
+  assert.equal(digits(5,5.0001),1)
+  assert.equal(digits(5.04,5.02,5),2)
+  assert.equal(digits(5.04,5,5.02),2)
+  assert.equal(digits(),1)
 })

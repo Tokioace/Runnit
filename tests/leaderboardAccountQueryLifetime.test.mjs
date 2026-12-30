@@ -1,6 +1,7 @@
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import ts from 'typescript';
+import {recordMovement} from '../src/lib/rankingMovement.ts';
 import {formatRaceSeconds} from '../src/lib/raceTimeDisplay.ts';
 import { pendingConsentWrite, withConsentWrite } from '../src/lib/rankingPrivacy.ts';
 import {subscribeVisibleRefresh} from '../src/lib/visibleRefresh.ts';
@@ -49,6 +50,11 @@ test('Elo is explicitly gated and own rank never enters the top ten list',()=>{
 });
 
 
+function compileRecordRead(...args){
+ return new Function('recordMovement','sessionSignal',...args)
+   .bind(null,recordMovement,new AbortController().signal);
+}
+
 function rankingRead(src){
  const start=src.indexOf("const lookAhead=regional");
  const end=src.indexOf('\n   }catch',start);
@@ -66,7 +72,7 @@ test('public ladder and records distinguish confirmed empty lists from missing o
   for(const [tab,regional,rpc] of [['ladder',false,'list_beta_duel_leaderboard'],['records',false,'list_beta_runnit_records'],['records',true,'list_beta_runnit_regional_records']]){
    for(const [data,error,active] of [[null,null,true],[undefined,null,true],[{},null,true],[false,null,true],['',null,true],[0,null,true],[[],Error('network'),true],[[],null,true],[[row],null,true],[[row],null,false]]){
     const calls=[],updates=[];
-    const load=new Function('supabase','tab','regional','regionArgs','metric','distance','active','setBoard','boardKey','withRequestDeadline','controller','assertLeaderboardRows','userId','legacyTotals',
+    const load=compileRecordRead('supabase','tab','regional','regionArgs','metric','distance','active','setBoard','boardKey','withRequestDeadline','controller','assertLeaderboardRows','userId','legacyTotals',
      'return async()=>{try{'+body+'}catch{if(active)setBoard({key:boardKey,rows:[],error:"failed"});}}')(
      {rpc:(name,args)=>{calls.push([name,args]);return {abortSignal:async()=>({data,error})};}},tab,regional,{p_scope:'city'},'times',50,active,
      value=>updates.push(value),JSON.stringify([userId,tab,regional]),request=>request({}),{signal:{}},assertLeaderboardRows,userId,false);
@@ -118,8 +124,8 @@ test('Legends ranking and consent effects bound reads and abort retired transpor
    const hold=Promise.withResolvers();
    const pending=userId?undefined:withConsentWrite(session.signal,()=>hold.promise);
    if(!userId)session.abort();
-   new Function('skipBoard','pendingConsentWrite','sessionSignal','useEffect','tab','eloEnabled','regional','regionArgs','supabase','withRequestDeadline','userId','boardKey','consentKey','metric','distance','setBoard','setConsentResult','assertLeaderboardRows','legacyTotals','podiumEnabled',body)(
-    false,pendingConsentWrite,session.signal,fn=>cleanups.push(fn()),tab,eloEnabled,regional,{p_scope:'global'},supabase,bounded,userId,'board','consent','times',50,v=>boards.push(v),v=>consents.push(v),assertLeaderboardRows,false,false);
+   new Function('recordMovement','skipBoard','pendingConsentWrite','sessionSignal','useEffect','tab','eloEnabled','regional','regionArgs','supabase','withRequestDeadline','userId','boardKey','consentKey','metric','distance','setBoard','setConsentResult','assertLeaderboardRows','legacyTotals','podiumEnabled',body)(
+    recordMovement,false,pendingConsentWrite,session.signal,fn=>cleanups.push(fn()),tab,eloEnabled,regional,{p_scope:'global'},supabase,bounded,userId,'board','consent','times',50,v=>boards.push(v),v=>consents.push(v),assertLeaderboardRows,false,false);
    assert.equal(calls.length,Number(tab!=='rivals')+Number(Boolean(userId)));
    hold.resolve();await pending;
    if(outcome==='retired')for(const cleanup of cleanups)cleanup?.();
@@ -176,7 +182,7 @@ test('record response uses the SQL value contract without changing measurement e
   for(const regional of [false,true]){
    for(const [value,expected] of [...valid.map(v=>[v,'valid']),[null,'empty'],...invalid.map(v=>[v,'error'])]){
     const results=[],calls=[];
-    const load=new Function('supabase','tab','regional','regionArgs','metric','distance','active','setBoard','boardKey','withRequestDeadline','controller','assertLeaderboardRows','userId','legacyTotals',
+    const load=compileRecordRead('supabase','tab','regional','regionArgs','metric','distance','active','setBoard','boardKey','withRequestDeadline','controller','assertLeaderboardRows','userId','legacyTotals',
      'return async()=>{try{'+body+'}catch{setBoard({rows:[],error:"failed"});}}')(
      {rpc:(name,args)=>{
        calls.push([name,args]);
@@ -284,9 +290,9 @@ test('951 regional records check the eleventh time without adding a runner or gu
  function podium({leaders,time}){
   return leaders.map(place=>React.createElement('div',{key:place.id,'data-rank':place.rank},place.name,' · ',time(place)));
  }
- const Board=new Function('React','formatRaceSeconds','RaceCrest','Crown','RankingPodium','useRankingRows',
-   compiled+'\nreturn Board;')(React,formatRaceSeconds,()=>null,()=>null,podium,(rows,start)=>({rows:rows.slice(start)}));
- const load=new Function('supabase','userId','setBoard','assertLeaderboardRows','legacyTotals','regional','withRequestDeadline',
+ const Board=new Function('React','formatRaceSeconds','RaceCrest','Crown','RankingPodium','useRankingRows','RankChange',
+   compiled+'\nreturn Board;')(React,formatRaceSeconds,()=>null,()=>null,podium,(rows,start)=>({rows:rows.slice(start)}),()=>null);
+ const load=compileRecordRead('supabase','userId','setBoard','assertLeaderboardRows','legacyTotals','regional','withRequestDeadline',
    "const active=true,controller={},tab='records',metric='times',distance=50,boardKey='test',regionArgs={p_scope:'city'};"+
    'return async()=>{'+rankingRead(src)+'}');
  async function query(data,userId,legacy=true,regional=true){

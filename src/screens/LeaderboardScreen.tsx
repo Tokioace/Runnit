@@ -1,11 +1,12 @@
-import { RankingPodium } from './RankingPodium.tsx';
+import { recordSpeedPrecision } from '../lib/recordSpeed';
+import { RankingPodium, RankChange } from './RankingPodium.tsx';
 import { RankingPanel } from './RankingPanel.tsx';
 import { rememberArea, useRankingVisit } from '../lib/rankingVisit.ts';
 import {legacySprint60} from '../lib/legacySprint60';
 import { PersonalPlace, RankedResults, usePodiumSuspension, useRankingRows } from './AccountRankings';
 import { podiumEnabled, sprintPages, recordPages, type RecordMetric, type RankedRecord } from '../db/sprintPages';
 import type { PublicStandings } from '../db/homeStandings';
-import { rankingMovement } from '../lib/rankingMovement';
+import { rankingMovement, recordMovement } from '../lib/rankingMovement';
 import { recordDestinations, recordPath, recordSelection, type RecordTab as PageTab } from '../lib/recordNavigation';
 import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
@@ -48,23 +49,23 @@ const metrics = [
 ] as const;
 
 function metricLabel(metric:Metric):string { return metrics.find(m=>m.id===metric)?.label ?? 'REKORDE'; }
-function valueText(value:number,metric:Exclude<Metric,'times'>):string {
+function valueText(value:number,metric:Exclude<Metric,'times'>,speedDigits:1|2=1):string {
  if(!Number.isFinite(value))return '—';
- if(metric==='speed')return (value*3.6).toFixed(1).replace('.',',')+' km/h';
+ if(metric==='speed')return (value*3.6).toFixed(speedDigits).replace('.',',')+' km/h';
  if(metric==='acceleration')return value.toFixed(2).replace('.',',')+' m/s²';
  return String(Math.round(value));
 }
 function countLabel(count:number,singular:string,plural:string):string {
  return String(count)+' '+(count===1?singular:plural);
 }
-function Board({title,rows,metric,userId,showTotals=true,regional=false,limit,portraitOwner,loading,error,refresh,scopeLabel='GLOBAL'}:{limit?:10|100;showTotals?:boolean;regional?:boolean;scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;portraitOwner?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
+function Board({title,rows,changes,metric,speedDigits=1,userId,showTotals=true,regional=false,limit,portraitOwner,loading,error,refresh,scopeLabel='GLOBAL'}:{speedDigits?:1|2;changes?:ReadonlyMap<string,number>;limit?:10|100;showTotals?:boolean;regional?:boolean;scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;portraitOwner?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
  const own=userId?rows.find(r=>r.user_id===userId):undefined;
  // The extra regional row can disprove an outright tenth place. Beyond
  // the visible list a 951 personal time can lack either neighbour, so only
  // report a confirmed tie or the time itself there.
  const ownTimeOnly=!showTotals&&(regional||own?.rank_position===100);
  const ties=tiedTimes(!showTotals&&metric==='times'?rows.map(row=>row.value):[]);
- const format=metric==='times'?boardClock(rows.map(row=>({ms:row.value}))):(value:number)=>valueText(value,metric);
+ const format=metric==='times'?boardClock(rows.map(row=>({ms:row.value}))):(value:number)=>valueText(value,metric,speedDigits);
  // The regional and ELO endpoints can append a separate personal rank.
  // Keep it out of the continuous list and never invent the missing places.
  const field=limit===undefined?rows:rows.filter(row=>row.rank_position<=limit);
@@ -82,7 +83,7 @@ function Board({title,rows,metric,userId,showTotals=true,regional=false,limit,po
  return <section className={'soc-league record-board '+(crowned?'ranking-board record-podium':'aero-glass')} aria-label={range+' · '+title} aria-busy={loading}>
   {crowned?<div className="ranking-crown">
    {heading}
-   <RankingPodium leaders={leaders} mine={portraitOwner===userId?leaders.find(place=>place.row===own):undefined}
+   <RankingPodium leaders={leaders} changes={changes} mine={portraitOwner===userId?leaders.find(place=>place.row===own):undefined}
      time={place=>format(place.row.value)}
      detail={showTotals?place=>(place.row===own?'Du · ':'')+countLabel(place.row.races_count,'Duell','Duelle'):undefined}/>
   </div>:heading}
@@ -100,6 +101,7 @@ function Board({title,rows,metric,userId,showTotals=true,regional=false,limit,po
        <small>{row.user_id===userId?'Du · ':''}{showTotals?countLabel(row.races_count,'Duell','Duelle'):
         ties.has(row.value)?<span aria-hidden="true">Zeitgleich</span>:'Bestzeit'}</small>
       </div>
+      <RankChange delta={changes?.get(row.user_id)}/>
       <strong>{format(row.value)}</strong>
      </div>
     </li>)}</ol>}
@@ -344,7 +346,8 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
       if(!Number.isSafeInteger(r.rating)||!Number.isSafeInteger(r.upset_wins)||r.upset_wins<0||r.upset_wins>r.wins_count)throw new Error('Invalid ELO row');
       return {rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.rating,races_count:r.races_count,wins_count:r.wins_count,upset_wins:r.upset_wins};
      });
-     if(active)setBoard({key:boardKey,rows:normalized.sort((a,b)=>a.rank_position-b.rank_position),error:null});
+     const changes=recordMovement(normalized,'elo',regional?regionArgs:undefined,userId,sessionSignal);
+     setBoard({key:boardKey,rows:normalized.sort((a,b)=>a.rank_position-b.rank_position),error:null,changes});
      return;
     }
     // The reviewed paging contract includes the five distance-independent
@@ -353,7 +356,9 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
     if(podiumEnabled && !legacyTotals && category!=='times'){
      const records=await recordPages(supabase,category,controller.signal,
        regional && regionArgs ? regionArgs : undefined,portraitOwner ? sessionSignal : undefined);
-     if(active && !(portraitOwner && sessionSignal?.aborted))setBoard({key:boardKey,rows:records,error:null,complete:true});
+     if(!active || (portraitOwner && sessionSignal?.aborted))return;
+     const changes=recordMovement(records,category,regional?regionArgs:undefined,userId,sessionSignal,true);
+     setBoard({key:boardKey,rows:records,error:null,complete:true,changes});
      return;
     }
     // 951 breaks ties using mixed historic totals. Read one more result
@@ -383,7 +388,11 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
       }).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.metric_value!,races_count:r.races_count,wins_count:r.wins_count}));
     normalized.sort((a,b)=>a.rank_position-b.rank_position);
     if(lookAhead&&normalized.some((row,i)=>i>0&&row.value<normalized[i-1].value))throw new Error('Invalid regional order');
-    if(active)setBoard({key:boardKey,rows:normalized,error:null});
+    // Legacy times can be ambiguous at the cutoff or on a tie.
+    const competition=tab==='ladder'?'ladder':metric==='times'?distance:metric;
+    const changes=legacyTotals?undefined:recordMovement(normalized,competition,
+      regional?regionArgs:undefined,userId,sessionSignal);
+    setBoard({key:boardKey,rows:normalized,error:null,changes});
    }catch{if(active)setBoard({key:boardKey,rows:[],error:'Wertung konnte nicht geladen werden.'});}
   }
   void load();return()=>{active=false;controller.abort();};
@@ -427,9 +436,10 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
    rows.some(row=>row!==own&&row.value===own.value) ||
    (own.rank_position>10&&(regional||own.rank_position===100)));
  const fieldLimit=currentBoard?.complete?undefined:legacyTotals||(tab==='ladder'&&eloEnabled)?10:100;
+ const speedDigits=useMemo(()=>tab==='records'&&metric==='speed'?recordSpeedPrecision(rows):1,[tab,metric,rows]);
  const ownResult=own&&!ambiguous?(tab==='ladder'
    ? String(own.value)+(eloEnabled?' ELO':' '+(own.value===1?'Sieg':'Siege'))
-   :metric==='times'?boardClock(rows.map(row=>({ms:row.value})))(own.value):valueText(own.value,metric)):undefined;
+   :metric==='times'?boardClock(rows.map(row=>({ms:row.value})))(own.value):valueText(own.value,metric,speedDigits)):undefined;
  const back='/leaderboard?distance='+distance;
  const historyScope='Private Bilanz aus bis zu 150 geladenen Verlaufseinträgen.';
  const historyNotice=history.loading?<p role="status">Duelle laden …</p>:history.error?
@@ -520,7 +530,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
        </section>}
       </>}
     </>:tab==='ladder'?<>
-     {!personalOnly&&<Board limit={fieldLimit} title={eloEnabled?'ELO':'Duellsiege'} rows={rows} metric="wins" userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
+     {!personalOnly&&<Board changes={currentBoard?.changes} limit={fieldLimit} title={eloEnabled?'ELO':'Duellsiege'} rows={rows} metric="wins" userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
      <aside className="aero-glass record-personal" aria-label="Deine Wettkampfbilanz">
       {userId?<><strong>Dein Verlauf · <bdi>{currentName}</bdi></strong>
        {historyNotice??(history.totals.completedDuels>0 ? <>
@@ -543,14 +553,14 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
        regionArgs={regional&&regionArgs?regionArgs:undefined} suspended={suspended} sessionSignal={portraitOwner?sessionSignal:undefined}
        chosen={chosen} compare={id=>setSelected({key:comparisonKey,session:sessionSignal,id})}
        closeComparison={()=>setSelected(undefined)}/>
-       : <Board limit={fieldLimit} showTotals={!legacyTotals} regional={regional} title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
-      rows={rows} metric={metric} userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
+       : <Board changes={currentBoard?.changes} limit={fieldLimit} showTotals={!legacyTotals} regional={regional} title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
+      rows={rows} metric={metric} speedDigits={speedDigits} userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
     </>}
     {personalOnly || currentBoard?.standings ? null : tab==='rivals'
      ? userId&&!historyNotice&&<p className="soc-note">{historyScope}</p>
      : <p className="soc-note">{fieldLimit!==undefined&&rows.length>=fieldLimit&&<>Top {fieldLimit} · </>}Öffentliche Rangliste aus freigegebenen 1v1-Ergebnissen. Beta · Noch nicht manipulationssicher.</p>}
     {own&&ownResult&&<PersonalPlace rank={own.rank_position} name={own.username} result={ownResult}
-      userId={portraitOwner||undefined} jump={fieldLimit===undefined||own.rank_position<=fieldLimit}/>}
+      userId={portraitOwner||undefined} delta={currentBoard?.changes?.get(own.user_id)} jump={fieldLimit===undefined||own.rank_position<=fieldLimit}/>}
    </RankingPanel>
  </Screen>;
 }

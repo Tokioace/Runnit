@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { ArrowDown, ArrowUp, Camera, LockKeyhole, Swords } from 'lucide-react';
+import { movementLabel } from '../lib/rankingMovement';
 import type { PublicStandings } from '../db/homeStandings';
 import Runner, { useSavedOutfit } from '../street/motion/Runner';
 import { isRunnerImage, matchesArt, profileBody, type Look } from '../street/motion/settings';
@@ -14,7 +15,7 @@ export function RankChange({delta}:{delta?:number}) {
   if (!delta) return null;
   const Icon=delta>0?ArrowUp:ArrowDown;
   const count=Math.abs(delta);
-  const label=count+(count===1?' Platz':' Plätze')+(delta>0?' gestiegen':' gefallen')+' seit dem letzten Abruf';
+  const label=movementLabel(delta);
   return <span className="rank-change" data-up={delta>0} role="img" aria-label={label} title={label}>
     <Icon size={14} strokeWidth={3} aria-hidden/>{count}
   </span>;

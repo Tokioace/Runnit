@@ -1,7 +1,7 @@
 import { RankingPanel } from './RankingPanel.tsx';
 import { rememberArea, useRankingVisit, type Area } from '../lib/rankingVisit.ts';
 import { AreaButton, AreaPicker, areaFilter, world, label } from './RankingArea.tsx';
-import { rankingMovement } from '../lib/rankingMovement';
+import { rankingMovement, movementLabel } from '../lib/rankingMovement';
 import { RankingPodium, RankChange } from './RankingPodium.tsx';
 import { rankingSelection, selectedRival } from '../lib/rankingSelection';
 import { rankingPrivacy } from '../lib/rankingPrivacy';
@@ -443,7 +443,7 @@ export function PersonalPlace({rank,name,result,userId,delta,jump}:{
   </>;
   if(!jump)return <div className="ranking-self soc-standing">{content}</div>;
   return <button type="button" className="ranking-self soc-standing"
-    aria-label={'Zu deinem Rang '+rank+' · '+name+' · '+result}
+    aria-label={'Zu deinem Rang '+rank+' · '+name+' · '+result+(delta?' · '+movementLabel(delta):'')}
     onClick={event=>{
       const panel=event.currentTarget.closest<HTMLElement>('.soc-results');
       const row=panel?.querySelector<HTMLElement>('.soc-earned');
