@@ -8,7 +8,8 @@
 .rt-map .rt-surface {height:100%;font-family:var(--aero-font)}
 .rt-map .maplibregl-ctrl-scale {font:700 .72rem/1.35 var(--aero-font); color:#002446; background:#f6ffffda; border-color:#002446}
 .rt-map[data-map=unsupported] .rt-surface {display:none}
-.rt-map>svg {position:absolute;inset:55px 0 32px;width:100%;height:calc(100% - 87px)}
+.rt-map>svg {position:absolute;pointer-events:none;inset:55px 0 32px;width:100%;height:calc(100% - 87px)}
+.rt-map>.rt-directions {inset:0;height:100%}
 .rt-no-gl {position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:35px;font-weight:700}
 .rt-map-tools, .rt-locate, .rt-state {
   position:absolute; z-index:3; border:1px solid #fff9; color:white; border-radius:16px;
@@ -43,11 +44,16 @@
 .rt-pin.is-start::after,.rt-pin.is-end::after {border-top-color:white;border-width:7px}
 .rt-pin::before {content:"";position:absolute;inset:-6px}
 .rt-position {
-  pointer-events:none;z-index:2;width:22px;height:22px;display:grid;place-items:center;
+  pointer-events:none;z-index:0;width:22px;height:22px;display:grid;place-items:center;
   border:3px solid white;border-radius:100%;background:radial-gradient(at 34% 26%,#81edff,#0068ff 54%,#003195);
   box-shadow:0 0 0 2px #004a95,0 0 0 10px #00aaff47,0 3px 11px #003363ad;
   font:italic 900 0/1 var(--aero-font);color:white;
 }
+/* The GPS point can coincide exactly with a draggable stop. Keep the entire
+   figure, including its projected shadow, behind the handles and out of hit tests. */
+.rt-position .map-athlete canvas {pointer-events:none}
+.rt-map :is(.rt-pin,.rt-track-finish,.rt-runout) {z-index:1}
+.rt-map .rt-pin:is(.is-start,.is-end) {z-index:2}
 
 .rt-plot-hint {
   position:absolute; inset:24% 22% 19% 10%; pointer-events:none; display:grid;place-items:center;
@@ -90,9 +96,9 @@
 .rt-page .rt-map-tools {border-radius:17px;box-shadow:var(--aero-rim)}
 .rt-page .rt-locate {background:linear-gradient(168deg,#437eabee,#00274ef0 74%);box-shadow:var(--aero-rim)}
 
-.rt-map[data-map=mapped] .maplibregl-canvas-container::after {
+.rt-map[data-tilted]:is([data-map=mapped],[data-map=partial]) .maplibregl-canvas-container::after {
   content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(172deg,#acf6ff6e,transparent 36%,transparent 68%,#00254f47);
+  background:linear-gradient(180deg,#b3f4ff4d,transparent 24%,transparent 82%,#00254f23);
 }
 
 /* Keep map credit and offline recovery visible alongside coordinate entry. */

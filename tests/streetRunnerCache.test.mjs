@@ -5,7 +5,9 @@ import { registerHooks } from 'node:module'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
-import { initialLook, teamLook, rememberLookArt, coachLooks } from '../src/street/motion/settings.ts'
+import { initialLook, teamLook, rememberLookArt, saveLook, coachLooks, profileLook, preferenceKey } from '../src/street/motion/settings.ts'
+import { outfitStore } from '../src/street/motion/savedOutfit.ts'
+import { creatorModel, editCreator } from '../src/street/motion/creatorChoices.ts'
 
 const source=new URL('../src/street/motion/Runner.tsx',import.meta.url)
 const hooks=registerHooks({
@@ -22,6 +24,164 @@ const hooks=registerHooks({
 })
 const {default:Runner,runnerFrame,canCaptureRunner}=await import('../src/street/motion/Runner.tsx')
 hooks.deregister()
+
+function outfitDevice(t,first){
+  const key='runnit:street:v1:'+JSON.stringify(['owner','runner'])
+  const storage=new Map([[key,JSON.stringify(first)]])
+  const page=new EventTarget(),visibility=Object.assign(new EventTarget(),{hidden:false})
+  const device={getItem:k=>storage.get(k)??null,setItem:(k,value)=>storage.set(k,value)}
+  for(const [name,value] of Object.entries({window:page,document:visibility,localStorage:device})){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,name)
+    Object.defineProperty(globalThis,name,{configurable:true,value})
+    t.after(()=>previous?Object.defineProperty(globalThis,name,previous):delete globalThis[name])
+  }
+  function hide(hidden){
+    visibility.hidden=hidden
+    visibility.dispatchEvent(new Event('visibilitychange'))
+  }
+  return {page,hide,replace:look=>storage.set(key,JSON.stringify(look))}
+}
+
+for(const transition of ['subscribe','resume'])test('owner model switch without a delivered outfit event on '+transition,t=>{
+  const first={...teamLook(0,false),face:8,hair:1}
+  const next={...teamLook(1,false),face:6,hair:9}
+  const {hide,replace}=outfitDevice(t,first)
+  const store=outfitStore('owner')
+  const before=store.snapshot()
+  let updates=0
+  if(transition==='subscribe')saveLook('owner',next)
+  const stop=store.subscribe(()=>updates++)
+  if(transition==='resume'){
+    assert.equal(updates,0)
+    hide(true)
+    replace(next)
+    hide(false)
+  }
+  const after=store.snapshot()
+  assert.notEqual(after,before)
+  assert.deepEqual(before.saved,first)
+  assert.deepEqual(after.saved,next)
+  assert.equal(updates,1)
+  // An unchanged profile must not restart the map or podium renderer.
+  hide(true)
+  hide(false)
+  assert.equal(store.snapshot(),after)
+  // Matching body alone is insufficient. Legacy IDs on that same model
+  // remain valid even though the Creator no longer offers them together.
+  for(const look of [{...next,face:0},{...next,face:0,hair:0}]){
+    hide(true)
+    replace(look)
+    hide(false)
+    assert.deepEqual(store.snapshot().saved,look)
+  }
+  assert.equal(updates,3)
+  stop()
+  replace(first)
+  hide(false)
+  assert.equal(updates,3)
+})
+
+test('map keeps the live mesh across portrait exports and page restores but follows the active runner',t=>{
+  const first={...teamLook(0,false),face:8,hair:1}
+  const second={...teamLook(1,false),face:6,hair:9}
+  const {page,replace}=outfitDevice(t,first)
+  const map=outfitStore('owner','map')
+  const fallback=outfitStore('owner')
+  const current=map.snapshot()
+  let changes=0,images=0
+  const stop=map.subscribe(()=>changes++)
+  const stopImages=fallback.subscribe(()=>images++)
+  page.dispatchEvent(Object.assign(new Event('storage'),{key:preferenceKey('owner','runnerArt')}))
+  assert.equal(images,1)
+  page.dispatchEvent(new Event('pageshow'))
+  saveLook('owner',first)
+  saveLook('other',second)
+  assert.equal(map.snapshot(),current)
+  assert.equal(changes,0)
+  replace(second)
+  page.dispatchEvent(new Event('pageshow'))
+  assert.deepEqual(map.snapshot().saved,second)
+  saveLook('owner',{...second,hair:0})
+  assert.deepEqual(map.snapshot().saved,{...second,hair:0})
+  assert.equal(changes,2)
+  stop()
+  stopImages()
+  const other=outfitStore('other','map')
+  const active=other.snapshot()
+  const stopOther=other.subscribe(()=>changes++)
+  assert.deepEqual(active.saved,second)
+  saveLook('owner',first)
+  assert.equal(other.snapshot(),active)
+  assert.equal(changes,2)
+  stopOther()
+})
+
+for(const view of ['inline','theater','podium','map','profile'])test('native resume reconciles only this visible '+view+' outfit',t=>{
+  const first={...teamLook(0,false),face:8,hair:1}
+  const next={...teamLook(1,false),face:6,hair:9}
+  const {hide,replace}=outfitDevice(t,first)
+  let updates=0
+  const store=outfitStore('owner',view)
+  const stop=store.subscribe(()=>updates++)
+  // Capacitor can deliver resume without page restoration, visibility
+  // changes or an earlier pause. Media playback may bubble a DOM event.
+  replace(next)
+  const resume=()=>document.dispatchEvent(new Event('resume'))
+  document.dispatchEvent(Object.defineProperty(new Event('resume'),'target',{value:{}}))
+  assert.equal(updates,0)
+  resume()
+  assert.deepEqual(store.snapshot().saved,next)
+  const current=store.snapshot()
+  resume()
+  assert.equal(store.snapshot(),current)
+  assert.equal(updates,1)
+  hide(true)
+  replace(first)
+  resume()
+  assert.equal(updates,1)
+  hide(false)
+  assert.deepEqual(store.snapshot().saved,first)
+  stop()
+  replace(next)
+  resume()
+  assert.equal(updates,2)
+})
+
+test('a public route without a runner never queries a private look on native resume',t=>{
+  const {page,hide}=outfitDevice(t,teamLook(1,false))
+  const keys=[]
+  localStorage.getItem=key=>{keys.push(key);return null}
+  const route=outfitStore('owner','off')
+  const stop=route.subscribe(()=>assert.fail('Public route updated from a private look'))
+  document.dispatchEvent(new Event('resume'))
+  hide(true)
+  hide(false)
+  page.dispatchEvent(new Event('pageshow'))
+  assert.deepEqual(keys,[])
+  assert.equal(route.snapshot().saved,undefined)
+  stop()
+})
+
+test('a resumed replay follows the saved identity without restarting an unchanged lane',t=>{
+  const {page,hide,replace}=outfitDevice(t,teamLook(0,false))
+  let updates=0
+  const inline=outfitStore('owner','inline')
+  const stop=inline.subscribe(()=>updates++)
+  hide(true)
+  const saved={...teamLook(1,false),face:6,hair:9}
+  replace(saved)
+  hide(false)
+  const current=inline.snapshot()
+  assert.deepEqual(current.saved,saved)
+  page.dispatchEvent(new Event('pageshow'))
+  page.dispatchEvent(new Event('runnit:outfit'))
+  assert.equal(inline.snapshot(),current)
+  assert.equal(updates,1)
+  stop()
+  const legacy={...saved,face:0,hair:0}
+  replace(legacy)
+  assert.deepEqual(outfitStore('owner','theater').snapshot().saved,legacy)
+})
 
 test('missing WebGL2 skips runner captures without hiding preset portraits or replacing custom ones',t=>{
   const api='WebGL2RenderingContext'
@@ -83,6 +243,94 @@ test('profile renders matching local images across the single-model upgrade with
     put('runnerArt',{...art,look})
     assert.doesNotMatch(render(),/<image /)
   }
+})
+
+test('saving the same single-model runner after a switch keeps its verified images if capture fails',t=>{
+  const storage=new Map()
+  const page=new EventTarget()
+  const device={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)}
+  for(const [key,value] of Object.entries({window:page,localStorage:device})){
+    const original=Object.getOwnPropertyDescriptor(globalThis,key)
+    Object.defineProperty(globalThis,key,{configurable:true,value})
+    t.after(()=>original?Object.defineProperty(globalThis,key,original):delete globalThis[key])
+  }
+  const field=name=>'runnit:street:v1:'+JSON.stringify(['owner',name])
+  const {model,...old}={...initialLook,face:1,hair:2}
+  const art={look:old,rig:'rcb2',body:'data:image/webp;base64,AAAA',
+    portrait:'data:image/webp;base64,BBBB',head:'data:image/webp;base64,CCCC'}
+  const put=(runner=old,images=art)=>{
+    storage.set(field('runner'),JSON.stringify(runner))
+    storage.set(field('runnerArt'),JSON.stringify(images))
+  }
+  const render=props=>renderToStaticMarkup(h(Runner,{userId:'owner',renderMissing:false,...props}))
+  put()
+  assert.ok(render({}).includes(art.body))
+  const draft={look:profileLook('owner')}
+  const other=editCreator(draft,creatorModel(draft,1))
+  const restored=creatorModel(other,model)
+  assert.deepEqual(restored,{model,...old})
+  const seen=[]
+  page.addEventListener('runnit:outfit',()=>seen.push(render({portrait:true})))
+  assert.equal(saveLook('owner',restored,()=>{throw Error('lost context')}),true)
+  assert.deepEqual(JSON.parse(storage.get(field('runner'))),restored)
+  assert.ok(seen[0].includes(art.portrait))
+  assert.ok(render({}).includes(art.body))
+  assert.ok(render({head:true}).includes(art.head))
+  assert.deepEqual(JSON.parse(storage.get(field('runnerArt'))),{...art,look:restored})
+
+  // Only an exact, previously paired legacy record can cross the upgrade.
+  for(const [before,images,next] of [
+    [restored,art,restored],[old,art,other.look],[old,art,{...restored,hair:0}],
+    [old,{...art,look:{...old,face:2}},restored],[old,{...art,rig:'obsolete'},restored],
+    [old,{...art,portrait:null},restored],
+  ]){
+    put(before,images)
+    assert.equal(saveLook('owner',next),true)
+    assert.deepEqual(JSON.parse(storage.get(field('runnerArt'))),images)
+    assert.ok(!render({}).includes(art.body))
+  }
+  put()
+  const updated={...art,body:'data:image/webp;base64,DDDD'}
+  assert.equal(saveLook('owner',restored,()=>rememberLookArt('owner',restored,true,()=>({
+    body:updated.body,portrait:updated.portrait,head:updated.head
+  }))),true)
+  assert.ok(render({}).includes(updated.body))
+})
+
+test('the first outfit notification already gives read-only menus the matching Creator portrait',t=>{
+  const storage=new Map()
+  const page=new EventTarget()
+  const device={
+    getItem:key=>storage.get(key)??null,
+    setItem:(key,value)=>storage.set(key,value)
+  }
+  for(const [key,value] of Object.entries({window:page,localStorage:device})){
+    const original=Object.getOwnPropertyDescriptor(globalThis,key)
+    Object.defineProperty(globalThis,key,{configurable:true,value})
+    t.after(()=>original?Object.defineProperty(globalThis,key,original):delete globalThis[key])
+  }
+  const render=userId=>renderToStaticMarkup(h(Runner,{userId,portrait:true,imageOnly:true}))
+  const seen=[]
+  page.addEventListener('runnit:outfit',()=>seen.push(render('owner')))
+  const first='data:image/webp;base64,AAAA',second='data:image/webp;base64,BBBB'
+  for(const [look,src] of [[coachLooks.Zak,first],[coachLooks.Zoe,second]]){
+    const remember=()=>rememberLookArt('owner',look,true,()=>({body:src,head:src,portrait:src}))
+    assert.equal(saveLook('owner',look,remember),true)
+  }
+  assert.equal(seen.length,2)
+  assert.ok(seen[0].includes(first))
+  assert.ok(seen[1].includes(second))
+  assert.ok(!render('other').includes(second))
+
+  // An optional capture can fail after the preference was saved.
+  assert.equal(saveLook('owner',coachLooks.Zak,()=>{throw Error('lost context')}),true)
+  assert.equal(seen.length,3)
+  assert.equal(seen[2],'')
+  device.setItem=()=>{throw Error('storage full')}
+  let captured=false
+  assert.equal(saveLook('owner',coachLooks.Zoe,()=>{captured=true}),false)
+  assert.equal(captured,false)
+  assert.equal(seen.length,3)
 })
 
 test('an explicit save during a portrait outage preserves only the matching complete owner cache',t=>{
@@ -300,6 +548,11 @@ test('a recovered Home or Profile portrait follows only this session and exact o
   publish()
   assert.ok(render().includes(src))
   assert.ok(render({imageOnly:false,renderMissing:false}).includes(src))
+  assert.ok(render({imageOnly:false,preparePortrait:true}).includes(src))
+  const badge=render({imageOnly:false,head:true,portraitBadge:true})
+  assert.ok(badge.includes(src) && badge.includes('viewBox="18 3 124 124"'))
+  assert.ok(!render({imageOnly:false,head:true,portraitBadge:true,userId:'other'}).includes(src))
+  assert.ok(!render({imageOnly:false,head:true,portraitBadge:true,look}).includes(src))
   assert.equal(render({userId:'other'}),'')
   assert.equal(render({userId:undefined}),'')
   assert.equal(render({frame:'portrait'}),'')

@@ -231,7 +231,7 @@ export default function Sprinter({ athlete, replay=false }: { athlete: CoachName
   </svg>;
 }
 
-// These are the Creator's seven haircuts in side elevation. The moving
+// These are the Creator's haircuts in side elevation. The moving
 // ponytail is a separate first path so it inherits the rig's existing sway.
 const haircuts=[
   'M-16-16L-30-25-24-26-41-34-30-35-49-47-33-46-46-58-24-54-36-69-15-61-23-73-7-65-5-75 3-65 12-73 13-65 23-68 20-60 31-61 24-53 28-50 13-49 5-44-2-29-6-34-10-24Z',
@@ -241,6 +241,9 @@ const haircuts=[
   'M-16-15C-48-49 2-82 25-49L12-50 3-43-1-31-8-34Z',
   'M-15-14Q-31-22-29-39C-36-57-14-67-2-64Q18-63 25-48L10-50Q1-43-1-27L-7-33Z',
   'M-15-14Q-36-33-24-51Q-32-54-31-63C-29-81-4-78-7-62Q15-64 25-49L8-50 1-41-2-29-7-34Z',
+  'M-16-15Q-34-35-24-50C-49-69-5-88-5-62Q19-65 25-48L10-47 0-30-8-35Z',
+  'M-16-15L-41-36-30-35-47-51-32-49-43-70-25-63-31-80-15-69-19-83-5-71-7-80 8-66 10-74 26-51 9-48-2-29-8-34Z',
+  'M-12-7Q-34-3-31-29C-47-68 5-78 27-48L12-46Q2-38 2-29L9-8-1-15-1-5Z',
 ];
 
 type Paint=(key:string)=>string;
@@ -248,7 +251,9 @@ function RunnerProfile({look,paint,trim,teamVisor}:{look:Look;paint:Paint;trim:s
   const {hair,accessory,face,model}=look;
   const sprint=accessory===6,alpine=accessory===7;
   const swept=hair===2||hair===5||hair===6;
-  const jaw=['Q20-7 12-9L-4-18','Q21-7 15-10L-5-20','Q23-8 17-10L-5-22'][face];
+  const jaw=['Q20-7 12-9L-4-18','Q21-7 15-10L-5-20','Q23-8 17-10L-5-22',
+    'Q17-6 7-11L-6-18','Q22-6 16-9L-4-22','L23-6 8-7-4-16','Q21-9 19-11L-5-22',
+    'Q21-4 14-6L-5-21','Q17-6 7-9L-6-16'][face];
   return <>
     {hair===2&&<path d="M-19-48C-46-80-64-39-85-39L-78-34-107-24Q-90-22-76-28L-83-19C-54-24-59-58-24-36Z" fill={paint('hair')}/>}
     {hair===5&&<path d="M-15-53Q-48-78-73-54T-111-44 M-17-48Q-43-69-68-41T-109-24 M-20-42Q-41-59-61-33T-94-12 M-18-42Q-48-42-45-23T-75 1"

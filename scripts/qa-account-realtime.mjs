@@ -5,6 +5,7 @@ import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 import { createDistrict } from './street-qa-district.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 
 const { chromium }=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
 const [dist,output]=process.argv.slice(2)
@@ -91,6 +92,7 @@ async function respond(route){
   }
   assert.equal(url.origin,backend)
   assert.ok(req.headers().authorization==='Bearer '+session.access_token)
+  if(isInboxRPC(path))return unavailableInbox(route,session,'summary',errors)
   if(req.method()==='GET'){
     if(path==='/auth/v1/user')return send(session.user)
     if(path==='/rest/v1/users')return send([{id:viewer,username:'AeroPilot'},{id:peer,username:'NeonRush'}])

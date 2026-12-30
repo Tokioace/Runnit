@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import {browseRankingRegion,emptyRegionSelection,rankingQuery} from '../src/lib/leaderboardRegion.ts';
 
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 
@@ -89,21 +90,63 @@ test('regional lookup reports missing permission without automatic browser promp
  assert.match(s,/setScope\(previous=>previous==='city'&&!hit\.region\.cityId\?'country':previous\)/);
  assert.match(s,/if\(!automatic\)\{setRegionOpen\(false\);setRegionHits\(\[\]\);\}/);
 });
-test('navigation retires pending region requests and escape closes the search dialog',()=>{
+test('navigation retires pending region requests and native Escape closes the filter with focus restored',()=>{
  const s=read('src/screens/LeaderboardScreen.tsx');
  assert.match(s,/\[location\.key,tab\]/);
  assert.match(s,/if\(regionPending\.current\)\{if\(autoPending\.current\)autoAttempted\.current=false;regionPending\.current\.abort\(\);\}/);
- assert.match(s,/event\.key==='Escape'/);
- assert.match(s,/onClick=\{closeRegion\}/);
- assert.match(s,/removeEventListener\('keydown',escape\)/);
+ assert.match(s,/onCancel=\{event=>\{event.preventDefault\(\);closeOptions\(\);\}\}/);
+ assert.match(s,/aria-label="Schließen" onClick=\{closeOptions\}/);
+ const handlers=s.slice(s.indexOf(' const closeRegion=useCallback'),s.indexOf(' useEffect(',s.indexOf(' const closeOptions=')));
+ const create=new Function('useCallback','autoPending','regionPending','setRegionOpen','setRegionHits','setRegionMessage',
+   'regional','query','setScope','previousScope','optionsDialog','optionsButton',handlers+'\nreturn closeOptions;');
+ for(const query of [null,{scope:'city'}]){
+   const controller=new AbortController(),events=[];
+   const close=create(fn=>fn,{current:false},{current:controller},()=>{},()=>{},()=>{},
+     true,query,scope=>events.push(scope),{current:'global'},
+     {current:{close:()=>events.push('close')}},{current:{focus:options=>events.push(options)}});
+   close();
+   assert.ok(controller.signal.aborted);
+   assert.deepEqual(events,[...query?[]:['global'],'close',{preventScroll:true}]);
+ }
 });
 
-test('region dialog escapes isolated stage and stacks above shared dock',()=>{
+test('cancelling an incomplete city change keeps the country just chosen in the same records dialog',()=>{
  const s=read('src/screens/LeaderboardScreen.tsx');
- assert.match(s,/createPortal\(<div role="dialog"/);
- assert.match(s,/z-\[1000\]/);
+ const click=s.split('aria-pressed={scope===item} onClick={()=>{')[1].split('}}>')[0];
+ const close=s.slice(s.indexOf(' const closeOptions='),s.indexOf(' useEffect(',s.indexOf(' const closeOptions=')));
+ const change=new Function('item','scope','query','previousScope','regionState','rankingQuery','setScope',
+   'autoPending','autoAttempted','regionPending','setRegionOpen','setRegionHits','setRegionMessage',click);
+ const cancel=new Function('query','previousScope','setScope','closeRegion','optionsDialog','optionsButton',
+   'const regional=true;'+close+'\ncloseOptions();');
+ const previous={current:'city'},noop=()=>{};
+ let scope='city',state=browseRankingRegion(emptyRegionSelection,{
+   countryCode:'DE',countryName:'Deutschland',cityId:'osm:N:1',cityName:'Berlin',
+ });
+ const choose=item=>change(item,scope,rankingQuery(state,scope),previous,state,rankingQuery,
+   value=>{scope=value;},{},{},{},noop,noop,noop);
+ choose('country');
+ state=browseRankingRegion(state,{countryCode:'FR',countryName:'Frankreich',cityId:null,cityName:null});
+ choose('city');
+ assert.equal(rankingQuery(state,scope),null);
+ cancel(rankingQuery(state,scope),previous,value=>{scope=value;},noop,{},{});
+ assert.deepEqual(rankingQuery(state,scope),{scope:'country',countryCode:'FR'});
+});
+
+test('one top-layer filter keeps category, distance and region out of the results panel',()=>{
+ const s=read('src/screens/LeaderboardScreen.tsx');
+ const css=read('src/styles/recordOptions.css');
+ const dialog=s.slice(s.indexOf('createPortal(<dialog'),s.indexOf('</dialog>'));
+ assert.match(s,/optionsDialog.current\?\.showModal\(\)/);
+ assert.match(s,/aria-haspopup="dialog" aria-label=\{filterName\}/);
  assert.match(s,/,document\.body\)\}/);
- assert.match(s,/overflow-y-auto overscroll-contain/);
+ assert.match(dialog,/tab==='records'&&!legacyTotals&&<label className="record-picker"/);
+ assert.match(dialog,/tab==='records'&&metric==='times'&&<div[^>]*aria-label="Renndistanz"/);
+ assert.match(dialog,/\{regionControls\}/);
+ assert.doesNotMatch(s.slice(s.indexOf('<div ref={contentRef}')),/record-picker|Renndistanz|\{regionControls\}/);
+ assert.match(css,/dialog\.record-options\s*\{[^}]*overflow-y:auto;[^}]*overscroll-behavior:contain;/);
+ assert.match(css,/\.soc-caption \.record-filter\s*\{[^}]*min-height:44px;/);
+ assert.match(s,/autoRegion\?'city':'global'/);
+ assert.match(s,/closeComparison=\{\(\)=>setSelected\(undefined\)\}/);
  assert.match(s,/if\(!hit\)\{if\(automatic\)setAutoNeedsPermission\(true\)/);
 });
 
@@ -115,8 +158,10 @@ test('Legends region permission and GPS deadlines release only their own request
  const end=s.indexOf(' useEffect(',start);
  assert.ok(start>=0&&end>start);
  const body=s.slice(start,end).replace('new Promise<GeolocationPosition>','new Promise');
+ const mountStart=s.lastIndexOf(' useEffect(',start);
+ const mount=new Function('useEffect','regionPending','regionActive','sessionSignal','return '+s.slice(mountStart,start).trim());
  const create=new Function('useCallback','regionPending','autoPending','regionActive','navigator','geocoder','setRegionBusy','setRegionMessage','setAutoNeedsPermission','setRegionState','setScope','setRegionOpen','setRegionHits','detectRankingRegion','returnToCurrentRegion','withRequestDeadline',body+'\nreturn locateRegion;');
- for(const scenario of ['permission-timeout','permission-denied','permission-missing','permission-retired','gps-timeout','gps-retired','manual-timeout','manual-success','automatic-success','superseded']){
+ for(const scenario of ['permission-timeout','permission-denied','permission-missing','permission-retired','gps-timeout','gps-retired','gps-logout','manual-timeout','manual-success','automatic-success','superseded']){
   const pending={current:null},auto={current:false},active={current:true};
   const calls=[],updates=[];let releasePermission,releaseGps,started;
   const waiting=new Promise(resolve=>{started=resolve;});
@@ -134,15 +179,24 @@ test('Legends region permission and GPS deadlines release only their own request
   const set=name=>value=>updates.push([name,typeof value==='function'?value('city'):value]);
   const bounded=(fn,ms,parent)=>{assert.equal(ms,15000);assert.equal(parent,pending.current.signal);return withRequestDeadline(fn,10,parent);};
   const locate=create(fn=>fn,pending,auto,active,navigator,{locate:async(lat,lng,signal)=>{calls.push(['geocoder',lat,lng,signal.aborted]);return {region};}},set('busy'),set('message'),set('permission'),set('region'),set('scope'),set('open'),set('hits'),(_,r)=>r,p=>p,bounded);
+  const login=new AbortController();
+  const close=mount(fn=>fn(),pending,active,login.signal);
   const result=locate(automatic);
   let successor;
   if(['permission-retired','gps-retired','superseded'].includes(scenario)){
    await waiting;pending.current.abort();
    if(scenario==='superseded'){successor=new AbortController();pending.current=successor;auto.current=false;}
   }
+  if(scenario==='gps-logout'){
+   await waiting;
+   const request=pending.current;
+   login.abort();
+   assert.equal(request.signal.aborted,true);
+   assert.equal(active.current,false);
+  }
   await result;
   assert.equal(pending.current,successor??null);
-  if(successor)assert.equal(updates.some(v=>v[0]==='busy'&&v[1]===false),false);
+  if(successor||scenario==='gps-logout')assert.equal(updates.some(v=>v[0]==='busy'&&v[1]===false),false);
   else assert.deepEqual(updates.at(-1),['busy',false]);
   const success=scenario.endsWith('success');
   assert.equal(calls.filter(v=>v[0]==='geocoder').length,success?1:0);
@@ -153,7 +207,9 @@ test('Legends region permission and GPS deadlines release only their own request
   const snapshot=JSON.stringify(updates),count=calls.length;
   releasePermission?.({state:'granted'});releaseGps?.(position);
   await Promise.resolve();await Promise.resolve();
+  if(scenario==='gps-logout')await locate(true);
   assert.equal(calls.length,count);assert.equal(JSON.stringify(updates),snapshot);
+  close();
  }
  assert.match(s,/withRequestDeadline\(\(\)=>Promise.resolve\(navigator.permissions\?\.query\(\{name:'geolocation'\}\)\),15000,controller.signal\)/);
  assert.match(s,/getCurrentPosition\(resolve,reject,\{enableHighAccuracy:false,timeout:10000,maximumAge:60000\}\)\),15000,controller.signal\)/);

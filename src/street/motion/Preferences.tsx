@@ -10,7 +10,7 @@ import { Link } from 'react-router-dom';
 import AudioSettings from '../../components/ui/AudioSettings';
 import Mascot from './Mascot';
 import { useCoachSettings } from './useCoachSettings';
-import { readPref, type Identity } from './settings';
+import { readPref, writePref, type Identity } from './settings';
 import './motion.css';
 
 const checks = [
@@ -58,11 +58,13 @@ function Deck(){
 }
 
 function Controls({ userId }: Identity) {
+  const [preview,setPreview]=useState(()=>readPref(userId,'chatPreview')==='on');
+  const [failed,showError]=useState(false);
   const [style,select]=useState(buttonStyle);
   const [buttons,setButtons]=useState(buttonsEnabled);
   const [bends, enableBends] = useState(() => readPref(userId, 'bends') === 'on');
   const { coach, audio, haptic, hapticLabel, notice, store, chooseCoach, toggleAudio, toggleHaptics } = useCoachSettings(userId);
-  return <section className="aero-glass run-prefs" aria-label="Coach und Sound">
+  return <><section className="aero-glass run-prefs" aria-label="Coach und Sound">
     <h2 className="aero-title"><Headphones aria-hidden /> Coach und Sound</h2>
     <div role="group" aria-label="Coach auswählen" className="run-names">
       {(['Zak', 'Zoe'] as const).map(name => <button key={name} type="button" aria-pressed={name === coach}
@@ -102,7 +104,20 @@ function Controls({ userId }: Identity) {
       {cityMode?<Link to="/map" className="aero-button">Demo-Karte</Link>:<Link to="/coach" className="aero-button"><GraduationCap size={19} aria-hidden/> Tutorial</Link>}
       <Link to="/intro" className="aero-button"><Clapperboard size={19} aria-hidden/> Intro</Link>
     </div>
-  </section>;
+  </section>
+    {userId && !cityMode && <section className="aero-glass run-chat-prefs" aria-label="Chat">
+      <label>Chat-Vorschau
+        <input type="checkbox" checked={preview} onChange={event=>{
+          const next=event.currentTarget.checked;
+          const saved=writePref(userId,'chatPreview',next?'on':'off');
+          showError(!saved);
+          if(saved)setPreview(next);
+        }}/>
+      </label>
+      <p>Zeigt den Anfang einer neuen Nachricht kurz in der App. Ohne Vorschau siehst du nur die Anzahl.</p>
+      {failed && <p role="alert">Die Einstellung konnte nicht gespeichert werden.</p>}
+    </section>}
+  </>;
 }
 
 export default function Preferences({ userId }: Identity) {

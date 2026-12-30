@@ -7,6 +7,7 @@ import {mkdir,readFile} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import {resolve,sep} from 'node:path'
 import {rehearseDeviceWeb} from './qa-device-web.mjs'
+import {isInboxRPC,unavailableInbox} from './qa-inbox-unavailable.mjs'
 
 const [previous,candidate,output]=process.argv.slice(2)
 assert(previous && candidate && output,'Expected 951 dist, candidate dist and screenshot directory')
@@ -91,6 +92,7 @@ async function checkRecovery(newRoot,output,guarded){
       // Third-party map tiles and geocoding never leave the browser.
       if(url.origin!==backend)return route.abort()
       if(req.headers().authorization!=='Bearer '+session.access_token)return unexpected()
+      if(!old && isInboxRPC(p))return unavailableInbox(route,session,'summary',failures)
       if(p==='/rest/v1/rpc/runnit_sprint_capability'){
         const contract='runnit/sprint-60-v1'
         if(!guarded || old || probes.includes(stage) || req.method()!=='POST' || url.search ||

@@ -6,6 +6,7 @@ import type { MapPoint } from '../lib/mapHostPlacement'
 // base geometry, never the radar, events, GPS or background.
 export function observeCoverage(map: GLMap, show: (available:boolean)=>void) {
   let layers: string[] = []
+  let visibleLayers: string[] = []
   let dirty = false
   let lost = false
   let timer: number | undefined
@@ -14,8 +15,8 @@ export function observeCoverage(map: GLMap, show: (available:boolean)=>void) {
     if (mapped !== last) show(mapped)
     last = mapped
   }
-  function covers(point:MapPoint) {
-    if (lost || !layers.length || map.isMoving() || map.getZoom()<=11.2) return false
+  function covers(point:MapPoint, candidates=layers) {
+    if (lost || !candidates.length || map.isMoving() || map.getZoom()<=11.2) return false
     const {x,y} = map.project([point.lng,point.lat])
     const canvas = map.getCanvas()
     if (x<0 || y<0 || x>canvas.clientWidth || y>canvas.clientHeight) return false
@@ -25,7 +26,7 @@ export function observeCoverage(map: GLMap, show: (available:boolean)=>void) {
       // MapLibre 6 exposes these three fields on GeoJSONFeature. Recheck
       // the missing-tile boundary fixture when upgrading the renderer.
       const world=MercatorCoordinate.fromLngLat([point.lng,point.lat])
-      return map.queryRenderedFeatures([[x-40,y-40],[x+40,y+40]],{layers}).some(hit=>{
+      return map.queryRenderedFeatures([[x-40,y-40],[x+40,y+40]],{layers:candidates}).some(hit=>{
         const count=2**hit._z
         return Math.floor((world.x%1+1)%1*count)===hit._x && Math.floor(world.y*count)===hit._y
       })
@@ -36,10 +37,10 @@ export function observeCoverage(map: GLMap, show: (available:boolean)=>void) {
     dirty = false
     window.clearTimeout(timer)
     // The global overview is used for discovery, never for hosting.
-    report(map.getZoom()<=11.2 || covers(map.getCenter()))
+    report(map.getZoom()<=11.2 || covers(map.getCenter(),visibleLayers))
   }
   const schedule = () => {
-    if (lost || !layers.length) return
+    if (lost || !visibleLayers.length) return
     dirty = true
     window.clearTimeout(timer)
     timer = window.setTimeout(check,8000)
@@ -51,14 +52,22 @@ export function observeCoverage(map: GLMap, show: (available:boolean)=>void) {
     window.clearTimeout(timer)
     dirty = false
     layers = []
+    visibleLayers = []
     last = undefined
   }
   const setup = () => {
     reset()
-    layers = (map.getStyle()?.layers ?? []).filter(l =>
+    const style=map.getStyle()?.layers ?? []
+    layers = style.filter(l =>
       (l.type==='fill' || l.type==='line') && l.source==='openmaptiles'
       && !l.id.startsWith('runnit-')).map(l=>l.id)
-    if (!layers.length) report(false)
+    // At high zoom a station can fill the entire centre of the view.
+    // Its source footprint is evidence of map coverage for the warning.
+    // Keep host placement restricted to the original base layers.
+    const footprint=style.find(l=>l.id==='runnit-tower-sites' && l.type==='fill' &&
+      l.source==='openmaptiles' && l['source-layer']==='building')
+    visibleLayers=footprint?[...layers,footprint.id]:layers
+    if (!visibleLayers.length) report(false)
     else schedule()
   }
   const loading = () => {
@@ -81,7 +90,7 @@ export function observeCoverage(map: GLMap, show: (available:boolean)=>void) {
   map.on('webglcontextlost',loss)
   map.on('webglcontextrestored',restore)
   return {
-    covers, setup, loading, isLost:()=>lost,
+    covers:(point:MapPoint)=>covers(point), setup, loading, isLost:()=>lost,
     dispose(){
       reset()
       map.off('sourcedata',data)

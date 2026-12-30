@@ -193,6 +193,46 @@ test('manual offline preparation and simulator retain their optional commit sele
 const internalEnv={...dispatchEnv,RUNNIT_TEST_BACKEND:'false',RUNNIT_NATIVE_INTERNAL_BETA:'true',
  RUNNIT_NATIVE_BACKEND_MODE:'internal-beta',RUNNIT_NATIVE_TEST_REF:'jyimbfnrqszduomisvfj',
  RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY:testEnv.RUNNIT_NATIVE_TEST_PUBLISHABLE_KEY};
+test('only the pinned internal upload may enable connected rankings after service verification',async()=>{
+ const beta={...internalEnv,RUNNIT_NATIVE_PERSONAL_SERVICES:'runnit/personal-v1'};
+ const config=previewEnvironment({...beta,RUNNIT_UPLOAD_TESTFLIGHT:'true'});
+ assert.equal(config.VITE_RUNNIT_PODIUM_ENABLED,'true');
+ assert.equal(config.VITE_BETA_REGIONS_ENABLED,'true');
+ assert.equal(previewEnvironment(beta).VITE_RUNNIT_PODIUM_ENABLED,'false');
+ assert.throws(()=>previewEnvironment({...beta,RUNNIT_EXTERNAL_BETA:'true',RUNNIT_UPLOAD_TESTFLIGHT:'true'}));
+ const check=verdict=>checkTestBackend(config,async url=>{
+  if(url.endsWith('/settings'))return Response.json({external:{email:true}});
+  if(url.endsWith('runnit_street_capability'))return Response.json('runnit/street-v8');
+  if(url.endsWith('runnit_sprint_capability'))return Response.json('runnit/sprint-60-v1');
+  assert.ok(url.endsWith('/runnit_personal_capability'));
+  return Response.json(verdict);
+ },{internalBeta:true,upload:true});
+ await check('runnit/personal-v1');
+ await assert.rejects(check(null),/Personal services/);
+});
+test('offline podium preview needs an explicit opt-in to regional rankings',()=>{
+ const offline={RUNNIT_NATIVE_BACKEND_MODE:'offline'};
+ const podium={VITE_RUNNIT_PODIUM_ENABLED:'true'};
+ const regions={VITE_BETA_REGIONS_ENABLED:'true'};
+ const defaults=previewEnvironment({});
+ assert.equal(defaults.VITE_RUNNIT_PODIUM_ENABLED,'false');
+ assert.equal(defaults.VITE_BETA_REGIONS_ENABLED,'false');
+ assert.deepEqual(previewEnvironment({...podium,...regions}),defaults);
+ assert.deepEqual(previewEnvironment({...offline,...regions}),defaults);
+ assert.deepEqual(previewEnvironment({...offline,...podium}),{...defaults,...podium});
+ assert.deepEqual(previewEnvironment({...offline,...podium,...regions}),{...defaults,...podium,...regions});
+ for(const flag of ['RUNNIT_EXTERNAL_BETA','RUNNIT_NATIVE_INTERNAL_BETA','RUNNIT_TEST_BACKEND',
+   'RUNNIT_BUILD_TESTFLIGHT','RUNNIT_UPLOAD_TESTFLIGHT']){
+  assert.deepEqual(previewEnvironment({...offline,...podium,...regions,[flag]:'true'}),defaults);
+ }
+});
+test('connected and signed previews override inherited podium and region flags',()=>{
+ for(const env of [testEnv,internalEnv,{...internalEnv,RUNNIT_UPLOAD_TESTFLIGHT:'true'}]){
+  const config=previewEnvironment({...env,VITE_RUNNIT_PODIUM_ENABLED:'true',VITE_BETA_REGIONS_ENABLED:'true'});
+  assert.equal(config.VITE_RUNNIT_PODIUM_ENABLED,'false');
+  assert.equal(config.VITE_BETA_REGIONS_ENABLED,'false');
+ }
+});
 test('only the first dispatch attempt can upload, while signing rehearsals can be retried',()=>{
  for(const env of [dispatchEnv,internalEnv]){
   for(const attempt of [undefined,'','0','2','11','01','1.0','true']){

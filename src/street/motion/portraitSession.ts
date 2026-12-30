@@ -1,8 +1,8 @@
 import {createContext, createElement, useLayoutEffect, useMemo, type ReactNode} from 'react';
 import {isRunnerImage, matchesArt, profileLook, type Look} from './settings.ts';
 
-// Retain one portrait already drawn by the authenticated Home or Profile
-// screen. No renderer, storage write or data shared between app instances.
+// Retain one portrait drawn by Home, Profile or the chat lobby for this
+// login. No renderer, storage write or data shared between app instances.
 export function portraitSession(owner:string, signal:AbortSignal){
   const key='runnit:street:v1:'+JSON.stringify([owner,'runner']);
   const listeners=new Set<()=>void>();

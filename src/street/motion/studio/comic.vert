@@ -15,6 +15,11 @@ uniform float model;
 uniform vec3 camera;
 uniform float closing;
 uniform vec3 target;
+#ifdef MAP_VIEW
+uniform bool mapShadow;
+uniform vec2 mapCast;
+out float mapHeight;
+#endif
 #ifdef STADIUM
 uniform mat3 trackView;
 uniform vec2 trackLens;
@@ -117,9 +122,30 @@ void main(){
 #else
   float c=cos(camera.x),s=sin(camera.x);
   mat2 spin=mat2(c,-s,s,c);
+#ifdef MAP_VIEW
+  // Rotate the rig into the map before projecting its posed geometry.
+  // The cast vector is already in map space, independent of heading.
+  p.y+=target.x;
+  mapHeight=max(0.,p.y);
+  p.xz=spin*p.xz;
+  if(mapShadow){
+    p.xz+=mapCast*mapHeight;
+    p.y=0.;
+  }
+  mat2 tilt=mat2(target.y,target.z,-target.z,target.y);
+  p.yz=tilt*p.yz;
+  n.xz=spin*n.xz;
+  n.yz=tilt*n.yz;
+  eye=vec3(0.,0.,1.);
+  // Keep the ground pass behind every limb. Lower surfaces win the
+  // depth test where several parts of the shadow meet under a shoe.
+  float z=mapShadow?.82+.07*mapHeight:-.32*p.z;
+  gl_Position=vec4(2.*p.xy/camera.y+vec2(0.,camera.z),z,1.);
+#else
   p-=vec3(0.,target.x,target.y);
   p.xz=spin*p.xz;
   n.xz=spin*n.xz;
+#endif
 #endif
   base=rgb;
   if(tag==1&&skinColor.r>0.)base=skinColor;
@@ -142,7 +168,7 @@ void main(){
     else if(tag==2&&abs(srgb.r-12.)<.5)base=fabric*.73;
     else if(tag==2&&light>.65&&srgb.r>233.)base=vec3(.05,.085,.19);
   }
-#ifndef STADIUM
+#if !defined(STADIUM) && !defined(MAP_VIEW)
   eye=vec3(-p.xy,camera.z-p.z);
   gl_Position=vec4(p.xy*2./vec2(camera.y*target.z,camera.y),-p.z,1.-p.z/camera.z);
 #endif

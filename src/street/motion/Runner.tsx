@@ -1,36 +1,8 @@
 import { PortraitContext } from './portraitSession.ts';
 import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { currentRunnerArt, preferenceKey, profileLook, teamLook, readPref, isRunnerImage, matchesArt, type Identity, type Look } from './settings';
-
-// Keep the revision local. An event for another account must not
-// invalidate this runner's transient image on a later React render.
-function outfitStore(userId?:string) {
-  const look = preferenceKey(userId,'runner');
-  const art = preferenceKey(userId,'runnerArt');
-  let revision = 0;
-  function subscribe(repaint: () => void) {
-    function changed() { ++revision; repaint(); }
-    function storage({key}:StorageEvent) {
-      if(key===null || key===look || key===art) changed();
-    }
-    window.addEventListener('runnit:outfit', changed);
-    window.addEventListener('storage', storage);
-    window.addEventListener('pageshow', changed);
-    return () => {
-      window.removeEventListener('runnit:outfit', changed);
-      window.removeEventListener('storage', storage);
-      window.removeEventListener('pageshow', changed);
-    };
-  }
-  return {subscribe,snapshot:()=>revision};
-}
-
-export function useSavedOutfit(userId?:string) {
-  const {subscribe,snapshot} = useMemo(()=>outfitStore(userId),[userId]);
-  const change = useSyncExternalStore(subscribe, snapshot, snapshot);
-  const saved = useMemo(() => profileLook(userId), [userId, change]);
-  return {saved, change};
-}
+import { currentRunnerArt, teamLook, readPref, isRunnerImage, matchesArt, type Identity, type Look } from './settings';
+import { useSavedOutfit } from './savedOutfit.ts';
+export { useSavedOutfit };
 
 // Only a capture of this exact outfit may represent the user.
 // No image or identifying data is sent to another account.
@@ -62,16 +34,18 @@ export default function Runner(props: Props) {
   const kit = look ?? saved;
   const {camera,portraitOnly} = runnerFrame(props);
   const session=useContext(PortraitContext);
-  // Read-only race views may reuse a verified portrait. Locker previews
-  // and explicit crops never publish or receive the signed-in image.
-  const reader=camera==='portrait'&&!frame&&!look&&(imageOnly||!renderMissing)?session:undefined;
+  // Reuse a verified portrait across the lobby, its tabs and chat badges.
+  // Explicit crops and unsaved looks never use the signed-in image.
+  const canReuse=portraitOnly || (camera==='portrait'&&!frame&&!look&&(imageOnly||!renderMissing));
+  const reader=canReuse?session:undefined;
   const snapshotPortrait=()=>kit&&reader?.read(userId,kit);
   const portraitSrc=useSyncExternalStore(reader?.subscribe??noSubscription,snapshotPortrait,snapshotPortrait);
   const writer=preparePortrait&&!frame&&!look?session:undefined;
   // A well-formed data URL can still contain a truncated image. Retire
   // only this read of this frame, without retaining private image bytes
   // in the error state or overwriting the other cameras on the device.
-  const attempt=useMemo(()=>Symbol(),[frame,camera,userId,look,kit,change]);
+  const [retry,recheck]=useState(0);
+  const attempt=useMemo(()=>Symbol(),[frame,camera,userId,look,kit,change,retry]);
   const [rejected,reject]=useState<symbol>();
   const cached = useMemo(() => {
     if(!kit)return;
@@ -114,13 +88,12 @@ export default function Runner(props: Props) {
   useEffect(()=>{
     // Do not compile a shader and synchronously read three images while
     // acquiring the server clock or counting down to a measured start.
-    if(cached||!kit||imageOnly||!renderMissing||!canCaptureRunner(camera))return;
+    if(cached||portraitSrc||!kit||imageOnly||!renderMissing||!canCaptureRunner(camera))return;
     const accept=writer?.prepare(userId,kit);
     let active=true,release:(()=>void)|undefined;
     void import('./studio/profileStill').then(async({requestStills})=>{
       if(!active)return;
-      // Only a head badge crops the portrait. The greeting uses the full
-      // square and remains the only writer on Home.
+      // Head badges crop the same square used by the greeting and lobby.
       const crop=camera==='head'&&(portraitOnly||!!accept);
       const task=requestStills(userId,kit,portraitOnly||crop);
       release=task.release;
@@ -132,11 +105,27 @@ export default function Runner(props: Props) {
       }
     }).catch(()=>{ /* Keep the mark on a device without a matching 3D frame. */ });
     return ()=>{active=false;release?.();};
-  },[kit,userId,cached,camera,imageOnly,renderMissing,writer,portraitOnly]);
+  },[kit,userId,cached,camera,imageOnly,renderMissing,writer,portraitOnly,portraitSrc]);
   const width=camera==='body'?176:160,height=camera==='body'?376:160;
-  const transient=portraitSrc?{src:portraitSrc,width,height,viewport:'0 0 '+width+' '+height}:undefined;
+  const transient=portraitSrc?{src:portraitSrc,width,height,viewport:camera==='head'?'18 3 124 124':'0 0 '+width+' '+height}:undefined;
   const image=cached??transient??(rendered&&rendered.kit===kit&&rendered.owner===userId&&rendered.cut===camera?
     {src:rendered.src,width,height,viewport:rendered.crop?'18 3 124 124':'0 0 '+width+' '+height}:undefined);
+  // The Creator can repair an image without changing any outfit IDs while
+  // this view is suspended. Retry only a missing read-only frame. A live
+  // renderer or an already verified portrait needs no work on resume.
+  const missing=!image && !!kit && !frame && !look && (imageOnly || !renderMissing);
+  useEffect(()=>{
+    if(!missing)return;
+    function resume(event:Event){
+      if(event.target===document&&!document.hidden)recheck(n=>n+1);
+    }
+    document.addEventListener('resume',resume);
+    document.addEventListener('visibilitychange',resume);
+    return ()=>{
+      document.removeEventListener('resume',resume);
+      document.removeEventListener('visibilitychange',resume);
+    };
+  },[missing]);
   if(image)return <svg viewBox={image.viewport} role="img" aria-label="Persönlicher Runner" className={className}
     data-view={camera} xmlns="http://www.w3.org/2000/svg"><image href={image.src} width={image.width} height={image.height}
       onError={cached?.onError}/></svg>;

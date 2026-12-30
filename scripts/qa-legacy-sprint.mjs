@@ -5,7 +5,7 @@ import { statSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { decodeGhost, ghostKey } from '../src/lib/sprintGhost.ts'
 import { trainingTime } from '../src/lib/raceTimeDisplay.ts'
 
@@ -78,7 +78,7 @@ async function intercept(route){
         }
       }
     }
-    if(path===inboxRPC)return unavailableInbox(route,owner,'summary',errors)
+    if(isInboxRPC(path))return unavailableInbox(route,owner,'summary',errors)
     if(req.method()==='GET'){
       if(path==='/auth/v1/user')return route.fulfill({json:owner.user})
       if(path==='/rest/v1/users')return route.fulfill({json:[{id,leaderboard_opt_in:checkingPodium}]})
@@ -309,15 +309,11 @@ async function inspectSharedPodium(page){
     await results.locator('.soc-row').nth(3).waitFor()
     assert.equal(await results.locator('.soc-line[data-rank="tie"]').count(),distance===50?2:4)
     const comparison=results.getByRole('region',{name:'Direkter Zeitvergleich'})
-    if(distance===100){
-      assert.equal(await comparison.count(),0)
-      await results.getByRole('button',{name:'Mit Neo vergleichen',exact:true}).click()
-      await comparison.waitFor()
-      assert.match(await comparison.innerText(),/Neo/i)
-    }else{
-      await comparison.waitFor()
-      assert.match(await comparison.innerText(),/Flash/i)
-    }
+    assert.equal(await comparison.count(),0)
+    const rival=distance===100?'Neo':'Flash'
+    await results.getByRole('button',{name:'Mit '+rival+' vergleichen',exact:true}).click()
+    await comparison.waitFor()
+    assert.match(await comparison.innerText(),new RegExp(rival,'i'))
     assert.equal(await page.evaluate(()=>window.gpsRequests),0)
   }
   checkingPodium=false
@@ -383,10 +379,14 @@ async function inspectTrainingBoard(page,withGhost){
   assert.equal((await status.innerText()).replace(/\s+/g,' '),
     'Der Server hat 1v1 und Rangliste für 60 m noch nicht bestätigt.')
   assert.equal(await page.locator('.account-rankings a[href^="/map"]').count(),0)
-  const tools=page.locator('.ranking-tools')
+  const more=page.locator('.ranking-more summary')
+  await more.click()
+  const tools=page.locator('.ranking-more[open] .ranking-tools')
+  assert.equal(await tools.getByRole('link').count(),4)
   for(const target of ['solo','ghost']){
-    assert.equal(await tools.locator('a[href="/races?mode='+target+'&distance=60"]').count(),1)
+    assert.ok(await tools.locator('a[href="/races?mode='+target+'&distance=60"]').evaluate(reachable))
   }
+  await more.click()
   for(const size of sizes){
     await page.setViewportSize(size)
     for(const large of withGhost?[false,true]:[false]){
@@ -424,14 +424,20 @@ async function inspectTrainingBoard(page,withGhost){
   await page.locator('.record-personal[aria-label="Deine Wettkampfbilanz"]').waitFor()
   assert.equal(await page.locator('.record-board').count(),0)
   await page.getByRole('tab',{name:'Rekorde',exact:true}).click()
-  const distances=page.getByRole('group',{name:'Renndistanz'})
+  const selectRecordDistance=async distance=>{
+    await page.locator('.record-filter').click()
+    const dialog=page.locator('dialog.record-options[open]')
+    await dialog.getByRole('group',{name:'Renndistanz'}).getByRole('button',{name:distance+' m',exact:true}).click()
+    await dialog.getByRole('button',{name:'Ergebnisse anzeigen'}).click()
+    await dialog.waitFor({state:'hidden'})
+  }
   for(const distance of [50,100]){
-    await distances.getByRole('button',{name:distance+' m',exact:true}).click()
+    await selectRecordDistance(distance)
     const result=page.locator('.record-board').filter({hasText:'Bestzeiten · '+distance+' m'}).locator('.soc-row')
     await checkTiedTimes(page,result,!withGhost && distance===50?'records-tied':null)
     assert.deepEqual(await result.locator('.soc-grow small').allTextContents(),['Zeitgleich','Zeitgleich','Bestzeit'])
   }
-  await distances.getByRole('button',{name:'60 m',exact:true}).click()
+  await selectRecordDistance(60)
   await contract.waitFor()
   await contract.tap()
   await retry.waitFor()
@@ -556,12 +562,15 @@ async function inspectUpgrade(page,retry){
     assert.match(await card.textContent(),/Noch keine öffentliche Zeit über 60 m/)
     const direct=page.getByRole('link',{name:'1v1 · 60 Meter – Duellkarte öffnen',exact:true})
     const empty=card.getByRole('link',{name:'60 m · Duell finden',exact:true})
+    const more=page.locator('.ranking-more summary')
     for(const size of sizes){
       await page.setViewportSize(size)
       await capture(page,'rankings-live')
-      for(const entry of [direct,empty]){
+      for(const entry of [empty,direct]){
+        if(entry===direct)await more.click()
         assert.equal(await entry.getAttribute('href'),'/map?distance=60')
         assert.ok(await entry.evaluate(reachable),'60 m duel link must fit at '+size.width)
+        if(entry===direct)await more.click()
       }
     }
     assert.ok(await page.evaluate(k=>!!localStorage.getItem(k),key))
@@ -702,7 +711,7 @@ async function inspectCalendar(browser){
       const req=route.request(),target=new URL(req.url())
       try{
         if(target.origin===origin)return await intercept(route)
-        if(target.pathname===inboxRPC)return await unavailableInbox(route,owner,'list',errors)
+        if(isInboxRPC(target.pathname))return await unavailableInbox(route,owner,'list',errors)
         assert.equal(target.origin,backend)
         assert.equal(target.search,'')
         assert.equal(req.headers().apikey,'preview-not-a-real-key')

@@ -433,6 +433,18 @@
 }
 .kit-title .kit-glass {margin-left:auto}
 .kit-stripes:not([style]) {border-color:#5bd9ff;background:#05376d}
+/* Daylight behind the uncovered head separates even the darkest braids
+   from the locker. */
+.kit-preview[data-inspect]::before {
+  content:"";position:absolute;inset:0 calc(-.6 * var(--rail));
+  background:
+    radial-gradient(ellipse at 29% 27%,#fffde1d6,transparent 25%),
+    radial-gradient(ellipse at 50% 43%,#e0fffcf2 5%,#70e1ffbf 42%,#31baf455 62%,transparent 73%);
+}
+.kit-current .kit-choice-number {
+  display:block;font:800 12px/1.2 var(--aero-font);font-variant-numeric:tabular-nums;
+  letter-spacing:.08em;color:#a6f7ff;
+}
 .kit-preview[data-frame="body"] .kit-shadow:before {
   content:"";position:absolute;inset:-10% -3% -37%;border-radius:100%;
   border-bottom:2px solid var(--kit-accent);

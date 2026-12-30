@@ -1,18 +1,18 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RivalContact } from './rivalContacts.ts';
-import { isCurrentRivalMessage, type RivalMessage } from './rivalMessages.ts';
+import { validRivalText, isCurrentRivalMessage, type RivalMessage } from './rivalMessages.ts';
 import { createAuthSessionLifetime, matchesRaceSession } from '../lib/authSessionLifetime.ts';
 import { withRequestDeadline } from '../lib/requestDeadline.ts';
 
 export type RivalInboxThread=Readonly<{peer_id:string;version:string;unread:number;plan:boolean}>;
-export type RivalInbox=Readonly<{requests:number;plans:number;unread:number;threads:readonly RivalInboxThread[]}>;
+export type RivalInbox=Readonly<{requests:number;plans:number;unread:number;latestUs?:number;preview?:string;threads:readonly RivalInboxThread[]}>;
 type Scope={userId:string;session:AbortSignal;signal:AbortSignal};
-type Mode='summary'|'list';
+type Mode='summary'|'list'|'preview';
 type Seen={peer:RivalContact;message:RivalMessage};
 type Binding={
   userId:string;client:SupabaseClient;auth:ReturnType<typeof createAuthSessionLifetime>;
   identity?:AbortSignal;pending:Partial<Record<Mode|'seen',AbortController>>;
-  seen:WeakMap<RivalContact,number>;
+  seen:WeakMap<RivalContact,number>;legacyActivity?:boolean;
 };
 const sessions=new WeakMap<AbortSignal,Binding>();
 
@@ -37,7 +37,31 @@ function fields(value:unknown,keys:string):value is Record<string,unknown>{
   return !!value && typeof value==='object' && !Array.isArray(value) && Object.keys(value).sort().join(',')===keys;
 }
 
-function decode(data:unknown,owner:string,mode:Mode):RivalInbox {
+function decode(data:unknown,owner:string,mode:Mode,activity=false):RivalInbox {
+  if(activity){
+    const keys=mode==='preview'?'latest_us,ok,plans,preview,requests,threads,unread':'latest_us,ok,plans,requests,threads,unread';
+    if(!fields(data,keys))throw failed();
+    const {latest_us,...rest}=data;
+    const inbox=decode(rest,owner,mode);
+    if(!inbox.unread && latest_us===null)return Object.freeze({...inbox,latestUs:0});
+    if(!inbox.unread || !count(latest_us) || latest_us===0)throw failed();
+    return Object.freeze({...inbox,latestUs:latest_us});
+  }
+  if(mode==='preview'){
+    // A separate opt-in projection. Neither a thread id nor text is part
+    // of the ordinary Home counters. Never accept arbitrary server markup.
+    if(!fields(data,'ok,plans,preview,requests,threads,unread'))throw failed();
+    const {preview,...rest}=data;
+    const counts=decode(rest,owner,'summary');
+    if(preview===null)return counts;
+    // SQL truncates to 56 code points, then trims only spaces and LF.
+    // A non-breaking space before a unit can end up at the cut.
+    if(!counts.unread || typeof preview!=='string' || preview.length>112 ||
+       [...preview].length>56 || /[ \n]$/u.test(preview))throw failed();
+    const snippet=preview.replace(/[\p{Z}\n]+$/u,'');
+    if(!validRivalText(snippet))throw failed();
+    return Object.freeze({...counts,preview:snippet});
+  }
   if(!fields(data,'ok,plans,requests,threads,unread') || data.ok!==true || !Array.isArray(data.threads))throw failed();
   const {requests,plans,unread}=data;
   if(!count(requests) || !count(plans) || !count(unread) || !count(requests+plans+unread) ||
@@ -62,13 +86,14 @@ function decode(data:unknown,owner:string,mode:Mode):RivalInbox {
 // Only the latest authenticated chat window can supply a cursor. The RPC
 // rechecks the reporting gate, membership, sender and monotonicity across
 // devices. No text, send nonce or contact name is sent with an acknowledgement.
-async function invoke(client:SupabaseClient,{userId,session,signal}:Scope,command:Mode|Seen):Promise<RivalInbox|void>{
+async function invoke(client:SupabaseClient,{userId,session,signal}:Scope,command:Mode|Seen,activity=false):Promise<RivalInbox|void>{
   if(!session || session.aborted || !signal || signal.aborted || !uuid(userId))throw failed();
   const binding:Binding=sessions.get(session)??{
     userId,client,auth:createAuthSessionLifetime(),pending:{},seen:new WeakMap(),
   };
   sessions.set(session,binding);
   const action=typeof command==='string'?command:'seen';
+  const projection=activity?(action==='preview'?'activity_preview':'activity'):action;
   const seen=typeof command==='string'?undefined:command;
   const {pending}=binding;
   if(binding.client!==client || binding.userId!==userId || binding.identity?.aborted ||
@@ -83,6 +108,7 @@ async function invoke(client:SupabaseClient,{userId,session,signal}:Scope,comman
         through<=(binding.seen.get(seen.peer)??0) || !current())throw failed();
     // A read begun before this write must not put stale counts back.
     pending.summary?.abort();
+    pending.preview?.abort();
     pending.list?.abort();
   }
   const task=new AbortController();
@@ -108,7 +134,7 @@ async function invoke(client:SupabaseClient,{userId,session,signal}:Scope,comman
       if(request.aborted || verified.error || verified.data.user?.id!==userId ||
           token!==await bearer() || request.aborted || !current())throw failed();
       const {data,error,status}=await client.rpc('rival_inbox',{
-        p_user_id:userId,p_action:action,p_peer_id:target,p_version:version,p_through:through,
+        p_user_id:userId,p_action:projection,p_peer_id:target,p_version:version,p_through:through,
       }).setHeader('Authorization','Bearer '+token).abortSignal(request);
       if(request.aborted || token!==await bearer() || request.aborted || !current())throw failed();
       if(status===404 && data===null && error?.code==='PGRST202' &&
@@ -116,7 +142,7 @@ async function invoke(client:SupabaseClient,{userId,session,signal}:Scope,comman
         throw new RivalInboxUnavailable();
       if(status!==200 || error!==null)throw failed();
       if(fields(data,'ok') && data.ok===false)throw new RivalInboxDenied();
-      if(action!=='seen')return decode(data,userId,action);
+      if(action!=='seen')return decode(data,userId,action,activity);
       if(!fields(data,'ok') || data.ok!==true)throw failed();
     },undefined,task.signal);
     if(task.signal.aborted || pending[action]!==task || binding.identity?.aborted || !current())throw failed();
@@ -133,9 +159,20 @@ async function invoke(client:SupabaseClient,{userId,session,signal}:Scope,comman
   }
 }
 
-export async function rivalInbox(client:SupabaseClient,scope:Scope,mode:Mode):Promise<RivalInbox>{
-  if(mode!=='summary' && mode!=='list')throw failed();
-  const inbox=await invoke(client,scope,mode);
+export async function rivalInbox(client:SupabaseClient,scope:Scope,mode:Mode,watch=false):Promise<RivalInbox>{
+  if(mode!=='summary' && mode!=='list' && mode!=='preview')throw failed();
+  const activity=watch && mode!=='list' && !sessions.get(scope.session)?.legacyActivity;
+  let inbox:RivalInbox|void;
+  try{
+    inbox=await invoke(client,scope,mode,activity);
+  }catch(error){
+    // Older versions explicitly reject unknown projections. Never retry
+    // malformed replies, transport/auth failures, or an expired request.
+    const binding=sessions.get(scope.session);
+    if(!activity || !(error instanceof RivalInboxDenied) || !binding || scope.session.aborted || scope.signal.aborted)throw error;
+    binding.legacyActivity=true;
+    inbox=await invoke(client,scope,mode);
+  }
   if(!inbox)throw failed();
   return inbox;
 }

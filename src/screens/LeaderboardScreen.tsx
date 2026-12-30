@@ -1,16 +1,26 @@
+import { preferenceKey, readPref } from '../street/motion/settings';
+import { recordSpeedPrecision } from '../lib/recordSpeed';
+import { RankingPodium, RankChange } from './RankingPodium.tsx';
+import { RankingPanel } from './RankingPanel.tsx';
+import { rememberArea, useRankingVisit } from '../lib/rankingVisit.ts';
 import {legacySprint60} from '../lib/legacySprint60';
+import { PersonalPlace, RankedResults, usePodiumSuspension, useRankingRows, type ListOrigin } from './AccountRankings';
+import { podiumEnabled, sprintPages, recordPages, type RecordMetric, type RankedRecord } from '../db/sprintPages';
+import type { PublicStandings } from '../db/homeStandings';
+import { rankingMovement, recordMovement } from '../lib/rankingMovement';
 import { recordDestinations, recordPath, recordSelection, type RecordTab as PageTab } from '../lib/recordNavigation';
 import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart3, RefreshCw, Swords, Trophy, Users } from 'lucide-react';
+import { BarChart3, Check, ChevronDown, MapPin, RefreshCw, SlidersHorizontal, Swords, Trophy, Users, X } from 'lucide-react';
 import { boardClock, BoardRank, Screen, tiedTimes } from '../street/social/RankingUI';
 import RaceCrest from '../street/ui/RaceCrest';
 import Runner from '../street/motion/Runner';
 import { pendingConsentWrite, rankingPrivacy } from '../lib/rankingPrivacy';
 import '../street/ui/aero.css';
 import '../styles/accountRankings.css';
+import '../styles/recordOptions.css';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { summarizeRivals } from '../lib/competition';
 import { supabase } from '../lib/supabaseClient';
@@ -20,11 +30,11 @@ import { subscribeVisibleRefresh } from '../lib/visibleRefresh';
 import { rankingQuery, emptyRegionSelection, detectRankingRegion, browseRankingRegion, returnToCurrentRegion, type RankingScope } from '../lib/leaderboardRegion';
 import { createPhotonGeocoder, type RegionHit } from '../lib/rankingGeocoder';
 
-type Metric = 'times' | 'speed' | 'acceleration' | 'wins' | 'streak' | 'duels';
+type Metric = 'times' | RecordMetric;
 const eloEnabled = import.meta.env.VITE_BETA_ELO_ENABLED === 'true';
 const regionsEnabled = import.meta.env.VITE_BETA_REGIONS_ENABLED === 'true';
 type EloRow = { rank_position:number; user_id:string; username:string; rating:number; races_count:number; wins_count:number; upset_wins:number };
-type BoardRow = { rank_position:number; user_id:string; username:string; value:number; races_count:number; wins_count:number; upset_wins?:number };
+type BoardRow = RankedRecord & {upset_wins?:number};
 type PublicRow = { rank_position:number; user_id:string; username:string; best_time_ms:number|null; races_count:number; wins_count:number };
 type RecordRow = { rank_position:number; user_id:string; username:string; metric_value:number|null; races_count:number; wins_count:number };
 const tabs = [
@@ -40,30 +50,50 @@ const metrics = [
 ] as const;
 
 function metricLabel(metric:Metric):string { return metrics.find(m=>m.id===metric)?.label ?? 'REKORDE'; }
-function valueText(value:number,metric:Exclude<Metric,'times'>):string {
+function valueText(value:number,metric:Exclude<Metric,'times'>,speedDigits:1|2=1):string {
  if(!Number.isFinite(value))return '—';
- if(metric==='speed')return (value*3.6).toFixed(1).replace('.',',')+' km/h';
+ if(metric==='speed')return (value*3.6).toFixed(speedDigits).replace('.',',')+' km/h';
  if(metric==='acceleration')return value.toFixed(2).replace('.',',')+' m/s²';
  return String(Math.round(value));
 }
 function countLabel(count:number,singular:string,plural:string):string {
  return String(count)+' '+(count===1?singular:plural);
 }
-function Board({title,rows,metric,userId,showTotals=true,regional=false,portraitOwner,loading,error,refresh,scopeLabel='GLOBAL'}:{showTotals?:boolean;regional?:boolean;scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;portraitOwner?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
+function Board({title,rows,changes,metric,speedDigits=1,userId,showTotals=true,regional=false,limit,portraitOwner,loading,error,refresh,scopeLabel='GLOBAL'}:{speedDigits?:1|2;changes?:ReadonlyMap<string,number>;limit?:10|100;showTotals?:boolean;regional?:boolean;scopeLabel?:string;title:string;rows:readonly BoardRow[];metric:Metric;userId?:string|null;portraitOwner?:string|null;loading:boolean;error:string|null;refresh:()=>void}) {
  const own=userId?rows.find(r=>r.user_id===userId):undefined;
  // The extra regional row can disprove an outright tenth place. Beyond
  // the visible list a 951 personal time can lack either neighbour, so only
  // report a confirmed tie or the time itself there.
  const ownTimeOnly=!showTotals&&(regional||own?.rank_position===100);
  const ties=tiedTimes(!showTotals&&metric==='times'?rows.map(row=>row.value):[]);
- const format=metric==='times'?boardClock(rows.map(row=>({ms:row.value}))):(value:number)=>valueText(value,metric);
- return <section className="aero-glass soc-league record-board" aria-label={'Top 10 · '+title} aria-busy={loading}>
-  <header><h2>{title}</h2><span className="soc-standing">{scopeLabel} · Top 10</span></header>
+ const format=metric==='times'?boardClock(rows.map(row=>({ms:row.value}))):(value:number)=>valueText(value,metric,speedDigits);
+ // The regional and ELO endpoints can append a separate personal rank.
+ // Keep it out of the continuous list and never invent the missing places.
+ const field=limit===undefined?rows:rows.filter(row=>row.rank_position<=limit);
+ // Null metrics may leave a gap. Never promote the next score into it, or
+ // award a medal for an ambiguous tie on a legacy leaderboard.
+ const first=field.slice(0,3);
+ const stop=first.findIndex((row,index)=>row.rank_position!==index+1||ties.has(row.value));
+ const leaders=first.slice(0,stop<0?first.length:stop).map(row=>({
+   id:row.user_id,name:row.username,rank:row.rank_position,row,
+ }));
+ const crowned=!error&&!loading&&leaders.length>0;
+ const {list,rows:rest}=useRankingRows<BoardRow,HTMLOListElement>(field,leaders.length,own?.rank_position);
+ const range=limit===undefined?countLabel(field.length,'Platz','Plätze'):'Top '+limit;
+ const heading=<header className={crowned?'sr-only':undefined}><h2>{title}</h2><span className="soc-standing">{scopeLabel} · {range}</span></header>;
+ return <section className={'soc-league record-board '+(crowned?'ranking-board record-podium':'aero-glass')} aria-label={range+' · '+title} aria-busy={loading}>
+  {crowned?<div className="ranking-crown">
+   {heading}
+   <RankingPodium leaders={leaders} changes={changes} mine={portraitOwner===userId?leaders.find(place=>place.row===own):undefined}
+     time={place=>format(place.row.value)}
+     detail={showTotals?place=>(place.row===own?'Du · ':'')+countLabel(place.row.races_count,'Duell','Duelle'):undefined}/>
+  </div>:heading}
   {loading?<p role="status">Ergebnisse laden …</p>:
    error?<div role="alert"><p>{error}</p><button type="button" className="aero-button" onClick={refresh}><RefreshCw size={18} aria-hidden/>Erneut laden</button></div>:
    rows.length===0?<p role="status">Noch keine freigegebenen Ergebnisse in dieser Wertung.</p>:
-   <ol>{rows.filter(row=>row.rank_position<=10).slice(0,10).map(row=>
-    <li key={row.user_id} className={'soc-row'+(row.user_id===userId?' soc-earned':'')}>
+   rest.length>0&&<ol ref={list} start={leaders.length+1}>{rest.map(row=>
+    'offset' in row?<li key={'gap-'+row.offset} aria-hidden="true" style={{height:row.height}}/>:
+    <li key={row.user_id} aria-posinset={row.rank_position} aria-setsize={field.length} className={'soc-row'+(row.user_id===userId?' soc-earned':'')}>
      <div className="soc-line" data-rank={ties.has(row.value)?'tie':row.rank_position}>
       <BoardRank rank={row.rank_position} tied={ties.has(row.value)}/>
       {row===own && portraitOwner && portraitOwner===userId ? <Runner userId={portraitOwner} head className="soc-badge"/> :
@@ -72,10 +102,11 @@ function Board({title,rows,metric,userId,showTotals=true,regional=false,portrait
        <small>{row.user_id===userId?'Du · ':''}{showTotals?countLabel(row.races_count,'Duell','Duelle'):
         ties.has(row.value)?<span aria-hidden="true">Zeitgleich</span>:'Bestzeit'}</small>
       </div>
+      <RankChange delta={changes?.get(row.user_id)}/>
       <strong>{format(row.value)}</strong>
      </div>
     </li>)}</ol>}
-  {!loading&&!error&&own&&own.rank_position>10&&<p>{ties.has(own.value)?'Du · Zeitgleich':ownTimeOnly?'Deine Bestzeit':<>Dein Rang <b>#{own.rank_position}</b></>} · {format(own.value)}</p>}
+  {!loading&&!error&&own&&!showTotals&&limit!==undefined&&own.rank_position>limit&&<p>{ties.has(own.value)?'Du · Zeitgleich':ownTimeOnly?'Deine Bestzeit':<>Dein Rang <b>#{own.rank_position}</b></>} · {format(own.value)}</p>}
  </section>;
 }
 
@@ -98,27 +129,40 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const personalOnly=legacyTotals && tab==='ladder';
  const [chosenMetric,setMetric]=useState<Metric>('times');
  const metric=legacyTotals?'times':chosenMetric;
- const [board,setBoard]=useState<{key:string;rows:BoardRow[];error:string|null}|null>(null);
+ const [board,setBoard]=useState<{key:string;rows:BoardRow[];error:string|null;
+   complete?:boolean; standings?:PublicStandings; changes?:ReadonlyMap<string,number>}|null>(null);
+ const [selected,setSelected]=useState<{key:string;session?:AbortSignal;id:string;origin?:ListOrigin}>();
  const [consentResult,setConsentResult]=useState<{key:string;value:boolean|null}|null>(null);
  const [revision,setRevision]=useState(0);
- const [regionState,setRegionState]=useState(emptyRegionSelection);
- const [scope,setScope]=useState<RankingScope>('city');
+ const [suspended,suspend]=usePodiumSuspension();
+ const visit=useRankingVisit();
+ const previousArea=podiumEnabled&&regionsEnabled&&!legacyTotals?visit.current.area:undefined;
+ const [regionState,setRegionState]=useState(()=>browseRankingRegion(emptyRegionSelection,previousArea?.place));
+ const optionsDialog=useRef<HTMLDialogElement>(null);
+ const optionsButton=useRef<HTMLButtonElement>(null);
+ const regionButton=useRef<HTMLButtonElement>(null);
+ const previousScope=useRef<RankingScope>('global');
  const [regionOpen,setRegionOpen]=useState(false);
  const [regionInput,setRegionInput]=useState('');
  const [regionHits,setRegionHits]=useState<RegionHit[]>([]);
  const [regionBusy,setRegionBusy]=useState(false);
  const [regionMessage,setRegionMessage]=useState('');
- const autoRegionKey='runnit:legends:auto-region:v1';
- const [autoRegion,setAutoRegion]=useState(()=>{try{return localStorage.getItem(autoRegionKey)==='yes';}catch{return false;}});
+ // A device-wide preference has no known owner. Never inherit it on a
+ // shared phone, even when iOS already grants location to the app.
+ const autoRegionKey=portraitOwner?preferenceKey(portraitOwner,'autoRegion'):undefined;
+ const [autoOwner,setAutoOwner]=useState(()=>portraitOwner&&readPref(portraitOwner,'autoRegion')==='yes'?portraitOwner:undefined);
+ const autoRegion=!!portraitOwner&&autoOwner===portraitOwner;
+ const [scope,setScope]=useState<RankingScope>(()=>previousArea?.scope??(autoRegion?'city':'global'));
  const autoAttempted=useRef(false);
  const [autoNeedsPermission,setAutoNeedsPermission]=useState(false);
  const autoPending=useRef(false);
  const changeAutoRegion=(enabled:boolean)=>{
+  if(!autoRegionKey||sessionSignal?.aborted)return;
   if(!enabled&&autoPending.current)regionPending.current?.abort();
   try{if(enabled)localStorage.setItem(autoRegionKey,'yes');else localStorage.removeItem(autoRegionKey);}catch{/* session-only preference */}
   autoAttempted.current=false;
   setAutoNeedsPermission(false);
-  setAutoRegion(enabled);
+  setAutoOwner(enabled?portraitOwner:undefined);
  };
  const [geocoder]=useState(()=>createPhotonGeocoder());
  const regionPending=useRef<AbortController|null>(null);
@@ -126,15 +170,28 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const regional=!personalOnly&&regionsEnabled&&(tab==='records'||(tab==='ladder'&&eloEnabled));
  const query=rankingQuery(regionState,scope);
  const effectiveRegion=regionState.browsing??regionState.detected;
+ useEffect(()=>{
+  if(!regional||!podiumEnabled||legacyTotals||expired)return;
+  const place=effectiveRegion??undefined;
+  if(scope==='global')rememberArea(visit.current,{scope,place});
+  if(scope==='country'&&place)rememberArea(visit.current,{scope,place});
+  if(scope==='city'&&place?.cityId&&place.cityName)
+    rememberArea(visit.current,{scope,place:{...place,cityId:place.cityId,cityName:place.cityName}});
+ },[visit,regional,legacyTotals,expired,scope,effectiveRegion]);
  const scopeLabel=!regional||scope==='global'?'GLOBAL':scope==='country'?(effectiveRegion?.countryName??'LAND'):effectiveRegion?.cityName??'STADT';
  const regionArgs=query?{p_scope:query.scope,p_country:query.scope==='global'?null:query.countryCode,p_city:query.scope==='city'?query.cityId:null}:null;
- const boardKey=JSON.stringify([userId??null,tab,metric,distance,revision,legacyTotals,regional?query:null]);
+ // A refresh replaces the results, but the rival is still a choice for
+ // this exact competition. Never carry a time, rank or portrait across reads.
+ const comparisonKey=JSON.stringify([userId??null,tab,metric,distance,legacyTotals,regional?query:null]);
+ const boardKey=JSON.stringify([comparisonKey,revision]);
  useEffect(()=>{
-  regionActive.current=true;
-  return()=>{regionActive.current=false;regionPending.current?.abort();};
- },[]);
+  const retire=()=>{regionActive.current=false;regionPending.current?.abort();};
+  regionActive.current=!sessionSignal?.aborted;
+  sessionSignal?.addEventListener('abort',retire,{once:true});
+  return()=>{sessionSignal?.removeEventListener('abort',retire);retire();};
+ },[sessionSignal]);
  const locateRegion=useCallback(async(automatic=false)=>{
-  if(regionPending.current)return;
+  if(!regionActive.current||regionPending.current)return;
   if(!navigator.geolocation){if(automatic)setAutoNeedsPermission(true);else setRegionMessage('Standort nicht verfügbar. Bitte manuell suchen.');return;}
   const controller=new AbortController();regionPending.current=controller;autoPending.current=automatic;
   setRegionBusy(true);setRegionMessage('');
@@ -183,7 +240,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  },[regional,autoRegion,scope,regionState.browsing,regionBusy,locateRegion]);
  // No location transmission without explicit lookup or automatic opt-in.
  const searchRegion=async()=>{
-  if(regionPending.current||regionInput.trim().length<2)return;
+  if(!regionActive.current||regionPending.current||regionInput.trim().length<2)return;
   const controller=new AbortController();regionPending.current=controller;
   setRegionBusy(true);setRegionMessage('');setRegionHits([]);
   try{
@@ -196,30 +253,55 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
   if(!autoPending.current)regionPending.current?.abort();
   setRegionOpen(false);setRegionHits([]);setRegionMessage('');
  },[]);
+ const closeOptions=()=>{
+  closeRegion();
+  if(regional&&!query)setScope(previousScope.current);
+  optionsDialog.current?.close();
+  optionsButton.current?.focus({preventScroll:true});
+ };
  useEffect(()=>{
-  if(!regionOpen)return;
-  const escape=(event:globalThis.KeyboardEvent)=>{if(event.key==='Escape'){event.preventDefault();closeRegion();}};
-  document.addEventListener('keydown',escape);
-  return()=>document.removeEventListener('keydown',escape);
- },[regionOpen,closeRegion]);
- const regionControls=regional?<div>
-  <div className="soc-tabs aero-glass" role="group" aria-label="Ranglistenregion">
-   {(['city','country','global'] as const).map((item,i)=><button key={item} type="button" aria-pressed={scope===item} className={scope===item?'is-active':''} onClick={()=>{if(autoPending.current)autoAttempted.current=false;regionPending.current?.abort();setScope(item);setRegionOpen(false);setRegionHits([]);setRegionMessage('');}}>{['STADT','LAND','GLOBAL'][i]}</button>)}
+  if(!regionOpen && optionsDialog.current?.open)regionButton.current?.focus({preventScroll:true});
+ },[regionOpen]);
+ const regionControls=regional?<div className="record-area">
+  <div className="record-segments" role="group" aria-label="Ranglistenregion">
+   {(['city','country','global'] as const).map((item,i)=><button key={item} type="button" aria-pressed={scope===item} onClick={()=>{
+     if(scope===item)return;
+     // Choosing a country can discard the city used when this dialog
+     // opened. Cancel an unfinished search back to the last valid list.
+     if(query)previousScope.current=scope;
+     if(autoPending.current)autoAttempted.current=false;
+     regionPending.current?.abort();
+     setScope(item);
+     setRegionOpen(!rankingQuery(regionState,item));
+     setRegionHits([]);setRegionMessage('');
+   }}>{['Stadt','Land','Global'][i]}</button>)}
   </div>
-  {scope!=='global'&&<div className="record-region">
-   <button className="aero-button" type="button" aria-expanded={regionOpen} onClick={()=>{if(regionOpen)closeRegion();else setRegionOpen(true);}}>{scopeLabel} · ORT WÄHLEN ›</button>
-   {autoRegion&&autoNeedsPermission&&<p className="text-xs text-white/70" role="status">Automatische Ortung nicht verfügbar. Über „Ort wählen“ und „Mein Standort“ erneut versuchen.</p>}
-   {regionOpen&&createPortal(<div role="dialog" aria-modal="true" aria-label="Ort auswählen" className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/75 p-4 normal-case not-italic tracking-normal" onClick={closeRegion}><div className="w-full max-w-sm max-h-[70dvh] overflow-y-auto overscroll-contain rounded-2xl border border-cyan-300/60 bg-[#101629] p-4 space-y-3 text-left text-sm text-white" onClick={e=>e.stopPropagation()}><div className="flex items-center justify-between"><strong>Ort auswählen</strong><button type="button" aria-label="Schließen" onClick={closeRegion}>✕</button></div>
-    <p className="text-xs text-white/70">Nur Anzeige. Deine Profilregion bleibt gleich.</p>
+  {scope!=='global'&&<>
+   <button ref={regionButton} className="record-place" type="button" aria-expanded={regionOpen}
+     onClick={()=>{if(regionOpen)closeRegion();else setRegionOpen(true);}}>
+    <MapPin size={18} aria-hidden/><span>{query&&<><bdi>{scopeLabel}</bdi> · </>}Ort wählen</span><ChevronDown size={18} aria-hidden/>
+   </button>
+   {autoRegion&&autoNeedsPermission&&<p role="status">Automatische Ortung nicht verfügbar. Über „Ort wählen“ und „Mein Standort“ erneut versuchen.</p>}
+   {regionOpen&&<div className="record-search">
+    <p>Nur Anzeige. Deine Profilregion bleibt gleich.</p>
     <label htmlFor="legends-region-search">{scope==='country'?'Land suchen':'Stadt suchen'}</label>
-    <div className="flex gap-2"><input id="legends-region-search" className="min-w-0 flex-1 bg-black/30 text-white text-base" value={regionInput} maxLength={100} disabled={regionBusy} onChange={e=>{setRegionInput(e.target.value);setRegionHits([]);setRegionMessage('');}} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();if(!regionBusy)void searchRegion();}}}/><button type="button" disabled={regionBusy||regionInput.trim().length<2} onClick={()=>void searchRegion()}>SUCHEN</button></div>
-    <button type="button" disabled={regionBusy} onClick={()=>void locateRegion()}>MEIN STANDORT</button>
-    <label className="flex items-center gap-2"><input type="checkbox" checked={autoRegion} onChange={e=>changeAutoRegion(e.target.checked)}/> Standort beim Öffnen automatisch erkennen</label>
-    <p>Photon / © OpenStreetMap-Mitwirkende. Bei Standortabfrage werden gerundete Koordinaten an Photon übertragen. Automatisch nur mit deiner Zustimmung und erteilter Standortberechtigung. Die Einstellung gilt für dieses Gerät.</p>
-    {regionHits.map(({region,context})=><button className="block w-full min-w-0 rounded-lg border border-cyan-300/30 px-3 py-2 text-left [overflow-wrap:anywhere]" key={region.countryCode+':'+(region.cityId??'country')} type="button" disabled={regionBusy} onClick={()=>{setRegionState(prev=>browseRankingRegion(prev,region));setScope(region.cityId?'city':'country');setRegionOpen(false);setRegionHits([]);}}>{region.cityName?region.cityName+' · ':''}{region.countryName}{context?' · '+context:''}</button>)}
-    {regionBusy&&<p role="status">LÄDT …</p>}{regionMessage&&<p role="status">{regionMessage}</p>}
-   </div></div>,document.body)}
-  </div>}
+    <div className="record-search-input">
+     <input id="legends-region-search" value={regionInput} maxLength={100} readOnly={regionBusy}
+       onChange={e=>{setRegionInput(e.target.value);setRegionHits([]);setRegionMessage('');}}
+       onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();if(!regionBusy)void searchRegion();}}}/>
+     <button type="button" disabled={regionBusy||regionInput.trim().length<2} onClick={()=>void searchRegion()}>Suchen</button>
+    </div>
+    {regionBusy&&<p role="status">Suche läuft …</p>}{regionMessage&&<p role="status">{regionMessage}</p>}
+    {regionHits.map(({region,context})=><button className="record-hit" key={region.countryCode+':'+(region.cityId??'country')}
+      type="button" disabled={regionBusy} onClick={()=>{
+        setRegionState(prev=>browseRankingRegion(prev,region));setScope(region.cityId?'city':'country');
+        setRegionOpen(false);setRegionHits([]);
+      }}><bdi>{region.cityName?region.cityName+' · ':''}{region.countryName}{context?' · '+context:''}</bdi></button>)}
+    <button type="button" disabled={regionBusy} onClick={()=>void locateRegion()}>Mein Standort</button>
+    {autoRegionKey&&<label className="record-auto"><input type="checkbox" checked={autoRegion} onChange={e=>changeAutoRegion(e.target.checked)}/> Standort beim Öffnen automatisch erkennen</label>}
+    <p>Suchtext oder gerundeter Standort an Photon · © OpenStreetMap-Mitwirkende. {autoRegionKey?'Nur für dieses Konto auf diesem Gerät und mit Standortberechtigung.':'Standort nur auf Anfrage.'}</p>
+   </div>}
+  </>}
  </div>:null;
  const consentKey=JSON.stringify([userId??null,revision]);
  const currentBoard=currentLeaderboardSnapshot(board,boardKey);
@@ -233,8 +315,19 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  const rivals=useMemo(()=>summarizeRivals(history.races),[history.races]);
  const finished=useMemo(()=>history.races.filter(r=>r.completed&&!r.archivedPersonal&&r.outcome!=='pending').slice(0,5),[history.races]);
  const currentName=displayName?.trim()||'DU';
- const refresh=useCallback(()=>setRevision(n=>n+1),[]);
+ const refresh=useCallback(()=>{suspend(false);setRevision(n=>n+1);},[suspend]);
  const resetScroll=()=>{if(contentRef.current)contentRef.current.scrollTop=0;};
+ useEffect(()=>{resetScroll();},[comparisonKey]);
+
+ const chosen=selected?.key===comparisonKey && selected.session===sessionSignal ? selected.id : undefined;
+ useEffect(()=>{
+  if(!selected)return;
+  if(chosen===undefined){setSelected(undefined);return;}
+  // The new comparison may replace the unavailable message in this commit.
+  const comparison=contentRef.current?.querySelector<HTMLElement>('.soc-match');
+  comparison?.focus({preventScroll:true});
+  comparison?.scrollIntoView({block:'start'});
+ },[selected,chosen]);
 
  useEffect(()=>{
   if(tab==='rivals'||skipBoard){setBoard(null);return;}
@@ -245,6 +338,15 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
    try {
     const pending=userId && pendingConsentWrite(sessionSignal);
     if(pending){await pending;if(!active||sessionSignal?.aborted)return;}
+    if(podiumEnabled && !legacyTotals && tab==='records' && metric==='times'){
+     const standings=await sprintPages(supabase,portraitOwner??undefined,distance,controller.signal,
+       regional && regionArgs ? regionArgs : undefined,portraitOwner ? sessionSignal : undefined);
+     if(!active || (portraitOwner && sessionSignal?.aborted)) return;
+     const scopeKey=regional && query?.scope!=='global'?JSON.stringify(regionArgs):'global';
+     const changes=rankingMovement(standings,distance,portraitOwner??undefined,sessionSignal,false,scopeKey);
+     setBoard({key:boardKey,rows:[],error:null,standings,changes});
+     return;
+    }
     if(tab==='ladder'&&eloEnabled){
      const response=await withRequestDeadline(signal=>(regional?supabase.rpc('list_beta_runnit_regional_elo',{p_limit:10,...regionArgs}):supabase.rpc('list_beta_runnit_elo',{p_limit:10})).abortSignal(signal),15000,controller.signal);
      if(!active)return;
@@ -254,13 +356,27 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
       if(!Number.isSafeInteger(r.rating)||!Number.isSafeInteger(r.upset_wins)||r.upset_wins<0||r.upset_wins>r.wins_count)throw new Error('Invalid ELO row');
       return {rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.rating,races_count:r.races_count,wins_count:r.wins_count,upset_wins:r.upset_wins};
      });
-     if(active)setBoard({key:boardKey,rows:normalized.sort((a,b)=>a.rank_position-b.rank_position),error:null});
+     normalized.sort((a,b)=>a.rank_position-b.rank_position);
+     if(normalized.some((row,i)=>i>0&&row.value>normalized[i-1].value))throw new Error('Invalid ELO order');
+     const changes=recordMovement(normalized,'elo',regional?regionArgs:undefined,userId,sessionSignal);
+     setBoard({key:boardKey,rows:normalized,error:null,changes});
+     return;
+    }
+    // The reviewed paging contract includes the five distance-independent
+    // categories. Keep ELO, the legacy scores and unmodified servers separate.
+    const category=tab==='ladder'?'wins':metric;
+    if(podiumEnabled && !legacyTotals && category!=='times'){
+     const records=await recordPages(supabase,category,controller.signal,
+       regional && regionArgs ? regionArgs : undefined,portraitOwner ? sessionSignal : undefined);
+     if(!active || (portraitOwner && sessionSignal?.aborted))return;
+     const changes=recordMovement(records,category,regional?regionArgs:undefined,userId,sessionSignal,true);
+     setBoard({key:boardKey,rows:records,error:null,complete:true,changes});
      return;
     }
     // 951 breaks ties using mixed historic totals. Read one more result
     // to compare the cutoff without granting the eleventh runner a place.
     const lookAhead=regional&&legacyTotals&&metric==='times';
-    const recordLimit=regional?(lookAhead?11:10):100;
+    const recordLimit=lookAhead?11:100;
     // The distance parameter is required even for cross-distance metrics.
     const response=await withRequestDeadline(signal=>(tab==='ladder'
      ?supabase.rpc('list_beta_duel_leaderboard',{p_target_distance_m:null,p_limit:100})
@@ -283,8 +399,17 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
         return true;
       }).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.metric_value!,races_count:r.races_count,wins_count:r.wins_count}));
     normalized.sort((a,b)=>a.rank_position-b.rank_position);
-    if(lookAhead&&normalized.some((row,i)=>i>0&&row.value<normalized[i-1].value))throw new Error('Invalid regional order');
-    if(active)setBoard({key:boardKey,rows:normalized,error:null});
+    // The server assigns places, including tie-breaks. Check the same
+    // ordering as the paged lists before displaying medals or rank changes.
+    const fastest=tab==='records'&&metric==='times';
+    if(normalized.some((row,i)=>i>0&&(fastest
+      ? row.value<normalized[i-1].value : row.value>normalized[i-1].value)))
+      throw new Error(regional?'Invalid regional order':'Invalid leaderboard order');
+    // Legacy times can be ambiguous at the cutoff or on a tie.
+    const competition=tab==='ladder'?'ladder':metric==='times'?distance:metric;
+    const changes=legacyTotals?undefined:recordMovement(normalized,competition,
+      regional?regionArgs:undefined,userId,sessionSignal);
+    setBoard({key:boardKey,rows:normalized,error:null,changes});
    }catch{if(active)setBoard({key:boardKey,rows:[],error:'Wertung konnte nicht geladen werden.'});}
   }
   void load();return()=>{active=false;controller.abort();};
@@ -305,7 +430,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
   return()=>{active=false;controller.abort();};
  },[userId,consentKey,sessionSignal]);
  useEffect(()=>{
-  return subscribeVisibleRefresh(refresh, window, document);
+  return subscribeVisibleRefresh(refresh, window, document, {pageRestore:true,onSuspend:()=>suspend(true)});
  },[userId,refresh]);
 
  const selectTab=(next:PageTab)=>{
@@ -319,27 +444,75 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
  };
  const rival=rivals[0];
  const ownLadderRow=tab==='ladder'&&userId&&consent===true?rows.find(r=>r.user_id===userId):undefined;
+ // A personal result can fall outside the loaded field. Never substitute a public position for a tied time
+ // or an ambiguous last place on the legacy server.
+ const own=tab!=='rivals'&&!skipBoard&&!currentBoard?.standings&&!error&&userId
+   ?rows.find(row=>row.user_id===userId):undefined;
+ const timeBoard=tab==='records'&&metric==='times';
+ const ambiguous=own&&legacyTotals&&timeBoard&&(
+   rows.some(row=>row!==own&&row.value===own.value) ||
+   (own.rank_position>10&&(regional||own.rank_position===100)));
+ const fieldLimit=currentBoard?.complete?undefined:legacyTotals||(tab==='ladder'&&eloEnabled)?10:100;
+ const speedDigits=useMemo(()=>tab==='records'&&metric==='speed'?recordSpeedPrecision(rows):1,[tab,metric,rows]);
+ const ownResult=own&&!ambiguous?(tab==='ladder'
+   ? String(own.value)+(eloEnabled?' ELO':' '+(own.value===1?'Sieg':'Siege'))
+   :metric==='times'?boardClock(rows.map(row=>({ms:row.value})))(own.value):valueText(own.value,metric,speedDigits)):undefined;
  const back='/leaderboard?distance='+distance;
  const historyScope='Private Bilanz aus bis zu 150 geladenen Verlaufseinträgen.';
  const historyNotice=history.loading?<p role="status">Duelle laden …</p>:history.error?
    <div role="alert">{history.error}<button className="aero-button" onClick={history.refresh} type="button">Erneut laden</button></div>:null;
- return <Screen title="Street Rankings" scene="standings" className="account-records" back={back}
+ const hasFilters=tab==='records'||regional;
+ const category=tab==='ladder'?'ELO':metricLabel(metric)+(metric==='times'?' · '+distance+' m':'');
+ const area=scopeLabel==='GLOBAL'?'Global':scopeLabel;
+ const filterName='Filter · '+category+' · '+area;
+ return <Screen title="Street Rankings" scene="standings" className={currentBoard?.standings?'account-records account-rankings':'account-records'} back={back}
    caption={tab==='rivals'
     ? <span className="ranking-period"><Users size={16} aria-hidden/>Duellbilanz</span>
-    : <Link to={back}><Swords size={16} aria-hidden/>Zeitvergleich</Link>}>
+    : <>
+      {hasFilters&&<button ref={optionsButton} type="button" className="record-filter"
+        aria-haspopup="dialog" aria-label={filterName} onClick={()=>{
+          previousScope.current=scope;
+          setRegionOpen(regional&&!query);
+          optionsDialog.current?.showModal();
+        }}>
+        <SlidersHorizontal size={18} aria-hidden/>
+        <span><strong>{category}</strong><span>Filter · <bdi>{area}</bdi></span></span>
+        <ChevronDown size={17} aria-hidden/>
+      </button>}
+      {!hasFilters&&!personalOnly&&<span className="ranking-period">{eloEnabled?'ELO':'Duellsiege'}</span>}
+      <Link to={back} aria-label="Zeitvergleich" title="Zeitvergleich"><Swords size={19} aria-hidden/>{!hasFilters&&'Zeitvergleich'}</Link>
+    </>}>
    <nav className="soc-tabs aero-glass record-tabs" role="tablist" aria-label="Ranglistenbereiche">
     {tabs.map(({id,label,Icon},i)=><button key={id} role="tab" id={'competition-tab-'+id}
       type="button" aria-selected={tab===id} aria-controls="competition-panel" tabIndex={tab===id?0:-1}
       onClick={()=>selectTab(id)} onKeyDown={e=>onKey(e,i)}><Icon size={17} aria-hidden/><span>{legacyTotals&&id==='ladder'?'Bilanz':label}</span></button>)}
    </nav>
-   {tab==='records'&&!legacyTotals&&<label className="aero-glass record-picker">
-    <span>Kategorie</span>
-    <select value={metric} onChange={e=>{
-      const next=metrics.find(item=>item.id===e.target.value);
-      if(next){setMetric(next.id);resetScroll();}
-    }}>{metrics.map(({id,label})=><option key={id} value={id}>{label}</option>)}</select>
-   </label>}
-   <div ref={contentRef} className="soc-results" role="tabpanel" tabIndex={0} id="competition-panel" aria-labelledby={'competition-tab-'+tab}>
+   {hasFilters&&typeof document!=='undefined'&&createPortal(<dialog className="record-options" ref={optionsDialog}
+     aria-labelledby="record-options-title" onCancel={event=>{event.preventDefault();closeOptions();}}
+     onClick={event=>{if(event.target===event.currentTarget)closeOptions();}}>
+    <div className="record-sheet">
+     <header><h2 id="record-options-title">Rangliste filtern</h2>
+      <button type="button" aria-label="Schließen" onClick={closeOptions}><X size={21} aria-hidden/></button>
+     </header>
+     {tab==='records'&&!legacyTotals&&<label className="record-picker">
+      <span>Kategorie</span>
+      <select value={metric} onChange={e=>{
+        const next=metrics.find(item=>item.id===e.target.value);
+        if(next)setMetric(next.id);
+      }}>{metrics.map(({id,label})=><option key={id} value={id}>{label}</option>)}</select>
+     </label>}
+     {tab==='records'&&metric==='times'&&<div className="record-segments" role="group" aria-label="Renndistanz">
+       {SPRINT_DISTANCES.map(d=><button key={d} type="button" aria-pressed={distance===d}
+        onClick={()=>{if(d!==distance)navigate(recordPath(tab,d),{replace:true});}}>{d} m</button>)}
+     </div>}
+     {regionControls}
+     <button className="record-done" type="button" disabled={regional&&!query} onClick={closeOptions}>
+      <Check size={18} aria-hidden/>Ergebnisse anzeigen
+     </button>
+    </div>
+   </dialog>,document.body)}
+   <RankingPanel panel={contentRef} ranked={!!(currentBoard?.standings?.scores.length || rows.length)}
+     role="tabpanel" tabIndex={0} id="competition-panel" aria-labelledby={'competition-tab-'+tab}>
     {tab==='rivals'?<>
      {!userId?<section className="aero-glass">
        <p>Melde dich an, um deine Rivalen und eure Duellbilanz zu sehen.</p>
@@ -374,8 +547,7 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
        </section>}
       </>}
     </>:tab==='ladder'?<>
-     {regionControls}
-     {!personalOnly&&<Board title={eloEnabled?'ELO':'Duellsiege'} rows={rows} metric="wins" userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
+     {!personalOnly&&<Board changes={currentBoard?.changes} limit={fieldLimit} title={eloEnabled?'ELO':'Duellsiege'} rows={rows} metric="wins" userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
      <aside className="aero-glass record-personal" aria-label="Deine Wettkampfbilanz">
       {userId?<><strong>Dein Verlauf · <bdi>{currentName}</bdi></strong>
        {historyNotice??(history.totals.completedDuels>0 ? <>
@@ -389,21 +561,24 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
       </>:<Link className="aero-button" to={destinations.login}>Für deine Bilanz anmelden</Link>}
      </aside>
     </>:<>
-     {regionControls}
-     {metric==='times'&&<div className="soc-tabs aero-glass" role="group" aria-label="Renndistanz">
-       {SPRINT_DISTANCES.map(d=><button key={d} type="button" aria-pressed={distance===d}
-        onClick={()=>{if(d!==distance)navigate(recordPath(tab,d),{replace:true});resetScroll();}}>{d} m</button>)}
-     </div>}
      {skipBoard ? <div className="aero-glass soc-league">
        <p role="status">Die 60-m-Rangliste wartet auf die Bestätigung des Servers.</p>
        <Link className="aero-button" to="/leaderboard?distance=60">60 m · Serverstatus</Link>
        <Link className="aero-cta" to="/races?distance=60&mode=solo">Zum 60-m-Training</Link>
-     </div> : <Board showTotals={!legacyTotals} regional={regional} title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
-      rows={rows} metric={metric} userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
+     </div> : currentBoard?.standings ? <RankedResults key={boardKey} board={currentBoard.standings}
+       region={scopeLabel} distance={distance} signedIn={!!userId} changes={currentBoard.changes}
+       regionArgs={regional&&regionArgs?regionArgs:undefined} suspended={suspended} sessionSignal={portraitOwner?sessionSignal:undefined}
+       chosen={chosen} returnOrigin={chosen?selected?.origin:undefined}
+       compare={(id,origin)=>setSelected({key:comparisonKey,session:sessionSignal,id,origin})}
+       closeComparison={()=>setSelected(undefined)}/>
+       : <Board changes={currentBoard?.changes} limit={fieldLimit} showTotals={!legacyTotals} regional={regional} title={metricLabel(metric)+(metric==='times'?' · '+distance+' m':'')}
+      rows={rows} metric={metric} speedDigits={speedDigits} userId={userId} portraitOwner={portraitOwner} loading={loading} error={error} refresh={refresh} scopeLabel={scopeLabel}/>}
     </>}
-    {personalOnly ? null : tab==='rivals'
+    {personalOnly || currentBoard?.standings ? null : tab==='rivals'
      ? userId&&!historyNotice&&<p className="soc-note">{historyScope}</p>
-     : <p className="soc-note">Öffentliche Rangliste aus freigegebenen 1v1-Ergebnissen. Beta · Noch nicht manipulationssicher.</p>}
-   </div>
+     : <p className="soc-note">{fieldLimit!==undefined&&rows.length>=fieldLimit&&<>Top {fieldLimit} · </>}Öffentliche Rangliste aus freigegebenen 1v1-Ergebnissen. Beta · Noch nicht manipulationssicher.</p>}
+    {own&&ownResult&&<PersonalPlace rank={own.rank_position} name={own.username} result={ownResult}
+      userId={portraitOwner||undefined} delta={currentBoard?.changes?.get(own.user_id)} jump={fieldLimit===undefined||own.rank_position<=fieldLimit}/>}
+   </RankingPanel>
  </Screen>;
 }

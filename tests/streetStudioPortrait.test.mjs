@@ -6,7 +6,7 @@ import {cityLooks} from '../src/street/city/looks.ts'
 import {choices,initialLook,catalogueKey} from '../src/street/motion/settings.ts'
 import {paint,preparePortrait,preparePortraits} from '../src/street/motion/studio/garments.ts'
 
-test('exports require both sheets, retry only the failing one and select all 36 face and skin tiles',async t=>{
+test('legacy exports keep all nine cuts inside the original 36 face and skin tiles',async t=>{
   assert.equal(await preparePortraits(),false)
   const requests=[]
   let mode='broken'
@@ -36,7 +36,7 @@ test('exports require both sheets, retry only the failing one and select all 36 
     drawImage(image,...args){draws.push([image.src,...args])}}
   for(const model of choices.model.keys())for(const face of choices.face.keys())for(const skin of choices.skin.keys()){
     paint(ctx,{...initialLook,model,face,skin},undefined,'head')
-    assert.deepEqual(draws.splice(0),[[paths[model],320*(skin%3),640*face+320*Math.floor(skin/3),320,320,96,160,320,320]])
+    assert.deepEqual(draws.splice(0),[[paths[model],320*(skin%3),640*[0,1,2,1,2,0,1,2,0][face]+320*Math.floor(skin/3),320,320,96,160,320,320]])
   }
 })
 

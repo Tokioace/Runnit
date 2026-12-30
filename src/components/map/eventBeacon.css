@@ -1,0 +1,112 @@
+/* The shell is 42 × 44 and anchored at its bottom centre. Leave MapLibre's
+   projection and the button's inline zoom scale alone. */
+.runnit-map-arcade .runnit-gl-marker.runnit-gl-run.event-beacon:not(.is-run-group) {
+  position:absolute; bottom:0; left:-1px; width:44px; height:58px;
+  padding:0; border:0; border-radius:50% 50% 40% 40%;
+  background:none; box-shadow:none; overflow:visible; transform:none;
+  --beacon-light:#ff72ed;
+}
+.runnit-map-arcade .runnit-gl-marker.runnit-gl-run.event-beacon.is-own {
+  --beacon-light:#efff79;
+}
+/* Invert only the hit area's zoom, around the centre of the flag. Inherit
+   pointer-events so the transparent part of the map crossfade stays inert. */
+.event-beacon::before {
+  content:""; position:absolute; left:0; bottom:16px; width:44px; height:44px;
+  pointer-events:inherit; transform:scale(calc(1 / var(--event-zoom, 1)));
+}
+.event-beacon.is-run-group::before {
+  left:calc(50% - 22px); bottom:calc(50% - 22px);
+}
+.runnit-map-arcade .runnit-gl-marker.event-beacon::after,
+.event-beacon:is(.is-run-group,[data-group-count]:not([data-group-count="0"],[data-group-count="1"])) > .event-beacon-light {
+  display:none;
+}
+.event-beacon:focus-visible {
+  outline:3px solid #fff; outline-offset:3px;
+}
+
+/* A fixed pool of light at exactly the projected street coordinate. */
+.event-beacon-light {
+  position:absolute; left:2px; bottom:-6px; width:40px; height:12px;
+  pointer-events:none; border-radius:50%;
+  background:radial-gradient(ellipse,#fff 10%,#b4ffff 18%,#05aafa 28%,#004480cc 46%,#56efffc9 54%,#fff 61%,#008ddbd6 70%,transparent 71%);
+  box-shadow:0 2px 4px #00254788, 0 0 11px #4bdcff;
+}
+.event-beacon-light::before, .event-beacon-light::after {
+  content:""; position:absolute;
+}
+/* The white core stays put as the translucent outer ring breathes. */
+.event-beacon-light::before {
+  inset:auto 5px 50%; height:33px;
+  clip-path:polygon(0 0,100% 0,59% 100%,41% 100%);
+  background:linear-gradient(90deg,transparent 4%,#00c4ffab 24%,#83f5ff 40%,white 48% 52%,#abfdff 60%,#00a4ffb8 76%,transparent 96%);
+}
+.event-beacon-light::after {
+  inset:-2px -5px; border:1px solid #d5ffff; border-radius:50%;
+  box-shadow:0 0 4px #0ebfff, inset 0 0 3px #1598ff;
+}
+
+/* Chrome and glass around the existing chequered flag. The rim follows
+   the legend, magenta for open races and lime for the host's own flag. */
+.event-beacon-lens {
+  position:absolute; left:0; bottom:24px; width:40px; height:40px;
+  display:grid; place-items:center; box-sizing:border-box;
+  border:2px solid transparent; border-radius:50%;
+  background:
+    radial-gradient(ellipse 66% 40% at 40% 0%,#fff 0%,#bcefffad 44%,transparent 90%) padding-box,
+    linear-gradient(166deg,#1dd7ff 4%,#0367ac 34%,#022855 64%,#007dc5 90%,#8dfff5) padding-box,
+    conic-gradient(from 25deg,#fff,#bffffa 11%,#4186b9 21%,#fff 31%,#89a4dc 49%,#e0fffd 61%,#498eca 74%,white 91%) border-box;
+  box-shadow:0 0 0 1px #004a82, 0 2px 6px #00285c99, 0 0 14px #51deff, inset 0 0 0 2px var(--runnit-pin);
+}
+.event-beacon-lens::before, .event-beacon-lens::after {
+  content:""; position:absolute; pointer-events:none;
+}
+/* A tilted ribbon with a sunlit leading edge crossing the lower rim. */
+.event-beacon-lens::before {
+  inset:10px -9px 3px; border-radius:50%; transform:rotate(-25deg);
+  border:solid transparent; border-width:0 2px 3px 1px;
+  border-bottom-color:var(--beacon-light); border-right-color:var(--runnit-pin);
+  box-shadow:0 2px var(--runnit-pin), 0 3px 3px #00214aa8;
+}
+.event-beacon-lens::after {
+  top:4px; left:6px; width:12px; height:4px; transform:rotate(-25deg);
+  background:linear-gradient(90deg,#fff,transparent); border-radius:50%;
+}
+.runnit-map-arcade .runnit-gl-run.event-beacon .event-beacon-lens .runnit-gl-marker-glyph {
+  width:26px; height:26px; transform:translate(1px,-1px) skewX(-10deg);
+  color:#fff; filter:drop-shadow(0 1px 1px #00133e);
+}
+.event-beacon.is-own .event-beacon-lens .runnit-gl-marker-glyph path[fill] {
+  fill:#ddff3a;
+}
+.event-beacon:active .event-beacon-lens { transform:scale(.92) }
+.event-beacon.is-approaching .event-beacon-lens { transform:translateY(-3px) scale(1.12) }
+.event-beacon.is-approaching .event-beacon-light::after { border-color:var(--beacon-light) }
+.event-beacon.is-viewing:not(.is-run-group)::before { left:-5px; bottom:16px; width:54px; height:54px }
+.event-beacon.is-viewing .event-beacon-lens {
+  transform:translateY(-5px) scale(1.3);
+  box-shadow:0 0 0 1px #005084, 0 0 0 2px #fff, 0 0 10px 4px var(--runnit-pin),
+    0 0 22px 4px #55faff, inset 0 0 0 3px var(--runnit-pin);
+}
+.event-beacon.is-viewing .event-beacon-light::before {
+  inset:auto -6px 50%; height:43px;
+}
+.event-beacon.is-viewing .event-beacon-light::after {
+  inset:-6px -17px; border:2px solid var(--runnit-pin);
+  box-shadow:0 0 0 1px #fff, 0 0 3px 2px #0099ff, 0 0 12px 4px #40edff,
+    inset 0 0 4px #fff, inset 0 0 0 3px #08bbfea6;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .event-beacon-lens { transition:transform 240ms ease-out }
+  .event-beacon:not(.is-viewing) .event-beacon-light::after {
+    animation:event-beacon-wave 2.8s ease-in-out infinite;
+  }
+  .event-beacon.is-approaching:not(.is-viewing) .event-beacon-light::after {
+    animation-duration:1s;
+  }
+}
+@keyframes event-beacon-wave {
+  0%, 100% { transform:scale(.86); opacity:.92 }
+  50% { transform:scale(1.16); opacity:.36 }
+}

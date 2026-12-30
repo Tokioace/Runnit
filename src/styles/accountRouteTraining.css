@@ -174,51 +174,62 @@
   }
 }
 
-/* Finding A is a bearing, not a street map. Keep both labels upright
-   and give the dial the space between the readout and the stop controls. */
-.rt-run.account-training[data-phase=waiting] {min-height:var(--rt-safe-height)}
-.rt-run.account-training .rt-pregame.rt-start-guide {
-  grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(175px,1fr) auto;
-  min-height:0;flex:1 0 auto;align-items:stretch;text-align:center;padding:12px;gap:6px;
-  background:
-    linear-gradient(160deg,#b6f3ff3d,transparent 24%,transparent 78%,#2bcbff30),
-    linear-gradient(90deg,#9eeaff0d 1px,transparent 1px) center/26px 26px,
-    linear-gradient(#9eeaff0d 1px,transparent 1px) center/26px 26px,
-    radial-gradient(ellipse at 50% 52%,#0a86ba,#033669 56%,#001932);
+.rt-run.account-training[data-phase=waiting] {gap:9px}
+.rt-start-guide {min-width:0;display:grid;grid-template-columns:minmax(0,1fr)}
+.rt-page .rt-start-guide .rt-view {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr;align-items:stretch}
+.rt-page .rt-start-guide .rt-map {height:100%;min-height:202px;container-type:size}
+.rt-start-field {position:absolute;inset:0;pointer-events:none;z-index:2}
+.rt-start-field[data-sketch] {
+  background:linear-gradient(90deg,#83ffff19 1px,transparent 1px) center/30px 30px,
+   linear-gradient(#83ffff19 1px,transparent 1px) center/30px 30px,
+   radial-gradient(ellipse at 42% 60%,#0b7fa0,#012951);
 }
-.rt-run.account-training .rt-pregame.rt-start-pending {
-  display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:146px;
+.rt-start-runner {position:absolute;display:block;width:0;height:0}
+.rt-start-runner .map-athlete,.rt-start-runner>svg {width:clamp(78px,32cqh,130px)}
+.rt-start-runner>svg {position:absolute;transform:translate(-50%,-95%);height:clamp(78px,32cqh,130px)}
+.rt-start-guide .rt-start-pin {
+  position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);pointer-events:auto;
+  width:54px;height:54px;border-radius:50%;border:2px solid #eeffff;
+  box-shadow:inset 0 0 10px #43efff,0 3px 8px #00204088,0 0 0 2px #004d77;
+  background:linear-gradient(170deg,#7ce8ff,#095e99 44%,#00254d 49%,#048cb7);
+  color:white;font:italic 950 1.85rem/1 var(--aero-font);opacity:1;filter:none;padding:0;
 }
-.rt-start-pending svg {color:var(--aero-cyan)}
-.rt-start-guide .rt-start-info .rt-brief-title {
-  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 12px;
+.rt-start-guide .rt-start-pin:enabled {
+  background:linear-gradient(170deg,#fcffdb,#caff19 46%,#91ed00 50%,#dfff49);
+  box-shadow:inset 0 0 8px white,0 0 0 3px #003d52,0 0 14px 6px #ceff00;
+  color:#032347;cursor:pointer;
 }
-.rt-start-info .rt-brief-title strong {font-size:clamp(1.9rem,9vw,2.7rem);font-variant-numeric:tabular-nums}
-.rt-start-guide span {font-size:.87rem;font-weight:650;color:#d4f7ff}
-.rt-start-info b {
-  display:block;margin-top:6px;font:italic 900 clamp(1.15rem,5.7vw,1.65rem)/1.16 var(--aero-font);
-  color:var(--aero-lime);text-shadow:0 2px 3px #00132f;
+.rt-start-pin:enabled::before {
+  content:"";position:absolute;inset:-9px;border-radius:50%;
+  border:3px solid transparent;border-top-color:white;border-bottom-color:#eeff62;
+  animation:rt-orbit 1.6s linear infinite;
 }
-.rt-start-face {position:relative}
-.rt-start-dial {position:absolute;inset:0;width:100%;height:100%;font-family:var(--aero-font);font-weight:900;text-anchor:middle}
-.rt-start-options {display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:center;align-items:center;min-height:44px}
-.rt-start-options span:first-child:not(:only-child) {color:white;font-weight:850}
-.rt-start-options .aero-button {width:auto;min-height:44px;padding:6px 11px;font-size:.95rem;gap:6px}
-@media (max-height:700px) {
-  .rt-run.account-training .rt-pregame.rt-start-guide {padding:7px;gap:3px}
-  .rt-start-info b {margin-top:3px}
-  .rt-run.account-training[data-phase=waiting]>.rt-venue {min-height:52px}
+.rt-start-pin:enabled span {animation:rt-turn 2.8s ease-in-out infinite}
+@keyframes rt-orbit {to{transform:rotate(360deg)}}
+@keyframes rt-turn {0%,65%{transform:rotateY(0)}100%{transform:rotateY(360deg)}}
+@media (prefers-reduced-motion:reduce) {.rt-start-pin:enabled:is(button)::before,.rt-start-pin:enabled span {animation:none}}
+.rt-start-distance {
+  position:absolute;left:10px;bottom:32px;display:grid;gap:3px;padding:8px 13px;
+  color:var(--aero-lime);font:italic 900 1.35rem/1 var(--aero-font);
+  background:linear-gradient(155deg,#145d83ee,#00264cf5 65%);box-shadow:var(--aero-rim);border-radius:16px;
 }
-@media (min-width:540px) and (max-height:520px) and (orientation:landscape) {
-  .rt-run.account-training .rt-pregame.rt-start-guide {
-    grid-area:1/1/3/2;height:auto;align-self:stretch;grid-template-rows:auto minmax(146px,1fr);
-  }
-  .rt-run.account-training[data-phase=waiting] {grid-template-rows:auto 1fr}
-  .rt-run.account-training[data-phase=waiting]>.rt-venue {grid-area:1/2}
-  .rt-run.account-training[data-phase=waiting]>.st-box {grid-area:2/2}
-  .rt-start-guide .rt-start-info .rt-brief-title {gap:4px 8px}
-  .rt-start-info .rt-brief-title strong {font-size:1.55rem}
-  .rt-start-info b {font-size:1.12rem}
-  .rt-start-options span {font-size:.8rem}
-  .rt-start-options .aero-button {font-size:.86rem}
+.rt-start-distance small {font-size:.77rem;color:white}
+.rt-start-lobby {display:grid;gap:8px}
+.rt-lobby-heading {display:flex;align-items:center;gap:7px;color:var(--aero-lime)}
+.rt-lobby-heading h2 {font:italic 900 1.4rem/1 var(--aero-font);color:white}
+.rt-lobby-heading strong {margin-left:auto}
+.account-training[data-phase=waiting] .rt-gps b {font-size:1rem}
+.account-training[data-phase=waiting]>.st-box {gap:8px;padding:12px}
+.account-training[data-phase=waiting] .rt-stop {min-height:44px}
+@media (max-height:680px) {
+  .rt-start-guide .rt-retry {font-size:.75rem}
+  .rt-start-distance {font-size:1rem;padding:6px 9px;bottom:28px}
+  .rt-run.account-training[data-phase=waiting] {gap:5px}
+  .account-training[data-phase=waiting]>.st-box,.rt-start-lobby {gap:4px;padding:6px}
+  .rt-start-lobby :is(.aero-cta,.aero-button) {min-height:44px;padding:5px}
+}
+.rt-start-center {
+  position:absolute;right:9px;bottom:7px;min-height:44px;padding-inline:12px;pointer-events:auto;
+  border-radius:20px;box-shadow:var(--aero-rim);background:#002748f5;color:var(--aero-lime);
+  font:italic 850 .93rem var(--aero-font);
 }

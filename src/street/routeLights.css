@@ -1,0 +1,24 @@
+.rt-route-lights {
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+  pointer-events:none;
+  user-select:none;
+}
+.rt-route-lights > svg {display:block;width:100%;height:100%;pointer-events:none}
+
+/* The inner glint leads the wider pulse by 13 px. One 84 px repeat
+   travels in the order of the actual course points, A to B. */
+.rt-route-lights .rt-course-flow {display:none}
+@media (prefers-reduced-motion:no-preference) {
+  .rt-route-lights .rt-course-flow {display:inline}
+  .rt-route-lights .rt-course-flow path {
+    --lead:0px;
+    animation:rt-route-light-run 2.4s linear infinite;
+  }
+  .rt-route-lights .rt-course-flow path:last-child {--lead:-13px}
+}
+@keyframes rt-route-light-run {
+  from {stroke-dashoffset:var(--lead)}
+  to {stroke-dashoffset:calc(var(--lead) - 84px)}
+}

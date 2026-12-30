@@ -12,21 +12,96 @@
 }
 .account-rankings .ranking-tools a:active { background:var(--aero-press); color:var(--aero-navy); }
 .account-rankings .ranking-tools a:first-child svg { color:#ffe75f; }
-.account-rankings .ranking-rival {
-  display:flex;
-  align-items:center;
-  justify-content:end;
-  min-width:0;
-  text-align:right;
-  gap:6px;
-  text-shadow:0 2px 3px #011330;
-  font:italic 780 clamp(.89rem,4vw,1.12rem)/1.16 var(--aero-font);
-}
-.account-rankings .ranking-rival > span:first-child { min-width:0; }
 .account-rankings .soc-grow b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .account-rankings .soc-line strong { white-space:nowrap; }
-@container standings (max-width:350px) {
-  .account-rankings .ranking-rival { gap:3px; font-size:.9rem; }
+
+/* A split finish line above a separate action strip. Only the two account
+   standings views use this comparison, including the regional board. */
+.soc .soc-match.ranking-match {
+  padding:0;
+  gap:0;
+  grid-template-columns:minmax(0,1fr);
+  border:1px solid #a3edff;
+  border-radius:21px 10px;
+  background:linear-gradient(112deg,#08527f,#01254d 27%,#001737 68%,#07346e);
+  box-shadow:inset 0 1px 2px white,inset 0 -2px 4px #68dbff87,0 3px 9px #001c3d66;
+}
+.ranking-match .soc-duo {
+  grid-template-columns:minmax(0,1fr) clamp(52px,16.5cqw,78px) minmax(0,1fr);
+  gap:4px;
+  padding:7px clamp(6px,2cqw,10px);
+  border-radius:inherit;
+  border-bottom-left-radius:0;
+  border-bottom-right-radius:0;
+  background:
+    radial-gradient(ellipse 20% 5% at 50% 50%,#fff,#38fbff 25%,transparent),
+    radial-gradient(ellipse 18% 82% at 50% 50%,#1bdcffba,transparent),
+    linear-gradient(120deg,transparent 46%,#4eeaff77 48%,#cffaff 49%,#0579db8a 50%,transparent 55%),
+    linear-gradient(173deg,#dcfbff3d,transparent 40%,#4ecaff20 49%,transparent 50%),
+    linear-gradient(108deg,#008ac780,#00377133 40%,#0957b02b 60%,#546cff69);
+}
+.ranking-match .ranking-vs {
+  width:100%;
+  display:block;
+  filter:drop-shadow(0 2px 2px #011338aa) drop-shadow(0 0 5px #26efffcc);
+}
+.ranking-match .soc-duo .ranking-side {
+  display:flex;
+  align-items:center;
+  gap:clamp(5px,1.7cqw,9px);
+  min-width:0;
+  min-height:44px;
+  text-shadow:0 2px 3px #001334;
+  font:italic 710 clamp(.875rem,4cqw,1.1rem)/1.14 var(--aero-font);
+}
+.ranking-match .ranking-side:last-child {justify-content:flex-end;text-align:right}
+.ranking-match .ranking-side > span:not(.soc-badge) {min-width:0}
+.ranking-match .ranking-side bdi {display:block;overflow-wrap:anywhere;color:#e3f9ff}
+.ranking-match .ranking-side strong {
+  margin-top:3px;
+  font:italic 880 clamp(.94rem,4.55cqw,1.29rem)/1.1 var(--aero-font);
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.ranking-match .soc-duo .soc-badge {
+  width:clamp(32px,9.5cqw,47px);
+  border-radius:50%;
+  box-shadow:0 0 0 2px #00528d,0 0 7px #65e9ffbb,inset 0 1px 3px white;
+}
+.ranking-match .soc-pressure {
+  display:grid;
+  align-items:center;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);
+  gap:10px;
+  padding:6px 9px 7px;
+  border-top:1px solid #7fdfff66;
+  background:linear-gradient(180deg,#00153096,transparent);
+  text-align:center;
+}
+.ranking-match .soc-pressure strong {
+  font:italic 790 clamp(.91rem,4.3cqw,1.15rem)/1.12 var(--aero-font);
+  font-variant-numeric:tabular-nums;
+}
+.ranking-match .soc-pressure .aero-cta {
+  min-height:44px;
+  padding:4px 6px;
+  border-radius:18px 7px;
+  font-size:clamp(.9rem,4.35cqw,1.15rem);
+}
+/* Keep the names and both clocks intact when the decorative portraits no
+   longer fit. The profile remains the entire left touch target. */
+@container standings (max-width:26rem) {
+  .ranking-match [data-long=true] .soc-badge {display:none}
+  .ranking-match [data-long=true] .ranking-side {justify-content:center;text-align:center}
+}
+@container standings (max-width:21rem) {
+  .ranking-match .soc-duo .soc-badge {display:none}
+  .ranking-match .soc-duo .ranking-side {justify-content:center;text-align:center}
+  .ranking-match .soc-pressure .aero-cta svg {display:none}
+}
+@media (max-height:690px) {
+  .ranking-match .soc-duo {padding:2px 8px;grid-template-columns:minmax(0,1fr) 59px minmax(0,1fr)}
+  .ranking-match .soc-pressure {padding:3px 6px 4px;gap:6px}
 }
 
 :is(.account-rankings,.account-records) .ranking-period {
@@ -36,21 +111,29 @@
   font-style:italic;
   text-shadow:0 1px 3px #00142e,0 0 6px #00142e,0 0 12px #00142e;
 }
-.account-rankings .soc-caption { gap:14px; }
-@media (orientation:portrait) and (max-height:690px) {
-  /* The coach temporarily uses the title row. Keep its separate link row. */
-  body:not(:has(.run-tip[data-view="/leaderboard"])) .account-rankings .soc-head {
-    & > div {
-      display:grid;
-      grid-template-columns:minmax(0,1fr) auto;
-      align-items:center;
-      column-gap:4px;
-    }
-    & h1 {min-height:0;width:100%;font-size:clamp(1.08rem,5.4vw,1.52rem)}
-    & .soc-caption {display:contents}
-    & .soc-caption a {grid-column:2;grid-row:1 / 3;min-height:44px;padding-inline:8px}
-  }
+/* Keep the podium and the first places together on the first screen. */
+.account-rankings.ranking-focus .soc {gap:4px}
+.account-rankings.ranking-focus .soc-head {min-height:54px;align-items:center;padding-right:60px}
+.account-rankings.ranking-focus .soc-head h1 {
+  width:100%;font-size:clamp(18px,6.35vw,30px);letter-spacing:-.035em;
 }
+.account-rankings.ranking-focus .soc-caption {margin-top:2px}
+.ranking-rail {position:relative;display:flex;align-items:center;gap:8px;z-index:3}
+.ranking-rail .soc-tabs {flex:1;flex-wrap:nowrap;min-width:0}
+.ranking-rail .soc-tabs button {flex:1 1 0;font-weight:840;font-size:clamp(.875rem,3.9vw,1.05rem)}
+.ranking-rail .soc-tabs button[aria-pressed=true] {background:var(--aero-press);color:var(--aero-navy)}
+.ranking-more summary {
+  display:grid;place-items:center;list-style:none;border-radius:50%;width:46px;height:46px;cursor:pointer;
+}
+.ranking-more summary::-webkit-details-marker {display:none}
+.ranking-more[open] summary {background:var(--aero-press);color:var(--aero-navy)}
+.ranking-more .ranking-tools {
+  display:grid;position:absolute;top:calc(100% + 5px);right:0;
+  width:min(240px,100%);background:linear-gradient(155deg,#156ba6,#012449 58%,#074676);
+  padding:7px;box-shadow:var(--aero-rim),0 12px 24px #00132eb5;
+}
+.account-rankings .ranking-more .ranking-tools a {justify-content:start;padding-inline:16px;gap:10px}
+.ranking-more :focus-visible {outline:3px solid white;outline-offset:1px}
 @media (max-height:690px) {
   :is(.account-rankings,.account-records) .soc-results > .soc-note {
     padding:4px 8px;
@@ -192,3 +275,74 @@
   .ranking-sprint [aria-busy=true] svg {animation:sprint-check-turn 1s linear infinite}
 }
 @keyframes sprint-check-turn {to {transform:rotate(360deg)}}
+
+/* One place per line. Keep the 44px comparison and jump targets intact,
+   including the viewer's own row in a long, windowed list. */
+.soc-standings:is(.account-rankings,.account-records) {
+  & .soc-league .soc-standing {font-size:.8rem}
+  & .soc-league .soc-standing strong {font-size:1.04rem}
+  & :is(.ranking-board,.record-board) > .soc-row,
+  & .record-board > ol > .soc-row {border:0;box-shadow:inset 0 -1px #90d9ff33}
+  & .ranking-board > .soc-row, & .record-board li.soc-row, & .soc-league > .soc-line {
+    & .soc-line, &:is(.soc-line) {min-height:44px;padding-block:2px;gap:7px}
+    & .soc-line .soc-rank {width:auto;min-width:2em;font:italic 780 .9rem/1.1 var(--aero-font);font-variant-numeric:tabular-nums}
+    & .soc-badge {width:29px;height:29px}
+    & .soc-grow b, & bdi.soc-grow {font:italic 720 clamp(.84rem,3.8cqw,.98rem)/1.15 var(--aero-font)}
+    & .soc-grow small {font-size:.75rem;line-height:1.1}
+    & strong {font:italic 820 clamp(.9rem,4cqw,1.04rem)/1.1 var(--aero-font);font-variant-numeric:tabular-nums}
+    & .soc-versus svg {width:17px;height:17px}
+  }
+  & .ranking-board > .soc-row:not(.soc-earned) .soc-line .soc-rank {color:#b4edff}
+}
+@container standings (max-width:335px) {
+  .soc-standings.account-rankings .ranking-board > .soc-row .soc-line {gap:4px}
+}
+@media (max-height:460px) and (min-width:540px) {
+  body:has(.chat-orb-area) .account-rankings.ranking-focus .soc-head {padding-right:0}
+  body:has(.chat-orb-area) .account-rankings.ranking-focus .soc:has(.soc-results) {padding-right:64px}
+  .account-rankings.ranking-focus .soc-head h1 {font-size:clamp(1rem,3.1vw,1.5rem)}
+  .ranking-rail {gap:4px}
+  .ranking-rail .soc-tabs button {font-size:.84rem;padding-inline:0}
+  .ranking-more .ranking-tools {max-height:42dvh;overflow-y:auto}
+}
+
+/* The footer lives in the same scrolling region as its own response.
+   Auto margin keeps short tables aligned just above the dock, sticky keeps
+   the final bar visible at every scroll offset of a longer table. */
+.soc-standings .soc-results:has(> .ranking-self) {
+  display:flex;flex-direction:column;align-items:stretch;
+  padding-bottom:0;scroll-padding-bottom:50px;
+}
+.soc-results:has(> .ranking-self) > * {flex:none}
+.soc-results .ranking-self {
+  position:sticky;bottom:0;z-index:3;isolation:isolate;
+  margin-top:auto;display:flex;align-items:center;gap:7px;
+  min-height:46px;padding:4px 11px 4px 6px;
+  width:100%;border:1px solid #cefffe;border-radius:11px 11px 18px 18px;
+  background:linear-gradient(176deg,#2570a7,#0b3b69 36%,#052247 58%,#094375);
+  box-shadow:inset 0 2px 3px #8ee8ffb0,inset 0 -2px 6px #1688c080,0 -3px 10px #001c37;
+  font:italic 780 clamp(.84rem,3.8cqw,1rem)/1.12 var(--aero-font);
+  color:#fff;text-align:left;
+}
+.ranking-self .self-position {
+  display:grid;place-items:center;flex:none;min-width:44px;min-height:32px;
+  padding:0 6px;background:var(--aero-press);color:var(--aero-navy);
+  border-radius:9px 5px 9px 13px;box-shadow:var(--aero-rim);
+}
+.ranking-self .self-position strong,.ranking-self .self-time {
+  font:italic 870 clamp(.93rem,4.2cqw,1.12rem)/1 var(--aero-font);font-variant-numeric:tabular-nums;
+  color:inherit;white-space:nowrap;flex:none;
+}
+.ranking-self .self-time {margin-left:auto;color:var(--aero-lime)}
+.ranking-self bdi {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:2px}
+.ranking-self .soc-badge {height:32px;width:32px;flex:none}
+.ranking-self small {color:#b4edff;font-size:.72rem;text-transform:uppercase}
+.ranking-self > svg:last-child {color:#9df4ff;flex:none}
+.soc-results button.ranking-self:active {filter:brightness(1.2)}
+.soc-results button.ranking-self:focus-visible {outline:3px solid white;outline-offset:-3px}
+.soc-results .ranking-board header.sr-only {margin:0;padding:0;min-height:0}
+@container standings (max-width:345px) {
+  .soc-results .ranking-self {gap:4px;padding-right:7px}
+  .ranking-self small {display:none}
+  .ranking-self:has(.rank-change) .soc-badge {display:none}
+}

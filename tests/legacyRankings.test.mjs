@@ -20,7 +20,7 @@ const hooks=registerHooks({
     if(!url.startsWith(root.href))return next(url,context)
     const module=source=>({format:'module',source,shortCircuit:true})
     if(url.endsWith('lib/supabaseClient.ts'))return module('export const supabase={}')
-    if(url.endsWith('street/motion/Runner.tsx'))return module('export default function Runner(){return null}')
+    if(url.endsWith('street/motion/Runner.tsx'))return module('export function useSavedOutfit(){return {}}; export default function Runner(){return null}')
     if(url.endsWith('.css'))return module('')
     if(url.endsWith('.tsx'))return module(ts.transpileModule(readFileSync(new URL(url),'utf8'),{
       compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX},

@@ -1,6 +1,7 @@
 import {useLayoutEffect, useRef, useState, type RefObject} from 'react';
 import {createCatalogueAttempts} from './catalogueAttempts.ts';
 import {choices, type Look} from '../settings';
+import {creatorOptions} from '../creatorChoices.ts';
 import type {Capture} from './Studio';
 import type {AthleteCataloguePart} from './studioView.ts';
 
@@ -31,7 +32,8 @@ export function useCatalogue(
     field==='top'||field==='legs'||field==='shoes'?field:null;
   // Selecting a variant only changes which tile to prioritize. All
   // candidates in this rail override that field, so keep a pending read.
-  const railKey=part?photoKey(part,look,0):null;
+  const options=creatorOptions(look.model,field);
+  const railKey=part?photoKey(part,look,options[0]):null;
   const selected=useRef(look);
   const wake=useRef<()=>void>();
   useLayoutEffect(()=>{
@@ -53,8 +55,9 @@ export function useCatalogue(
       attempts=createCatalogueAttempts();
       schedule();
     }
-    function onVisibilityChange(){
-      if(!document.hidden)wakeRail();
+    function onVisibilityChange(event:Event){
+      // iOS can resume the app without changing WebView visibility.
+      if(event.target===document&&!document.hidden)wakeRail();
     }
     function schedule(){
       if(stopped||pending||!visible||timer!==undefined||idle!==undefined||document.hidden)return;
@@ -82,13 +85,15 @@ export function useCatalogue(
       // Read the current scroll position at capture time. Do not generate
       // an entire hidden rail on load or when the user changes category.
       const look=selected.current;
-      const current=look[part];
-      const ordered=Array.from(rail.children).map((child,index)=>({node:child as HTMLElement,index}))
-        .filter(({node,index})=>{
+      // Prioritise by physical slot, but pass the unchanged appearance ID
+      // to the cache and the studio. A legacy choice may have no slot.
+      const current=options.indexOf(look[part]);
+      const ordered=Array.from(rail.children).map((child,slot)=>({node:child as HTMLElement,slot,index:options[slot]}))
+        .filter(({node,index,slot})=>{
           if(loaded.has(photoKey(part,look,index)))return false;
           const y=node.offsetTop-rail.scrollTop;
-          return index===current || (y<rail.clientHeight && y+node.offsetHeight>0);
-        }).sort((a,b)=>Math.abs(a.index-current)-Math.abs(b.index-current));
+          return slot===current || (y<rail.clientHeight && y+node.offsetHeight>0);
+        }).sort((a,b)=>Math.abs(a.slot-current)-Math.abs(b.slot-current));
       const batch=attempts;
       const indices=ordered.map(entry=>entry.index);
       const index=batch.next(indices);
@@ -109,8 +114,11 @@ export function useCatalogue(
       schedule();
     }
     const visibility=new IntersectionObserver(entries=>{
+      // The one observed rail can leave and return in the same batch.
+      const current=entries[entries.length-1];
+      if(!current||stopped)return;
       const wasVisible=visible;
-      visible=entries[0].isIntersecting;
+      visible=current.isIntersecting;
       if(visible&&!wasVisible)wakeRail();
     });
     wake.current=wakeRail;
@@ -119,6 +127,7 @@ export function useCatalogue(
     size.observe(rail);
     rail.addEventListener('scroll',wakeRail);
     document.addEventListener('visibilitychange',onVisibilityChange);
+    document.addEventListener('resume',onVisibilityChange);
     return ()=>{
       stopped=true;
       wake.current=undefined;
@@ -126,9 +135,10 @@ export function useCatalogue(
       size.disconnect();
       rail.removeEventListener('scroll',wakeRail);
       document.removeEventListener('visibilitychange',onVisibilityChange);
+      document.removeEventListener('resume',onVisibilityChange);
       clearTimeout(timer);
       if(idle!==undefined)cancelIdleCallback(idle);
     };
-  },[active,part,railKey,strip,studio,covered]);
-  return part&&active?choices[part].map((_,index)=>cache.current.get(photoKey(part,look,index))):[];
+  },[active,part,railKey,strip,studio,covered,options]);
+  return part&&active?options.map(index=>cache.current.get(photoKey(part,look,index))):[];
 }

@@ -28,3 +28,32 @@ test('only the latest valid comparison ticket is usable',()=>{
   assert.equal(selectedRival(signal,'viewer',50,latest),'B')
   assert.equal(selectedRival(signal,'viewer',50,{rankingTicket:'forged'}),undefined)
 })
+
+test('a rival picked on one city board is not carried into the world, country or another city',()=>{
+  const {signal}=new AbortController()
+  const berlin='{"p_scope":"city","p_country":"DE","p_city":"osm:R:62422"}'
+  const state=rankingSelection(signal,'runner',60,'neighbour',berlin)
+  assert.deepEqual(Object.keys(state),['rankingTicket'])
+  assert.equal(selectedRival(signal,'runner',60,state,berlin),'neighbour')
+  for(const scope of [undefined,'global',berlin.replace('62422','12345'),'{"p_scope":"country","p_country":"DE","p_city":null}'])
+    assert.equal(selectedRival(signal,'runner',60,state,scope),undefined)
+})
+
+test('the ranking menu keeps four unique choices in memory, separate from profile and other visits',async()=>{
+  const {rememberArea}=await import('../src/lib/rankingVisit.ts')
+  const visit={recent:[]},another={recent:[]}
+  const cities=['Berlin','Hamburg','Bremen','Dresden','Hannover'].map((cityName,i)=>({
+    scope:'city',place:{countryCode:'DE',countryName:'Deutschland',cityName,cityId:'osm:R:'+(i+1)},
+  }))
+  for(const area of cities)rememberArea(visit,area)
+  assert.deepEqual(visit.recent,cities.slice(1).reverse())
+  rememberArea(visit,cities[1])
+  rememberArea(visit,{scope:'country',place:cities[1].place})
+  rememberArea(visit,{scope:'country',place:cities[3].place})
+  rememberArea(visit,{scope:'global',place:cities[3].place})
+  assert.equal(visit.area.scope,'global')
+  assert.equal(visit.area.place.cityName,'Dresden')
+  assert.deepEqual(visit.recent.map(item=>item.scope),['country','city','city','city'])
+  assert.equal(visit.recent[1].place.cityName,'Hamburg')
+  assert.deepEqual(another,{recent:[]})
+})

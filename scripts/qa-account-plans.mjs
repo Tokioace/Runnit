@@ -1,6 +1,6 @@
 // node scripts/qa-account-plans.mjs dist /tmp/account-plans
 // Production entry, synthetic sessions, intercepted HTTP only. No live services.
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -39,7 +39,7 @@ const tomorrow=Math.floor(Date.now()/day)*day+day
 const slots=[tomorrow+18*3600000,tomorrow+day+19*3600000]
 const local=ms=>new Date(ms).toISOString().slice(0,16) // Browser timezone is UTC.
 let viewer=owner, plan=null, expected, held, pendingProbe
-const actions=[],privateTokens=[wave.name,wave.id,wave.version,...slots.map(String),...slots.map(local)]
+const actions=[],privateTokens=[...[wave,pending,other].flatMap(peer=>[peer.name,peer.id,peer.version]),...slots.map(String),...slots.map(local)]
 const arrivals=[]
 let calendarPlan
 const duelId=version()
@@ -139,7 +139,7 @@ try {
   await context.routeWebSocket('**/*', socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
-    if (path===inboxRPC) return unavailableInbox(route, viewer, 'list', errors)
+    if (isInboxRPC(path)) return unavailableInbox(route, viewer, 'list', errors)
     if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
@@ -178,7 +178,7 @@ try {
     const checkButtons=scene==='check-in'||scene==='check-in-denied'
     const summaries={'plans-outgoing':2,'plans-accepted':1,'plans-four':4}
     const slotCount=summaries[scene]
-    const sizes=checkButtons||slotCount?[[440,956],[375,667],[390,844],[320,568]]:[[390,844],[320,568]]
+    const sizes=checkButtons||slotCount||scene==='plans-empty'?[[440,956],[375,667],[390,844],[320,568]]:[[390,844],[320,568]]
     for(const [width,height] of sizes){
       await page.setViewportSize({width,height})
       await page.evaluate(async()=>{
@@ -187,6 +187,18 @@ try {
         await Promise.all([...document.images].filter(el=>el.currentSrc).map(el=>el.decode()))
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       })
+      if(scene==='plans-empty'){
+        await page.locator('.chat-orb').waitFor()
+        const clear=await panel.evaluate(el=>{
+          const orb=document.querySelector('.chat-orb').getBoundingClientRect()
+          return [...el.querySelectorAll('h1,button,a,.plan-picker')].every(item=>{
+            const b=item.getBoundingClientRect()
+            return !b.width || orb.right+5<b.left || orb.left-4>b.right || orb.bottom+4<b.top || orb.top-6>b.bottom
+          })
+        })
+        if(!clear)await page.screenshot({path:resolve(output,'covered-'+width+'.png')})
+        assert.ok(clear,'Planner title or input obscured by the bubble at '+width)
+      }
       if(checkButtons||slotCount){
         const dock=await page.locator('.aero-dock').boundingBox()
         const targets=checkButtons?panel.locator('.plan-check button'):calendar
@@ -258,8 +270,7 @@ try {
     console.log(scene,'ok')
   }
   const panel=page.locator('.account-plans')
-  const open=peer=>page.locator('.ar-contact').filter({hasText:peer.name})
-    .getByRole('button',{name:/^1v1 planen$/i})
+  const open=peer=>page.locator('.calendar-picker button.calendar-runner').filter({hasText:peer.name})
   const button=label=>panel.getByRole('button',{name:new RegExp('^'+label+'$','i')})
   const inputs=panel.locator('input[type=datetime-local]')
   const accept=panel.locator('.plan-slot button').filter({hasText:/Zusagen/i})
@@ -279,10 +290,10 @@ try {
   const chooseAccount=async session=>{
     await page.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[sessionKey,session])
     viewer=session
-    await page.goto(origin+'/rivals?tab=contacts')
+    await page.goto(origin+'/rivals?tab=calendar&pick=1')
   }
   const noStoredPlan=async()=>{
-    assert.equal(await page.evaluate(tokens=>[localStorage,sessionStorage].some(store=>
+    assert.equal(await page.evaluate(tokens=>[localStorage,sessionStorage,history.state].some(store=>
       tokens.some(token=>JSON.stringify(store).includes(token))),privateTokens),false)
     assert.ok(privateTokens.every(token=>!page.url().includes(token)))
   }
@@ -304,8 +315,11 @@ try {
   await open(wave).waitFor()
   assert.equal(await open(pending).count(),0)
   assert.deepEqual(actions,[])
+  await noStoredPlan()
   await open(wave).click()
+  await page.waitForURL(origin+'/rivals?tab=calendar&plan=1')
   await inputs.first().waitFor()
+  assert.equal(await panel.getByRole('link',{name:'Zurück',exact:true}).getAttribute('href'),'/rivals?tab=calendar')
   assert.equal(await inputs.count(),1)
   assert.equal(await panel.locator('.plan-picker span').textContent(),'Datum und Uhrzeit wählen')
   assert.equal(await panel.locator('.plan-preview').count(),0)
@@ -657,6 +671,8 @@ try {
   await noStoredPlan()
   console.log('Calendar returned to a freshly read 60 m check-in, no automatic arrival')
   await chooseAccount(second)
+  await open(other).waitFor()
+  assert.equal(await open(wave).count(),0)
   await open(other).click()
   await inputs.first().waitFor()
   await checkCalendar(false)

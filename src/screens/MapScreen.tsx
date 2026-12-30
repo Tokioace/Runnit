@@ -1,3 +1,4 @@
+import { mapStride } from '../lib/mapRunnerMotion';
 import { raceForeground } from '../lib/raceForeground';
 import { locationPermission } from '../lib/locationPermission';
 import { followsLink, type SelectSolo } from '../hooks/useSoloComparison';
@@ -184,6 +185,9 @@ type LocationError = 'denied' | 'unavailable' | 'timeout' | null;
 
 function useUserLocation(startSamplerActive = false, login?: AbortSignal) {
   const [coords, setCoords] = useState<Coordinates | null>(null);
+  // Keep directional evidence off the shared GPS fix, including discovery,
+  // host placement and the start window. It lives only for this exact fix.
+  const [direction, setDirection] = useState<{sampledAtMs:number;speed:number|null;heading:number|null}>();
   const [locationError, setLocationError] = useState<LocationError>(null);
   const [locating, setLocating] = useState(false);
   const [lookup, setLookup] = useState(0);
@@ -245,6 +249,7 @@ function useUserLocation(startSamplerActive = false, login?: AbortSignal) {
       receiptClockOffsetMs: receivedAtMs - performance.now(),
     };
     setCoords(fix);
+    setDirection({sampledAtMs:pos.timestamp,speed:pos.coords.speed,heading:pos.coords.heading});
     setRecentFixes(previous => fix.sampledAtMs === undefined ? [] :
       [fix, ...previous.filter(sample => receivedAtMs - (sample.sampledAtMs ?? 0) <= 3000).slice(0, 7)]);
     setLocationError(null);
@@ -453,7 +458,7 @@ function useUserLocation(startSamplerActive = false, login?: AbortSignal) {
     return () => { active = false; };
   }, [onSuccess, onError]);
 
-  return { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce, suspendLocation, insecureContext, unsupported };
+  return { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce, suspendLocation, insecureContext, unsupported, direction };
 }
 
 // Utility: format seconds to 0.00s string
@@ -936,7 +941,7 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
   const streetRace = true;
   const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; measurementStartedAt?: number; monotonicDeadline: number; clockEpochOffsetMs: number; lobby?: MatchedDuelState; usesDeviceClock?: boolean } | null>(null);
   const countdownDeadline = street && matchOverlay?.lobby ? matchOverlay.monotonicDeadline : null;
-  const { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported } =
+  const { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported, direction } =
     useUserLocation(countdownDeadline !== null, street ? sessionSignal : auth.user?.sessionSignal);
   const [sessionProblem, setSessionProblem] = useState(false);
   const [sessionChecking, setSessionChecking] = useState(false);
@@ -1827,6 +1832,8 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
       setRegionalRuns([]);
       return;
     }
+    const login = street ? sessionSignal : authUser.sessionSignal;
+    if (login?.aborted) return;
     let active = true;
     const regionalReadController = new AbortController();
     const regionalQueue = createDuelRecoveryQueue(async () => {
@@ -1864,7 +1871,9 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
     }, 90_000);
     document.addEventListener('visibilitychange', whenRegionalVisible);
     window.addEventListener('online', whenRegionalVisible);
-    return () => {
+    // Logout can precede React cleanup. Cancel the queued reconnect too.
+    const close = () => {
+      if (!active) return;
       active = false;
       regionalQueue.close();
       regionalReadController.abort();
@@ -1875,7 +1884,9 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
         requestRegionalDiscoveryRef.current = null;
       }
     };
-  }, [authUser?.id, wideMapView, plan]);
+    login?.addEventListener('abort', close, { once: true, signal: regionalReadController.signal });
+    return close;
+  }, [authUser?.id, authUser?.sessionSignal, wideMapView, plan]);
 
   // Fetch only this authenticated host's open, unjoined lobbies. Keep the
   // cancellation action independent from the 5-km map search and Leaflet popup.
@@ -1887,6 +1898,8 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
       setCancelConfirmation(null);
       return;
     }
+    const login = street ? sessionSignal : authUser.sessionSignal;
+    if (login?.aborted) return;
     let active = true;
     const hostedDiscoveryController = new AbortController();
     const hostedDiscoveryQueue = createDuelRecoveryQueue(async () => {
@@ -1937,7 +1950,8 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
     hostedDiscoveryQueue.request();
     document.addEventListener('visibilitychange', whenHostedVisible);
     window.addEventListener('online', whenHostedVisible);
-    return () => {
+    const close = () => {
+      if (!active) return;
       active = false;
       hostedDiscoveryQueue.close();
       hostedDiscoveryController.abort();
@@ -1947,7 +1961,9 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
         requestHostedDiscoveryRef.current = null;
       }
     };
-  }, [authUser?.id]);
+    login?.addEventListener('abort', close, { once: true, signal: hostedDiscoveryController.signal });
+    return close;
+  }, [authUser?.id, authUser?.sessionSignal]);
 
   // Mobile Safari may suspend Realtime while the tab is hidden or the screen
   // locks. Recover existing confirmed matches on mount, on focus and during
@@ -3068,6 +3084,10 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
     <div data-street-map={streetRace || undefined} className="runnit-map runnit-map-arcade relative h-[100dvh] w-full max-w-full overflow-hidden bg-[#090b13] text-white">
       {ArcadeMapLibreView && <ArcadeMapLibreView
         streetMap={streetRace}
+        runnerId={browsing && !sessionProblem && !authUser?.sessionSignal?.aborted ? authUser?.id : undefined}
+        runnerSession={street ? sessionSignal : authUser?.sessionSignal}
+        stride={candidate && candidate===userCoords && candidate.sampledAtMs===direction?.sampledAtMs
+          ? mapStride(recentFixes,direction,Date.now()) : undefined}
         initialCenter={center}
         initialZoom={initialZoom}
         userCoords={userCoords}

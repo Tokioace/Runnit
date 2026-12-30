@@ -5,7 +5,8 @@ import { ArrowLeft, Flag, Ghost, Play, RotateCcw, Satellite } from 'lucide-react
 import { acquireRouteTrainingSlot, hasRouteDuel, RouteTrainingUnavailable, type RouteTrainingSlot } from '../db/routeTrainingSlot';
 import { useRaceMusic } from '../hooks/useRaceMusic';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
-import { createAccountRouteTraining, type RouteTrainingState } from '../lib/accountRouteTraining';
+import { createGuidedRouteTraining, type GuidedRouteState } from '../lib/guidedRouteTraining';
+import { mapStride, type MapStride } from '../lib/mapRunnerMotion';
 import { createRouteRecorder, readRouteHistory, routeGhostTime } from '../lib/accountRouteHistory';
 import { inspectActiveDuelId } from '../lib/activeDuelStorage';
 import { playArcadeFinishSfx, unlockRaceAudio } from '../lib/arcadeRaceAudio';
@@ -65,7 +66,9 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
   // and a location watch alone do not mean the runner has reached A.
   const [started, setStarted] = useState(false);
   const previewOnly = failure === serverUnavailable;
-  const [state, display] = useState<RouteTrainingState>();
+  const [state, display] = useState<GuidedRouteState>();
+  const [stride, setStride] = useState<MapStride>();
+  const gate = useRef<(action:'enter'|'back'|'launch')=>void>();
   const current = useRef<AbortController>();
   const phase = checking ? 'checking' : failure ? 'error' : state?.phase ?? 'idle';
   const running = phase === 'running';
@@ -128,6 +131,7 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
 
   function reset(message='', challengeMs?:number) {
     current.current?.abort();
+    setStride(undefined);
     check(false);
     display(undefined);
     warn(message);
@@ -150,7 +154,7 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
     check(true);
     warn('');
     let record: ReturnType<typeof createRouteRecorder> | undefined;
-    let training: ReturnType<typeof createAccountRouteTraining> | undefined;
+    let training: ReturnType<typeof createGuidedRouteTraining> | undefined;
     let slot: RouteTrainingSlot | undefined;
     let watch: number | undefined;
     let timer: number | undefined;
@@ -165,6 +169,7 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
     };
     signal.addEventListener('abort', () => {
       current.current = undefined;
+      gate.current = undefined;
       training?.stop();
       window.clearInterval(timer);
       window.removeEventListener('storage', valid);
@@ -195,10 +200,11 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
       if (result.error || result.data?.user?.id !== userId) { reset(sessionError); return false; }
       return true;
     }
-    function update(next:RouteTrainingState) {
+    function update(next:GuidedRouteState) {
       if (signal.aborted) return;
       if (next.phase === 'stopped') return reset(next.notice);
       if (next.phase === 'running') setStarted(true);
+      if (!next.sample) setStride(undefined);
       display(interruptedAt !== undefined && next.phase === 'waiting'
         ? {...next, accuracyM:null, fixAgeMs:null, approach:undefined, notice:'GPS kurzzeitig nicht verfügbar. Warte auf neuen Standort bei A …'}
         : next);
@@ -213,8 +219,15 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
           !(position.timestamp > interruptedAt && position.timestamp <= Date.now())) return;
       interruptedAt = undefined;
       const {longitude, latitude, accuracy} = position.coords;
+      const previous = training.snapshot().sample;
       const next = training.fix({longitude,latitude,accuracyM:accuracy,timestampMs:position.timestamp}, clock());
-      if (record?.(next)) setRecorded(true);
+      if (next.sample && next.sample.timestampMs !== previous?.timestampMs) {
+        const asFix=(fix:NonNullable<GuidedRouteState['sample']>)=>({
+          lat:fix.latitude,lng:fix.longitude,sampledAtMs:fix.timestampMs,accuracyMeters:fix.accuracyM
+        });
+        setStride(mapStride(previous?[asFix(next.sample),asFix(previous)]:[asFix(next.sample)],position.coords,Date.now()));
+      }
+      if (next.phase !== 'waiting' && record?.(next)) setRecorded(true);
       update(next);
     };
     const failed = (error?:GeolocationPositionError) => {
@@ -231,7 +244,7 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
       // Let the next scheduled read replace it without restarting the watch.
       pendingRead = undefined;
       interruptedAt = Date.now();
-      update(training.tick(clock()));
+      update(training.interrupt(clock()));
     };
 
     let issue = sessionError;
@@ -270,7 +283,11 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
       // second check retires the exact attempt and releases its reservation.
       if (verifyAccess && !await admitted()) return;
       issue = 'Training konnte nicht gestartet werden. Prüfe Strecke und Standortzugriff.';
-      training = createAccountRouteTraining(course.points,{...clock(),confirmed:true,sessionSignal});
+      training = createGuidedRouteTraining(course.points,{...clock(),confirmed:true,sessionSignal});
+      gate.current = action => {
+        if (!valid() || !training || training.snapshot().phase !== 'waiting') return;
+        update(training[action](clock()));
+      };
       if (remember) record = createRouteRecorder(sessionSignal,course,signal);
       check(false);
       update(training.snapshot());
@@ -357,13 +374,14 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
     </div>
   </section>;
 
-  return <section className="st-stack rt-run account-training" data-phase={phase} data-best={!!best||undefined}>
+  return <section className="st-stack rt-run account-training" data-phase={phase} data-stage={state?.stage} data-best={!!best||undefined}>
     <header className="rt-venue">
       {!busy && !done && <Link className="aero-glass rt-back" aria-label="Zur Strecke" to={back} replace><ArrowLeft size={21}/></Link>}
       <span className="rt-self"><Runner userId={userId} portrait/></span>
       <RouteTitle name={course.name} kicker={'STREET ROUTES · '+(running ? metres.total : km(course.meters))}/>
     </header>
-    {phase==='waiting' ? <RouteStartGuide approach={gps ? state?.approach : undefined}/> :
+    {phase==='waiting' && state ? <RouteStartGuide state={state} points={course.points} userId={userId} session={sessionSignal}
+      stride={stride} onEnter={()=>gate.current?.('enter')}/> :
     !running && !done && <div className="rt-pregame aero-glass">
       {failure ? <div className="rt-gps">
         <b><Satellite size={18} aria-hidden/>{previewOnly?'Nur Vorschau':started?'Lauf gestoppt':'Nicht gestartet'}</b>
@@ -391,15 +409,21 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
           <span>Ghost</span> {comparison.label}
         </strong>}
         <small className="rt-screen" role="status">{routeLiveHint(gps,state.turnPending,wake==='held')}</small>
-      </> : busy ? <>
-        <p className="rt-consent">{state?.approach
-          ? 'Autostart bei ca. '+Math.round(state.approach.radiusM)+' m Abstand zu A.'
-          : 'Privates Training · Automatischer Start bei A'}</p>
+      </> : phase==='waiting' && state?.stage!=='map' ? <div className="rt-start-lobby">
+        <div className="rt-lobby-heading"><Flag aria-hidden size={23}/><h2>Startlobby</h2>
+          <strong>{km(course.meters)}</strong></div>
+        <p>{opponent?'Ghost · '+formatRaceClock(opponent.ms):'Solo-Training'} · Ohne Wertung</p>
+        <button type="button" className="aero-cta" disabled={state?.stage!=='lobby'||!state.near}
+          onClick={()=>gate.current?.('launch')}><Play size={19} fill="currentColor" aria-hidden/>
+          {state?.stage==='arming'?'Warte auf GPS …':'Lauf starten'}</button>
+        <button type="button" className="aero-button" onClick={()=>gate.current?.('back')}>Zurück zur Karte</button>
+      </div> : busy ? <>
         <div className={'rt-gps '+(gps?'ready':'')}>
           <b><Satellite size={18} aria-hidden/>{checking?'Startprüfung':gps?'GPS ± '+Math.ceil(state.accuracyM)+' m':'GPS · Suche …'}
             {state?.fixAgeMs != null && <small>{(state.fixAgeMs/1000).toFixed(1)+' s alt'}</small>}
           </b>
-          <p role="status" className={state?.approach?'sr-only':undefined}>{checking?'Prüfe Konto und laufende Duelle …':state?.notice}</p>
+          {checking ? <p role="status">Prüfe Konto und laufende Duelle …</p>
+            : !state?.near && !state?.approach && <p role="status">{state?.notice}</p>}
         </div>
       </> : previewOnly ? <>
         <h2 className="rt-format"><Play size={22}/>Strecke erkunden</h2>
@@ -408,7 +432,6 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
       </> : <>
         {failure===duelError || failure===clockError ? <Link className="aero-button" to="/map">Zur Duellkarte</Link> :
           <h2 className="rt-format"><Play size={22}/>{opponent?'Ghost-Training':'Solo-Training'}</h2>}
-        <p className="rt-signal"><b>Automatischer GPS-Start bei A.</b> Display anlassen, Blick auf den Weg.</p>
         <p>Dein Konto wird für das Training reserviert. Keine Rangwertung.</p>
         {best && <label className="rt-verify rt-opponent">
           <input type="checkbox" checked={challenge} onChange={e=>setChallenge(e.target.checked)}
@@ -430,7 +453,7 @@ export default function AccountRouteTraining({course, visit, userId, sessionSign
           <span>Strecke und Auslauf vor Ort geprüft</span>
           <small aria-hidden="true">Pflicht</small>
         </label>
-        <button type="button" className="aero-cta" disabled={!confirmed} onClick={start}><Flag size={19}/>GPS aktivieren &amp; starten</button>
+        <button type="button" className="aero-cta" disabled={!confirmed} onClick={start}><Flag size={19}/>Start A finden</button>
       </>}
       {busy && <button type="button" className="aero-button rt-stop" onClick={()=>reset('Training abgebrochen.')}>Abbrechen</button>}
     </div>

@@ -3,7 +3,7 @@
 import { duelComparison, formatRaceSeconds, trainingTime } from '../src/lib/raceTimeDisplay.ts'
 import { decodeGhost } from '../src/lib/sprintGhost.ts'
 import { atTime } from '../src/street/geometry.ts'
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { isRunnerImage,parseLook,visorStyle } from '../src/street/motion/settings.ts'
 import { comicModel } from '../src/street/motion/studio/comicModel.ts'
 import { createHash } from 'node:crypto'
@@ -2329,7 +2329,7 @@ async function exerciseDuels(browser,root,output) {
       }
       let finishStatus=null,finishReads=0,probes=0
       let hideDuel=false,resultsOffline=false
-      let planning=false, ranking=false, rankingReads=0, fitting=!!shared
+      let planning=false, ranking=false, rankingReads=0, menuOpen=true
       let missingReplay=!!shared&&actor===host
       let blockPlayer=!!beforeCommit && !hiddenStatus, deniedPlayerRequests=0
       page.on('pageerror', e=>failures.push(e.message))
@@ -2434,8 +2434,14 @@ async function exerciseDuels(browser,root,output) {
             probes++
             return route.fulfill({json:'runnit/sprint-60-v1'})
           }
-          if(shared && (ranking||fitting) && path===inboxRPC)
+          // The map can mount the bubble before restoring a match with an
+          // existing start_at, and again after abort. Its authenticated
+          // counter checks must never count as proof for a rematch or replay.
+          const menuRead=menuOpen || ranking || !duel.start_at || duel.status==='abandoned'
+          if((menuRead || planning) && isInboxRPC(path))
             return unavailableInbox(route,{user,access_token:token},'summary',failures)
+          if(menuRead && path==='/auth/v1/user' && req.method()==='GET' && !url.search)
+            return route.fulfill({json:user})
           if(!accepted && actor===peer && duel.status==='completed' &&
              path==='/rest/v1/ghost_run_sessions' && req.method()==='GET' &&
              url.searchParams.get('user_id')==='eq.'+actor)return route.fulfill({json:[]})
@@ -2446,7 +2452,7 @@ async function exerciseDuels(browser,root,output) {
                 url.searchParams.get('user_id')==='eq.'+actor)return route.fulfill({json:[]})
           }
           if (req.method()==='GET') {
-            if (paired && path==='/auth/v1/user') {
+            if (paired && path==='/auth/v1/user' && !url.search) {
               if(duel.status!=='completed')failures.push('Premature contact lookup')
               if(!planning&&shared?.opened.has(actor))verified++
               else reads.push('auth')
@@ -2515,6 +2521,16 @@ async function exerciseDuels(browser,root,output) {
                 failures.push('Unexpected shared replay request: '+req.postDataJSON()?.p_action)
                 return route.abort()
               }
+            }
+            if(ranking && path==='/rest/v1/rpc/list_runnit_sprint_page'){
+              const expected={p_offset:0,p_scope:'global',p_city:null,p_country:null,p_distance_m:60}
+              if(!isDeepStrictEqual(req.postDataJSON(),expected) || duel.status!=='completed' || results.size!==2)
+                failures.push('Unexpected post-finish sprint page request')
+              rankingReads++
+              return route.fulfill({json:{total:1,revision:'a'.repeat(32),rows:[
+                {rank_position:1,user_id:host,username:names[host],metric_value:results.get(host).time_ms,
+                  races_count:1,wins_count:1,look:null},
+              ]}})
             }
             if(ranking && path==='/rest/v1/rpc/list_beta_runnit_records'){
               const args=req.postDataJSON()
@@ -2690,7 +2706,6 @@ async function exerciseDuels(browser,root,output) {
             await page.route(origin+'/qa-idle',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}),{times:1})
             await page.goto(origin+'/qa-idle')
           })
-          fitting=false
           probes=0
           // Start neither phone's clock sampling while the other phone is
           // still compiling the Creator and reading back the catalogue.
@@ -2702,6 +2717,7 @@ async function exerciseDuels(browser,root,output) {
         const entry=distance===75?'/map':'/map?distance='+distance
         await page.goto(origin+entry,{waitUntil:'domcontentloaded'})
         await page.locator('.race-arcade-lobby').waitFor({timeout:20000})
+        menuOpen=false
         if(checkActivation)assert.equal(probes,1)
         if(paired)assert.equal(await page.locator('#arcade-lobby-title b').textContent(),'1v1 · '+distance+' m')
         if (distance!==75) await page.locator('.race-arcade-lobby').getByText(names[actor===host?peer:host]).first().waitFor()
@@ -2960,6 +2976,7 @@ async function exerciseDuels(browser,root,output) {
                 assert.equal(await finish.locator('.account-replay').count(),0)
                 assert.doesNotMatch(await finish.innerText(),/AeroPilot|NeonRush|Zielzeit erneut speichern/i)
                 await capture('hidden')
+                menuOpen=true
                 await minimize.click()
                 const resume=page.getByRole('button',{name:/1v1 .*Ergebnis prüfen/i})
                 await resume.waitFor()
@@ -2983,6 +3000,7 @@ async function exerciseDuels(browser,root,output) {
                 hideDuel=false
                 await resume.click()
                 await finish.getByText('Deine Zeit ist gespeichert',{exact:true}).waitFor()
+                menuOpen=false
                 assert.deepEqual(await readLocal(),before)
                 hiddenStatus.resolve()
               }
@@ -3189,9 +3207,13 @@ async function exerciseDuels(browser,root,output) {
                   }
                 }
               })
+              menuOpen=true
               if(touch)await soloGoal.tap()
               else await soloGoal.click()
-            }else await action.click()
+            }else{
+              if(!accepted)menuOpen=true
+              await action.click()
+            }
             await finish.waitFor({state:'hidden'})
             if(paired)assert.deepEqual(await page.evaluate(id=>[
               localStorage.getItem('runnit:active-duel:v1:'+id),
@@ -3201,8 +3223,12 @@ async function exerciseDuels(browser,root,output) {
             if(accepted){
               const planner=page.locator('.account-plans')
               await planner.locator('form').waitFor()
-              assert.equal(page.url(),origin+'/rivals?tab=contacts&plan=1')
+              assert.equal(page.url(),origin+'/rivals?tab=calendar&plan=1')
               assert.equal(await planner.locator('.plan-board h2 bdi').textContent(),names[other])
+              // Include the icon at the right edge, not just the input centre.
+              const bubble=await page.locator('.chat-orb').boundingBox()
+              const picker=await planner.locator('.plan-picker').first().boundingBox()
+              assert.ok(bubble && picker && bubble.y+bubble.height+4<picker.y,'Bubble overlaps the rematch date picker')
               assert.deepEqual(await planner.locator('.soc-tabs button[aria-pressed="true"]').allTextContents(),[distance+' m'])
               const reference=planner.locator('.plan-duel-time')
               const ownTime=reference.locator('strong')
@@ -3431,9 +3457,11 @@ async function exerciseDuels(browser,root,output) {
           const key='runnit:pending-finish:v1:'+actor
           const payload=JSON.stringify({userId:actor,duelId:duel.id,targetDistanceM:distance,timeMs:10200,startedAt})
           await page.evaluate(([key,value])=>localStorage.setItem(key,value),[key,payload])
+          menuOpen=true
           await page.goto(origin+'/map',{waitUntil:'domcontentloaded'})
           const finish=page.locator('.race-arcade-finish[data-verdict="recovery"]')
           await finish.getByText(/Für dieses Duell kann keine Zeit mehr gesendet werden/).waitFor()
+          menuOpen=false
           await finish.getByRole('button',{name:/DUELL ABBRECHEN, STATT ZU WARTEN/i}).waitFor()
           assert.doesNotMatch(await finish.innerText(),/75\s*m|Archiv|erneut speichern|Deine Zeit ist gespeichert/i)
           assert.equal(await finish.locator('.race-arcade-result-retry').count(),0)

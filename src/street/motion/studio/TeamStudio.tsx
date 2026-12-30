@@ -19,7 +19,7 @@ function StudioStatus({failed,retry}:{failed:boolean;retry:()=>void}){
 
 // One device per athlete. Only the visible view uses the preview pose.
 export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
-  {id,look,frame,covered,uncovered,userId,onAvailable,onTeamLoading,hairTool},ref
+  {id,look,frame,covered,uncovered,userId,onAvailable,onTeamLoading,faceTool,hairTool},ref
 ){
   const canvas=useRef<HTMLCanvasElement>(null);
   // The canvas survives a model switch. Keep its last context until the
@@ -32,22 +32,22 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
   const [generation,reload]=useState(0);
   const [restoration,restore]=useState(0);
   const [failed,fail]=useState(false);
-  const angle=studioAngle(frame,hairTool?look.hair:undefined);
+  const angle=faceTool?-.16:studioAngle(frame,hairTool?look.hair:undefined);
   const yaw=useRef(angle);
   const drag=useRef<{id:number;x:number}>();
   const refresh=useRef<()=>void>();
   const blink=useRef<number>();
-  const options=useRef({look,frame,hairTool,covered,uncovered});
+  const options=useRef({look,frame,faceTool,hairTool,covered,uncovered});
   const adjusted=useRef(false);
 
   useLayoutEffect(()=>{
     // Preserve a manually chosen side angle when comparing adjacent cuts.
     const previous=options.current;
-    if(previous.frame!==frame||previous.hairTool!==hairTool)adjusted.current=false;
+    if(previous.frame!==frame||previous.hairTool!==hairTool||previous.faceTool!==faceTool)adjusted.current=false;
     if(!adjusted.current)yaw.current=angle;
-    options.current={look,frame,hairTool,covered,uncovered};
+    options.current={look,frame,faceTool,hairTool,covered,uncovered};
     refresh.current?.();
-  },[look,frame,hairTool,covered,uncovered,angle]);
+  },[look,frame,faceTool,hairTool,covered,uncovered,angle]);
   useLayoutEffect(()=>onAvailable(active),[active,onAvailable]);
   // Animate only a visible, unobstructed portrait. The canvas sleeps
   // between blinks, and every saved image has open eyes.
@@ -115,12 +115,12 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
       if(pending||signal.aborted||!gpu.current||options.current.covered||document.hidden)return;
       pending=requestAnimationFrame(time=>{
         pending=0;
-        const {frame,look,uncovered,covered}=options.current;
+        const {frame,look,uncovered,covered,faceTool}=options.current;
         if(!gpu.current||covered||document.hidden||signal.aborted)return;
         try{
           const age=blink.current===undefined?Infinity:Math.max(0,time-blink.current)/1000;
           const blinking=age<blinkSpan;
-          if(gpu.current.draw(yaw.current,false,uncovered,blinking?blinkOnset+age:0,0,{frame,look})){
+          if(gpu.current.draw(yaw.current,false,uncovered,blinking?blinkOnset+age:0,0,{frame,look,faceTool})){
             window.clearTimeout(timeout);
             enable(true);
             if(blinking)wake();
@@ -208,7 +208,7 @@ export default forwardRef<Capture,StudioProps & {id:0|1}>(function TeamStudio(
   }));
 
   const name=id?'Zoe':'Zak';
-  return <div className="kit-preview" data-frame={frame==='welcome'?'top':frame} data-uncovered={uncovered||undefined}>
+  return <div className="kit-preview" data-inspect={faceTool||undefined} data-frame={frame==='welcome'?'top':frame} data-uncovered={uncovered||undefined}>
     <div className="kit-shadow" aria-hidden/>
     <canvas key={generation} className="kit-canvas" ref={canvas} role="img" data-team={name} tabIndex={active?0:-1}
       aria-label={name+' im gewählten Look. Zum Drehen wischen oder Pfeiltasten verwenden.'}

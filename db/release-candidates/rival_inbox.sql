@@ -58,7 +58,7 @@ BEGIN
  IF actor IS NULL OR p_user_id IS DISTINCT FROM actor OR NOT runnit_session_private.has_live_session()
  OR current_setting('transaction_isolation')<>'read committed'
  THEN RAISE EXCEPTION 'Login required' USING ERRCODE='42501'; END IF;
- IF p_action IS NULL OR p_action NOT IN ('summary','list','seen')
+ IF p_action IS NULL OR p_action NOT IN ('summary','list','preview','seen','activity','activity_preview')
  OR (p_action<>'seen' AND (p_peer_id IS NOT NULL OR p_version IS NOT NULL OR p_through IS NOT NULL))
  OR (p_action='seen' AND (p_peer_id IS NULL OR actor=p_peer_id OR p_version IS NULL
      OR p_through IS NULL OR p_through NOT BETWEEN 1 AND 9007199254740991))
@@ -106,7 +106,7 @@ BEGIN
   checked_at:=clock_timestamp();
   now_ms:=floor(extract(epoch FROM checked_at)*1000)::bigint;
   WITH items AS MATERIALIZED (
-   SELECT o.peer,c.revision_lo AS version,
+   SELECT o.peer,c.revision_lo AS version,coalesce(s.through_id,0) AS seen_through,
      (c.requester=o.peer AND c.pending_until>checked_at) AS incoming,
      (c.accepted AND EXISTS(SELECT FROM runnit_private.rival_duel_plans p
         WHERE p.lo=c.lo AND p.hi=c.hi AND p.contact_version=c.revision_lo
@@ -128,6 +128,22 @@ BEGIN
     'threads',coalesce(jsonb_agg(jsonb_build_object('peer_id',i.peer,'version',i.version,
        'unread',i.unread,'plan',i.plan) ORDER BY i.peer)
        FILTER (WHERE p_action='list' AND (i.unread>0 OR i.plan)),'[]'::jsonb))
+    -- One server clock value per inbox, never a global sequence, sender
+    -- or thread ID. Only a separate opt-in projection carries any text.
+    || CASE WHEN p_action IN ('preview','activity','activity_preview') THEN coalesce((
+      SELECT CASE WHEN p_action='preview' THEN '{}'::jsonb
+        ELSE jsonb_build_object('latest_us',floor(extract(epoch FROM m.sent_at)*1000000)::bigint) END
+        || CASE WHEN p_action='activity' THEN '{}'::jsonb
+        ELSE jsonb_build_object('preview',rtrim(left(m.body,56),E' \n')) END
+      FROM items incoming
+      JOIN runnit_private.rival_messages m
+        ON m.lo=least(actor,incoming.peer) AND m.hi=greatest(actor,incoming.peer)
+        AND m.revision=incoming.version AND m.sender_id=incoming.peer
+      WHERE incoming.unread>0 AND m.id>incoming.seen_through
+      ORDER BY m.sent_at DESC,m.id DESC,incoming.peer LIMIT 1
+    ),CASE p_action WHEN 'preview' THEN '{"preview":null}'::jsonb
+       WHEN 'activity' THEN '{"latest_us":null}'::jsonb
+       ELSE '{"latest_us":null,"preview":null}'::jsonb END) ELSE '{}'::jsonb END
    INTO result FROM items i;
   -- If a lease expires during aggregation, discard all message-derived
   -- counts and identifiers. The second pass only sees requests and plans.

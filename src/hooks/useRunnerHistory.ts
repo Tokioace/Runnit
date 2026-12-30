@@ -18,6 +18,9 @@ import {
 type CompleteStatistics = Pick<Awaited<ReturnType<typeof readCompleteRunnerStatistics>>, 'races' | 'ghostSessions' | 'performance'>;
 type TrainingFields = 'performance' | 'times';
 type HistoryState = {
+  // A successful empty result is also a snapshot. Only the same bounded
+  // history scope keeps it during refresh, never a new login or a retry.
+  hasBoundedHistory?: boolean;
   trainingFields?: TrainingFields;
   completeMode?: boolean;
   sessionScope?: AbortSignal;
@@ -158,7 +161,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
           archive = archivedPersonalTimes(response.data as StoredArchivedPersonalTime[]).filter(row => isSprintDistance(row.distanceM));
         }
         if (active) setState({
-          ownerId: userId!, completeMode, sessionScope, trainingFields,
+          ownerId: userId!, completeMode, sessionScope, trainingFields, hasBoundedHistory: true,
           races: [...raceHistoryFromServer(userId!, own, duels, pairedResults), ...archive]
             .sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt)).slice(0,150),
           ghostSessions: (ghostResponse.data as StoredGhostSession[]).filter(row => isSprintDistance(row.target_distance_m)),
@@ -234,6 +237,7 @@ export function useRunnerHistory(userId: string | null | undefined, completeMode
   return { races: visibleState.races, ghostSessions: visibleState.ghostSessions,
     loading: visibleState.loading, error: visibleState.error, totals, refresh, now,
     statisticsRaces, statisticsGhostSessions, completePerformance: completeStatistics?.performance ?? null,
-    statisticsComplete: Boolean(completeStatistics) };
+    statisticsComplete: Boolean(completeStatistics),
+    hasBoundedHistory: visibleState.hasBoundedHistory === true && !sessionScope?.aborted };
 }
 

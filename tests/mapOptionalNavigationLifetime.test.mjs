@@ -50,7 +50,8 @@ test('hotspot cluster responses are scoped to latest click, source, map and view
  let liveSource=source;
  const map={getSource:()=>liveSource,getZoom:()=>8,easeTo:options=>moves.push(options)};
  const mapRef={current:map},latestViewRef={current:'map'},hotspotEnabledRef={current:true},hotspotClickRevision={current:0};
- const click=new Function('map','mapRef','latestViewRef','hotspotEnabledRef','hotspotClickRevision','HOTSPOT_TEST_CENTERS_SOURCE',body+'\nreturn onTestHotspotClick;')(map,mapRef,latestViewRef,hotspotEnabledRef,hotspotClickRevision,'source');
+ let pauses=0;
+ const click=new Function('map','mapRef','latestViewRef','hotspotEnabledRef','hotspotClickRevision','HOTSPOT_TEST_CENTERS_SOURCE','releaseCamera',body+'\nreturn onTestHotspotClick;')(map,mapRef,latestViewRef,hotspotEnabledRef,hotspotClickRevision,'source',()=>pauses++);
  const event=(id,x=9)=>({features:[{geometry:{type:'Point',coordinates:[x,48]},properties:{cluster_id:id}}]});
  const flush=()=>new Promise(resolve=>setImmediate(resolve));
  click(event(1));click(event(2,10));pending[1].resolve(11);await flush();pending[0].resolve(9);await flush();assert.equal(moves.length,1);assert.deepEqual(moves[0].center,[10,48]);
@@ -61,8 +62,9 @@ test('hotspot cluster responses are scoped to latest click, source, map and view
  click(event(7));mapRef.current=null;pending[6].reject(Error());await flush();assert.equal(moves.length,1);
  mapRef.current=map;click(event(8));pending[7].reject(Error());await flush();assert.equal(moves.length,2);
  assert.match(src,/previousHotspotContext.view !== view/);
- assert.match(src,/map.on\('dragstart', retireHotspotClick\)/);
- assert.match(src,/map.off\('dragstart', retireHotspotClick\)/);
+ assert.equal(pauses,8);
+ assert.match(src,/const stopTracking = onCameraOverride\(map,.*hotspotClickRevision.current\+\+.*releaseCamera\(\)/);
+ assert.match(src,/stopTracking\(\);/);
  assert.match(src,/if \(!active \|\| mapRef.current !== map \|\| latestViewRef.current !== 'map'\) return;/);
  assert.match(src,/livePlayersRef.current.some\(live => live.id === person.id/);
 });

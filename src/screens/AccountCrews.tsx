@@ -1,4 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { CrewLobby } from './ChatLobby';
 import { ChevronLeft, ChevronRight, Crown, Flag, LockKeyhole, MessageCircle, RefreshCw, UserRoundPlus, UsersRound } from 'lucide-react';
 import { rivalContacts, type RivalContact } from '../db/rivalContacts';
 import { reportRivalCrew, rivalCrews, RivalCrewsDenied, RivalCrewsUnavailable, validCrewTitle,
@@ -122,7 +124,11 @@ function Detail({crew,userId,session,back,ask,report,openChat}:Props & {
   </>;
 }
 
-export default function AccountCrews({userId,session}:Props){
+export default function AccountCrews({userId,session,lobby=false}:Props & {lobby?:boolean}){
+  const navigate=useNavigate();
+  const [query]=useSearchParams();
+  const inThread=query.get('chat')==='1';
+  const threadWasOpen=useRef(false);
   const [crews,show]=useState<readonly RivalCrew[]>();
   const [selected,select]=useState<RivalCrew>();
   const [choice,ask]=useState<Decision>();
@@ -147,7 +153,7 @@ export default function AccountCrews({userId,session}:Props){
     report(false);
     done(false);
     ask(undefined);
-    show(undefined);
+    if(!lobby || command)show(undefined);
     select(undefined);
     try{
       const scope={userId,session,signal:task.signal};
@@ -162,13 +168,14 @@ export default function AccountCrews({userId,session}:Props){
       show(next);
       if(command && command.action!=='create')select(next.find(c=>c.id===command.crew.id));
     }catch(reason){
+      if(current())show(undefined);
       if(current())warn(command?.action==='report'?'Meldung und Sperre nicht bestätigt. Prüfe die aktuelle Liste.':
         reason instanceof RivalCrewsUnavailable || reason instanceof RivalCrewsDenied
         ?reason.message:command?'Änderung nicht bestätigt. Lade zuerst die aktuelle Liste.':'Crews konnten nicht geladen werden.');
     }finally{
       if(flight.current===task)flight.current=undefined;
     }
-  },[session,userId]);
+  },[session,userId,lobby]);
   useLayoutEffect(()=>{
     let away=false;
     const clear=()=>{
@@ -196,13 +203,17 @@ export default function AccountCrews({userId,session}:Props){
       // Its own authenticated read checks this exact crew revision.
       if(checkChat.current)checkChat.current();
       else void submit();
-    },window,document);
+    },window,document,{onScenePause:clear});
     document.addEventListener('visibilitychange',visibility);
     window.addEventListener('pagehide',hide);
     window.addEventListener('pageshow',restore);
     session.addEventListener('abort',clear);
     void submit();
+    const timer=lobby?window.setInterval(()=>{
+      if(!away && !checkChat.current && off.canPoll() && navigator.onLine!==false)void submit();
+    },30000):undefined;
     return ()=>{
+      clearInterval(timer);
       off();
       document.removeEventListener('visibilitychange',visibility);
       window.removeEventListener('pagehide',hide);
@@ -211,10 +222,33 @@ export default function AccountCrews({userId,session}:Props){
       flight.current?.abort();
       flight.current=undefined;
     };
-  },[session,submit]);
+  },[session,submit,lobby]);
+  useLayoutEffect(()=>{
+    if(!lobby || !error || session.aborted || navigator.onLine===false)return;
+    const retry=window.setTimeout(()=>void submit(),4000);
+    return ()=>clearTimeout(retry);
+  },[error,lobby,session,submit]);
+  // Going back consumes the in-memory selection. A history entry alone
+  // cannot open a crew conversation, even after a subsequent Forward.
+  useLayoutEffect(()=>{
+    // React Router may commit the selected row before the new URL.
+    // Only the departure from an actual thread invalidates that row.
+    const exited=threadWasOpen.current && !inThread;
+    threadWasOpen.current=lobby && chat && inThread;
+    if(exited)void submit();
+  },[lobby,chat,inThread,submit]);
   if(session.aborted)return null;
-  if(chat && selected && selected.role!=='invited')return <AccountCrewChat crew={selected} userId={userId}
-    session={session} checkChat={checkChat} back={()=>void submit()}/>;
+  if(chat && selected && selected.role!=='invited' && (!lobby || inThread))
+    return <AccountCrewChat crew={selected} userId={userId} fromLobby={lobby}
+      session={session} checkChat={checkChat} back={()=>lobby?navigate(-1):void submit()}/>;
+  if(lobby)return <CrewLobby session={session} userId={userId} crews={crews} error={error} busy={!crews && !error}
+    openChat={crew=>{
+      if(session.aborted || flight.current || !crews?.includes(crew) || crew.role==='invited' ||
+        document.visibilityState!=='visible' || !crew.members.some(m=>m.id!==userId && m.state!=='invited'))return;
+      select(crew);
+      openChat(true);
+      navigate('/rivals?tab=crew&open=inbox&chat=1');
+    }}/>;
   return <AccountSocial tab="crew">
     {error?<section className="aero-glass">
       <p role="alert">{error}</p>

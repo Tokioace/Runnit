@@ -1,22 +1,32 @@
+import MapClimate from '../components/map/MapClimate'
+import {isTerrainError} from '../lib/mapTerrain'
+import RouteLights from './RouteLights'
+import MapRunner from '../components/map/MapRunner'
 import { locationPermission } from '../lib/locationPermission';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { MercatorCoordinate, LngLatBounds, Map as GLMap, Marker, ScaleControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { LocateFixed, MapPinPlus, Maximize, Minus, Plus, RefreshCw } from 'lucide-react'
-import { BEARING_DEGREES, PITCH_DEGREES, STYLE_URL, styleDaylight, syncBuildings } from '../lib/mapDaylight'
+import { BEARING_DEGREES, PITCH_DEGREES, STYLE_URL, isStreetName, styleDaylight, syncBuildings } from '../lib/mapDaylight'
 import { readPosition } from './position'
 import { streetAuthPulse } from './sessionPulse'
 import { OWN_GPS_MAX_FIX_AGE_MS } from '../lib/mapOwnGpsProximity'
+import { MAX_ACCURACY_M } from '../lib/sprintGps'
 import { parseRouteCoordinates, validPoint, type Point } from './geometry'
 import { finishCaption, routePins } from './mapPins'
 import { sketchPins } from './sketchPins'
+import { routeDirections } from './routeDirections'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './routeMap.css'
 
 setWorkerUrl(workerUrl)
 
 type Props = {
+  userId?:string
   points: Point[]
+  // Training owns its admitted watch and projected markers. Never create
+  // another location request or frame the entire course while finding A.
+  approachOverlay?: (view:GLMap|undefined)=>React.ReactNode
   // Routed geometry can contain many vertices. Only stops are editable.
   stops?: Point[]
   alternatives?: Point[][]
@@ -29,7 +39,6 @@ type Props = {
 }
 type Position = { point: Point, accuracy: number, sampledAt: number }
 type Status = 'sketch' | 'loading' | 'mapped' | 'partial' | 'empty' | 'offline' | 'unsupported'
-const coursePitch = PITCH_DEGREES + 6
 const berlin: Point = [13.3822, 52.5175]
 
 function frame(map: GLMap, {points, stops = points, runout, alternatives}: Props) {
@@ -40,11 +49,65 @@ function frame(map: GLMap, {points, stops = points, runout, alternatives}: Props
   const bounds = new LngLatBounds()
   for (const point of anchors) bounds.extend(point)
   // fitBounds measures a flat rectangle. In the pitched view the far
-  // edge recedes, leaving room above A without shrinking the route twice.
+  // edge recedes. The near edge expands sideways, so reserve enough
+  // space for the full start marker when A sits on the near left corner.
   const tilted = map.getPitch() >= 40
   map.fitBounds(bounds, {duration:0, maxZoom:18, bearing:map.getBearing(),
     padding:runout ? {left:56,right:100,top:tilted?52:62,bottom:41} :
-      {left:40, right:106, top:tilted?76:99, bottom:tilted?24:42}})
+      {left:tilted?60:40, right:106, top:tilted?76:99, bottom:tilted?24:42}})
+}
+
+function Chevrons({marks}:{marks:ReturnType<typeof routeDirections>}) {
+  return <g aria-hidden="true" fill="#004557" stroke="#f4ffe4" strokeWidth="1.25" strokeLinejoin="round">
+    {marks.map(({x,y,angle},i)=><path key={i} className="rt-direction" transform={`translate(${x} ${y}) rotate(${angle})`}
+      d="M-5 -6 L5 0 L-5 6 L-2 0 Z"/>)}
+  </g>
+}
+
+// MapLibre symbol collisions cannot see our HTML handles or street names.
+// Measure them after the map settles, never during a pan or every frame.
+function MapDirections({map,points,stops,position}:{map:GLMap,points:Point[],stops:Point[],position?:Position}) {
+  const [marks,setMarks]=useState<ReturnType<typeof routeDirections>>([])
+  useLayoutEffect(()=>{
+    let frame:number
+    const clear=()=>{cancelAnimationFrame(frame);setMarks([])}
+    function draw(){
+      if(map.isMoving()||!map.getLayer('run'))return
+      const {left,top,width,height}=map.getCanvas().getBoundingClientRect()
+      const root=map.getContainer().parentElement!
+      const labels=[...root.querySelectorAll('.rt-pin,.rt-locate,.rt-map-tools,.rt-position,.map-athlete,.runnit-street-names span,.rt-state,.maplibregl-ctrl-scale')]
+      const orb=document.querySelector('.chat-orb')
+      if(orb)labels.push(orb)
+      const occupied=labels.map(el=>{
+        const r=el.getBoundingClientRect()
+        const gps=el.classList.contains('rt-position')
+        const inset=gps?-8:el.classList.contains('map-athlete')?r.width*.25:0
+        const extra=gps?32:6
+        return {left:r.left-left+inset,top:r.top-top,right:r.right-left-inset,bottom:r.bottom-top+extra}
+      })
+      // Crowded walking stops still have a four-pixel dot when their
+      // draggable handle has been culled at this zoom.
+      if(stops!==points && stops.length>3)for(const stop of stops.slice(1,-1)){
+        const {x,y}=map.project(stop)
+        occupied.push({left:x-5,right:x+5,top:y-5,bottom:y+5})
+      }
+      const arrows=routeDirections(points.map(p=>map.project(p)),width,height,occupied)
+      // Suppress arrows if the actual line hasn't painted yet, or falls
+      // behind the horizon in a pitched, zoomed-in view.
+      setMarks(arrows.filter(({x,y})=>map.queryRenderedFeatures([x,y],{layers:['run']}).length))
+    }
+    const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
+    clear()
+    schedule()
+    document.addEventListener('runnit:map-overlay',schedule)
+    map.on('movestart',clear);map.on('moveend',schedule);map.on('idle',schedule)
+    return ()=>{
+      document.removeEventListener('runnit:map-overlay',schedule)
+      cancelAnimationFrame(frame)
+      map.off('movestart',clear);map.off('moveend',schedule);map.off('idle',schedule)
+    }
+  },[map,points,stops,position])
+  return marks.length?<svg className="rt-directions" aria-hidden="true"><Chevrons marks={marks}/></svg>:null
 }
 
 // Keep real route, waypoint and position geometry visible on browsers
@@ -67,11 +130,18 @@ function LocalPlot({points, pins, position, runout, alternatives}: {
     return [150 + k*(x-(left+right)/2), 90 + k*(y-(top+bottom)/2)]
   }
   const marks=sketchPins(pins,project)
+  const occupied=marks.map(({cx,cy})=>({left:cx-14,right:cx+14,top:cy-14,bottom:cy+14}))
+  if(position){
+    const [x,y]=project(position.point)
+    occupied.push({left:x-13,right:x+13,top:y-8,bottom:y+25})
+  }
+  const directions=runout?[]:routeDirections(points.map(p=>{const [x,y]=project(p);return {x,y}}),300,180,occupied)
   return <svg viewBox="0 0 300 180" role="img" aria-label="Streckenskizze ohne Straßen">
     {alternatives?.map((path,i)=><polyline key={i} stroke="#8beaff" strokeWidth="3" strokeDasharray="5 4"
       fill="none" points={path.map(p => project(p).join(',')).join(' ')}/>)}
     {points.length > 1 && <polyline stroke="#caff17" fill="none" strokeWidth="4"
       strokeLinejoin="round" points={points.map(p => project(p).join(',')).join(' ')}/>}
+    <Chevrons marks={directions}/>
     {runout && <g>
       <polyline stroke="#ffce42" strokeWidth="4" strokeDasharray="4 3"
         points={[points[points.length-1],runout].map(p => project(p).join(',')).join(' ')}/>
@@ -96,29 +166,32 @@ function LocalPlot({points, pins, position, runout, alternatives}: {
 
 function installCourse(map: GLMap, {runout, change}: Props) {
   const layout = { 'line-cap':'round', 'line-join':'round' } as const
+  // Keep the stroke above the skyline but below Liberty's street names.
+  // On the offline canvas undefined appends it to the empty style.
+  const streetNames = map.getStyle().layers.find(isStreetName)?.id
   if (change) {
     map.addSource('other-walks', {type:'geojson', data:{type:'FeatureCollection', features:[]}})
     map.addLayer({id:'other-edge', source:'other-walks', type:'line', layout,
-      paint:{'line-color':'#022943', 'line-width':6, 'line-opacity':0.84}})
+      paint:{'line-color':'#022943', 'line-width':6, 'line-opacity':0.84}},streetNames)
     map.addLayer({id:'other-line', source:'other-walks', type:'line', layout,
-      paint:{'line-color':'#74edff', 'line-width':3, 'line-dasharray':[2,2]}})
+      paint:{'line-color':'#74edff', 'line-width':3, 'line-dasharray':[2,2]}},streetNames)
   }
   if (runout) {
     map.addSource('brake', {type:'geojson', data:{type:'FeatureCollection', features:[]}})
     map.addLayer({id:'brake-edge',source:'brake',type:'line',layout,
-      paint:{'line-color':'#001a39','line-width':8}})
+      paint:{'line-color':'#001a39','line-width':8}},streetNames)
     map.addLayer({id:'runout', source:'brake', type:'line',
-      paint:{'line-color':'#ffce42','line-width':5,'line-dasharray':[1.1,.7]}})
+      paint:{'line-color':'#ffce42','line-width':5,'line-dasharray':[1.1,.7]}},streetNames)
   }
   map.addSource('path', {type:'geojson', data:{type:'FeatureCollection', features:[]}})
   map.addLayer({id:'ambient', source:'path', type:'line', layout,
-    paint:{'line-color':'#022943', 'line-blur':10, 'line-width':20, 'line-opacity':0.65}})
+    paint:{'line-color':'#022943', 'line-blur':10, 'line-width':20, 'line-opacity':0.65}},streetNames)
   map.addLayer({id:'shadow', source:'path', type:'line', layout,
-    paint:{'line-color':'#08384c', 'line-width':9}})
+    paint:{'line-color':'#08384c', 'line-width':9}},streetNames)
   map.addLayer({id:'run', source:'path', type:'line', layout,
-    paint:{'line-color':'#aff600', 'line-width':6}})
+    paint:{'line-color':'#aff600', 'line-width':6}},streetNames)
   map.addLayer({id:'glint', source:'path', type:'line', layout,
-    paint:{'line-color':'#ffffa0', 'line-width':2, 'line-opacity':0.82}})
+    paint:{'line-color':'#ffffa0', 'line-width':2, 'line-opacity':0.82}},streetNames)
   if (change) {
     // All requested stops remain visible even if the labels overlap. No
     // connecting line is drawn until the walking service returns one.
@@ -135,10 +208,15 @@ function updateLine(map: GLMap, id: string, coordinates: Point[]) {
 
 export default function RouteMap(props: Props) {
   const {points, stops = points, alternatives, change, showLocation = true, runout, sessionSignal} = props
+  // The shorter planning surface needs room to grab both ends of a route.
+  // Preserve the sprint preview's calibrated framing of the braking zone.
+  const guiding=!!props.approachOverlay
+  const coursePitch = guiding ? PITCH_DEGREES : runout ? PITCH_DEGREES + 6 : 58
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<GLMap>()
   const latest = useRef(props)
   const [status, setStatus] = useState<Status>(props.requireMapConsent ? 'sketch' : 'loading')
+  const [climateMap,setClimateMap] = useState<GLMap>()
   const sketch = status === 'sketch'
   const [revision, reset] = useState(0)
   const [styleRevision, refresh] = useState(0)
@@ -149,6 +227,8 @@ export default function RouteMap(props: Props) {
   const [tilted, tilt] = useState(true)
   const [busy, wait] = useState(false)
   const [position, locateAt] = useState<Position>()
+  const [runnerAnchor,setRunnerAnchor] = useState<{node:HTMLSpanElement;map:GLMap;fix:Position}>()
+  const [contextLost,setContextLost] = useState(false)
   const [overview, setOverview] = useState(!points.length && !stops.length)
   const request = useRef<AbortController>()
   const resumeAt = useRef(0)
@@ -209,6 +289,10 @@ export default function RouteMap(props: Props) {
     const update = (s: Status) => {
       if (shown===s) return
       shown=s
+      // A camera gesture temporarily clears route readiness. Keep the
+      // already authorised overlays on this same map until coverage fails.
+      if(s==='mapped'||s==='partial')setClimateMap(m)
+      else if(s!=='loading')setClimateMap(undefined)
       setStatus(s)
       latest.current.onReady?.(s === 'mapped')
     }
@@ -216,9 +300,9 @@ export default function RouteMap(props: Props) {
     try {
       m = new GLMap({
         container:node, style:STYLE_URL, center:initial.points[0] ?? initial.stops?.[0] ?? position?.point ?? berlin,
-        zoom:16.5, pitch:tilted ? coursePitch : 0, bearing:tilted ? BEARING_DEGREES : 0,
+        zoom:16.5, pitch:tilted ? coursePitch : 0, bearing:tilted && !guiding ? BEARING_DEGREES : 0,
         ...camera, doubleClickZoom:false, dragRotate:false, pitchWithRotate:false, touchPitch:false,
-        attributionControl:false, maxZoom:20, canvasContextAttributes:{antialias:true},
+        attributionControl:false, maxZoom:20, canvasContextAttributes:{antialias:!!runout || window.devicePixelRatio<2},
       })
     } catch {
       node.replaceChildren()
@@ -226,9 +310,11 @@ export default function RouteMap(props: Props) {
       return
     }
     map.current = m
+    setContextLost(false)
+    if(!runout)m.setVerticalFieldOfView(46)
     m.touchZoomRotate.disableRotation()
     m.addControl(new ScaleControl({maxWidth:70}), 'bottom-left')
-    if (!camera) {
+    if (!camera && !guiding) {
       fitted.current = Boolean(initial.points.length)
       frame(m, initial)
     }
@@ -269,6 +355,7 @@ export default function RouteMap(props: Props) {
     }
     armTimeout()
     m.on('error', event => {
+      if(isTerrainError(event))return
       // A missing optional glyph or icon should never erase a usable street map.
       if (!m.getStyle()) return fallback()
       if (map.current !== m || offline || lost) return
@@ -283,7 +370,7 @@ export default function RouteMap(props: Props) {
       if (map.current !== m) return
       try {
         if (!offline) {
-          styleDaylight(m)
+          styleDaylight(m, true)
           styleLoaded = true
           // Buildings, water and our route overlay do not prove the
           // presence of streets. Query only rendered transport lines.
@@ -324,6 +411,7 @@ export default function RouteMap(props: Props) {
     m.on('webglcontextlost', () => {
       if (map.current !== m) return
       lost = true
+      setContextLost(true)
       window.clearTimeout(timer)
       window.clearTimeout(contextTimer)
       update('loading')
@@ -334,6 +422,7 @@ export default function RouteMap(props: Props) {
     m.on('webglcontextrestored', () => {
       if (map.current !== m) return
       lost = false
+      setContextLost(false)
       window.clearTimeout(contextTimer)
       checkedViewport = false
       hasStreets = false
@@ -370,7 +459,7 @@ export default function RouteMap(props: Props) {
       m.remove()
     }
     // Rebuild only on explicit retry. Edits and GPS fixes keep the user's camera.
-  }, [revision, sketch, sessionSignal])
+  }, [revision, sketch, sessionSignal,guiding])
 
   useEffect(() => {
     const m = map.current
@@ -411,7 +500,7 @@ export default function RouteMap(props: Props) {
   const {pins, loop} = useMemo(() => routePins(points, stops, editable), [points, stops, editable])
   useEffect(() => {
     const m = map.current
-    if (!m) return
+    if (!m || guiding) return
     const node = m.getContainer()
     const last = stops.length-1
     const markers = new Map<number,Marker>()
@@ -486,19 +575,24 @@ export default function RouteMap(props: Props) {
       m.off('moveend',syncPins)
       markers.forEach(marker => marker.remove())
     }
-  }, [pins, loop, stops, editable, revision, runout, sketch, sessionSignal])
+  }, [pins, loop, stops, editable, revision, runout, sketch, sessionSignal,guiding])
 
   useEffect(() => {
     if (!position || !showLocation) return
     const el = document.createElement('span')
     el.className = 'rt-position'
     el.setAttribute('role','img')
-    el.setAttribute('aria-label','Dein GPS-Standort')
-    const marker = map.current && new Marker({element:el}).setLngLat(position.point).addTo(map.current)
+    const weak=position.accuracy>MAX_ACCURACY_M
+    if(weak)el.dataset.warning='weak'
+    el.setAttribute('aria-label',weak?'Ungenauer GPS-Standort':'Dein GPS-Standort')
+    const m=map.current
+    const marker = m && new Marker({element:el}).setLngLat(position.point).addTo(m)
+    if(m)setRunnerAnchor({node:el,map:m,fix:position})
     const expires = position.sampledAt + OWN_GPS_MAX_FIX_AGE_MS
     const timer = window.setTimeout(() => locateAt(undefined), Math.max(0,expires-Date.now()))
     return () => {
       marker?.remove()
+      setRunnerAnchor(undefined)
       window.clearTimeout(timer)
     }
   }, [position, showLocation, revision, sketch, sessionSignal])
@@ -526,7 +620,7 @@ export default function RouteMap(props: Props) {
         !Number.isFinite(age) || timestamp < resumeAt.current || age < 0 || age > OWN_GPS_MAX_FIX_AGE_MS) return fail()
       positioned.current = true
       setOverview(false)
-      locateAt({point, accuracy:Math.ceil(coords.accuracy), sampledAt:timestamp})
+      locateAt({point, accuracy:coords.accuracy, sampledAt:timestamp})
       fitted.current = false
       map.current?.jumpTo({center:point, zoom:17})
       wait(false)
@@ -535,12 +629,26 @@ export default function RouteMap(props: Props) {
 
   const supported = !sketch && status !== 'unsupported'
   return <section className="rt-view" data-position={position && showLocation ? true : undefined}>
-    <div className="rt-map aero-glass" data-map={status}>
+    <div className="rt-map aero-glass" data-map={status} data-tilted={tilted||undefined}>
       <div ref={host} className="rt-surface" aria-label={runout ? 'Sprint von A nach B, Auslauf gestrichelt' : 'Streckenkarte'}/>
+      {supported && !contextLost && props.userId && map.current && climateMap===map.current &&
+        <MapClimate key={props.userId} userId={props.userId} map={map.current} course session={sessionSignal}/>}
       {status === 'offline' && !stops.length && !positioned.current && editable &&
         <p className="rt-plot-hint">Wähle deinen Standort oder gib die Koordinaten für Start A ein.</p>}
-      {!supported && <LocalPlot alternatives={alternatives} points={points} pins={pins} position={showLocation ? position : undefined} runout={runout}/>}
-      {supported && <div className="rt-map-tools">
+      {supported && !contextLost && !runout && points.length>1 && !!styleRevision && map.current &&
+        <RouteLights map={map.current} points={points} approach={guiding}/>}
+      {props.approachOverlay?.(supported && !contextLost && styleRevision ? map.current : undefined)}
+      {!supported && !guiding && <LocalPlot alternatives={alternatives} points={points} pins={pins} position={showLocation ? position : undefined} runout={runout}/>}
+      {supported && !guiding && !contextLost && !runout && points.length>1 && !!styleRevision && map.current &&
+        <MapDirections map={map.current} points={points} stops={stops} position={position}/>}
+      {/* Only the explicitly requested fix owns a runner. No stride, heading
+          or sensor access is inferred from route stops or the camera centre. */}
+      {supported && !contextLost && !sessionSignal?.aborted && props.userId && showLocation && position &&
+        runnerAnchor?.fix===position && runnerAnchor.map===map.current &&
+        <MapRunner key={props.userId} userId={props.userId} map={runnerAnchor.map} anchor={runnerAnchor.node}
+          accuracyMeters={position.accuracy}
+          location={{lng:position.point[0],lat:position.point[1]}} warning={position.accuracy>MAX_ACCURACY_M}/>}
+      {supported && !guiding && <div className="rt-map-tools">
         <button type="button" aria-label={tilted ? 'In 2D anzeigen' : 'In 3D anzeigen'} aria-pressed={tilted}
           onClick={() => map.current?.easeTo({pitch:tilted ? 0 : coursePitch, bearing:tilted ? 0 : BEARING_DEGREES, duration:300})}>
           {tilted ? '3D' : '2D'}
@@ -551,7 +659,7 @@ export default function RouteMap(props: Props) {
           onClick={() => {fitted.current=true;if (map.current) frame(map.current, props)}}><Maximize size={17}/></button>}
       </div>}
       {showLocation && <button className="rt-locate" type="button" disabled={busy} onClick={locate} aria-label="Standort zentrieren">
-        <LocateFixed size={20}/>{busy ? 'Suche …' : position ? '± '+position.accuracy+' m' : 'Standort'}
+        <LocateFixed size={20}/>{busy ? 'Suche …' : position ? '± '+Math.ceil(position.accuracy)+' m' : 'Standort'}
       </button>}
       {status !== 'mapped' ? <div className="rt-state" role="status">
         {sketch ? 'Lokale Skizze' : status === 'loading' ? 'Karte lädt …' : status === 'partial' ? 'Karte lückenhaft' : status === 'empty' ? 'Keine Wege sichtbar' : status === 'offline' ? 'Ohne Kartendaten' : '3D nicht verfügbar'}

@@ -1,3 +1,5 @@
+import {faceFit} from './faceFit.ts';
+
 // RCB2 has one immutable vertex/index buffer per athlete. The optical
 // panels and hair locks are regular, disconnected grids. Retarget those
 // grids in bind space so the same profile follows the original rig in all
@@ -55,6 +57,48 @@ bool haircut(inout vec3 p,inout vec3 normal,inout vec3 dye){
   float u=uv.x,a=uv.y,i=float(lock);
   vec3 hairBase=hairColor.r>0.?hairColor:mix(vec3(.18,.11,.14),vec3(.33,.15,.11),model);
   dye=hairBase*(.72+.22*sin(i*4.13)+.15*sin(a))+.018;
+  if(hair==7){
+    // Two coiled buns. Each bundle is a set of closed loops with
+    // progressively smaller rings toward the top of the coil.
+    if(lock>=28)return false;
+    float side=lock%2==0?1.:-1.;
+    float layer=floor(i*.5)/13.,phi=circle*u+layer;
+    vec3 radial=vec3(cos(phi),0.,sin(phi));
+    normal=cos(a)*radial+vec3(0.,sin(a),0.);
+    p=vec3(.068*side,top-.041+.075*layer,.016)
+      +(.013+.026*sin(layer*3.14159))*radial+.012*normal;
+    if(layer<.2)dye=accentColor;
+    return true;
+  }
+  if(hair==8){
+    // A graduated central crest swept backwards from the brow.
+    if(lock>=30)return false;
+    float row=floor(i/3.)/9.,phi=1.16-2.23*row;
+    float offset=mod(i,3.)-1.;
+    vec3 root=vec3(0.,cos(phi),sin(phi));
+    vec3 along=vec3(0.,-root.z,root.y);
+    normal=cos(a)*along+vec3(sin(a),0.,0.);
+    float lift=.055+.052*sin(3.14159*(row*.78+.23))-.011*abs(offset);
+    p=crown+root*(.081+u*lift)+vec3(.016*offset,0.,-.044*u*u)
+      +.020*(1.-smoothstep(.32,1.,u))*normal;
+    return true;
+  }
+  if(hair==9){
+    // Layered waves wrap behind the ears and curve back under the jaw.
+    if(lock>=36)return false;
+    float phi=1.03+4.22*mod(i,18.)/17.+.08*floor(i/18.);
+    float tilt=.26+1.24*smoothstep(0.,.66,u);
+    vec3 radial=vec3(sin(phi),0.,cos(phi));
+    vec3 across=vec3(radial.z,0.,-radial.x);
+    vec3 outward=sin(tilt)*radial+vec3(0.,cos(tilt),0.);
+    normal=cos(a)*outward+sin(a)*across;
+    float wave=.007*sin(u*12.+.73*i);
+    float drop=smoothstep(.57,1.,u);
+    p=crown+outward*(.090+.009*floor(i/18.)+wave-.014*drop)
+      +vec3(0.,-(.112+.018*sin(i*3.3))*drop,0.)
+      +(.022*(1.-smoothstep(.79,1.,u)))*normal;
+    return true;
+  }
   if(hair==1||hair==0){
     // A staggered crown of curls or swept locks. Every root starts
     // below the scalp. The shorter peripheral tier clears the temples.
@@ -191,6 +235,7 @@ bool accessory(inout vec3 p,inout vec3 normal,inout vec3 dye,inout int part){
   return true;
 }
 
+${faceFit}
 bool identityFit(inout vec3 p,inout vec3 normal,inout vec3 dye,inout int part){
   float eyeLine=mix(1.5737,1.5344,model);
   float jaw=1.-smoothstep(eyeLine-.055,eyeLine-.002,p.y);
@@ -198,12 +243,16 @@ bool identityFit(inout vec3 p,inout vec3 normal,inout vec3 dye,inout int part){
   if(part==5)return haircut(p,normal,dye);
   if(part>=6&&part<=8)return accessory(p,normal,dye,part);
   if(part==1||part==4||part==9||part==10){
-    float shape=features.y==2.?-.104:features.y==0.?.059:0.;
-    float rest=model<.5?.059:0.;
-    float width=1.+head*(shape-rest)*(.33+.67*jaw);
-    p.x*=width;
-    normal.x/=width;
-    p.z+=.006*(shape-rest)*head*jaw;
+    if(features.y>=3.){
+      if(head>0.)sculpt(p,normal,dye,part,int(features.y),eyeLine);
+    }else{
+      float shape=features.y==2.?-.104:features.y==0.?.059:0.;
+      float rest=model<.5?.059:0.;
+      float width=1.+head*(shape-rest)*(.33+.67*jaw);
+      p.x*=width;
+      normal.x/=width;
+      p.z+=.006*(shape-rest)*head*jaw;
+    }
   }
   // Increase or reduce the muscle envelope continuously around the
   // original joints. Preserve the glove, grip, finger and foot anchors.
@@ -255,7 +304,7 @@ const rebind=/* glsl */`
   if(outfit.w>.5&&kind==5.&&features.x!=5.*model){
     i=2;
     j=4;
-    t=1.-smoothstep(1.31,1.48,p.y);
+    t=features.x==9.?0.:1.-smoothstep(1.31,1.48,p.y);
   }
 `;
 

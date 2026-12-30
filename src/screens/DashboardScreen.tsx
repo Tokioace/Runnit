@@ -1,3 +1,4 @@
+import { ChatOrb } from './ChatOrb';
 import { useRivalInbox } from '../hooks/useRivalInbox';
 import { SPRINT_DISTANCES } from '../lib/sprintDistance.ts';
 import { useMemo, useState } from 'react';
@@ -29,7 +30,8 @@ const formatDate = (date: string) => {
 
 export default function DashboardScreen({ displayName, userId, sessionSignal, selectSolo }: DashboardProps) {
   const accountStandings = useMemo(() => createHomeStandingsLoader(supabase),[]);
-  const { races, totals, ghostSessions, now, loading, error, refresh } = useRunnerHistory(userId, false, sessionSignal, 'times');
+  const { races, totals, ghostSessions, now, loading: reading, hasBoundedHistory, error, refresh } = useRunnerHistory(userId, false, sessionSignal, 'times');
+  const loading = reading && !hasBoundedHistory;
 
   const [messagesOpen, setMessagesOpen] = useState(false);
   const name = userId ? displayName?.trim() || 'RUNNER' : 'GAST';
@@ -37,8 +39,9 @@ export default function DashboardScreen({ displayName, userId, sessionSignal, se
   const completed = races.find(race => race.completed) ?? null;
   const pendingCount = races.filter(race => !race.completed && !race.archivedPersonal).length;
   const [params] = useSearchParams();
-  const inbox=useRivalInbox(userId ?? undefined,sessionSignal,'summary',params.get('classic')!=='1');
-  const alerts=inbox ? inbox.requests+inbox.plans+inbox.unread : undefined;
+  const inbox=useRivalInbox(userId ?? undefined,sessionSignal,'summary',true);
+  const chat=userId && sessionSignal && <ChatOrb userId={userId} session={sessionSignal} inbox={inbox}/>;
+  const alerts=inbox && {requests:inbox.requests,plans:inbox.plans,unread:inbox.unread};
   const snapshot = useMemo(() => ready ? {
     nowMs:now.getTime(),profile:accountSprintProfile(races,ghostSessions,now.getTime(),sessionSignal),
     training:homeTraining(races,ghostSessions,now.getTime()),
@@ -161,6 +164,7 @@ export default function DashboardScreen({ displayName, userId, sessionSignal, se
         <div className="runnit-showcase-note" aria-live="polite">{!userId ? 'GASTMODUS · DUELLE ERFORDERN EINE ANMELDUNG' : error ? 'DATENVERBINDUNG PRÜFEN' : ''}</div>
       </div>
       <BottomNav />
+      {chat}
     </main>
   );
 
@@ -168,5 +172,6 @@ export default function DashboardScreen({ displayName, userId, sessionSignal, se
     <HomeView key={userId ?? 'guest'} userId={userId ?? undefined} name={name} account snapshot={snapshot} accountAlerts={alerts}
       failed={!!error} refresh={refresh} load={accountStandings} sessionSignal={sessionSignal} selectSolo={selectSolo}/>
     <Nav userId={userId ?? undefined} account/>
+    {chat}
   </>;
 }

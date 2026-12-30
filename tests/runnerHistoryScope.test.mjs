@@ -91,6 +91,7 @@ async function populate(screen, session, id) {
 }
 
 function empty(view, loading) {
+  assert.equal(view.hasBoundedHistory, false);
   assert.equal(view.loading, loading);
   if (loading) assert.equal(view.error, null);
   else assert.match(view.error, /Sitzung/);
@@ -201,6 +202,25 @@ test('restoring the history view refreshes once and never revives a retired logi
   assert.equal(requests.length, 6);
 });
 
+test('a confirmed empty profile survives reconnect but never a failed refresh or retry', async t=>{
+  const {render,requests,reconnect}=mount(t);
+  const session=new AbortController();
+  empty(render(session),true);
+  for(const request of requests)request.resolve({data:[]});
+  await setImmediate();
+  assert.equal(render(session).hasBoundedHistory,true);
+  reconnect();
+  const pending=render(session);
+  assert.ok(pending.loading && pending.hasBoundedHistory);
+  requests[2].resolve({error:{code:'403'}});
+  requests[3].resolve({data:[]});
+  await setImmediate();
+  const failed=render(session);
+  assert.ok(failed.error && !failed.hasBoundedHistory);
+  failed.refresh();
+  empty(render(session),true);
+});
+
 test('bounded history isolates two logins of the same user before effects and during loading', async t => {
   const screen = mount(t);
   const {render, requests} = screen;
@@ -212,6 +232,7 @@ test('bounded history isolates two logins of the same user before effects and du
   assert.equal(requests.length, 5);
   assert.ok(pending.every(item=>!item.signal.aborted));
   assert.equal(render(old).races[0].id, 'old'); // Same-session refresh preserves its snapshot.
+  assert.equal(render(old).hasBoundedHistory, true);
   empty(render(next), true);
   empty(render(next), true);
   assert.ok(pending.every(item=>item.signal.aborted));

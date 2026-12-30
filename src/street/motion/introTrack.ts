@@ -1,3 +1,4 @@
+import {legacyPortrait} from './studio/legacyPortrait.ts';
 import type {TrackAthlete} from './studio/teamStadium';
 import type {SoleContact} from './studio/teamStride';
 import { paint as paintGarment } from './studio/garments.ts';
@@ -957,7 +958,7 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
       const portrait=b+(replay&&printed?1.0625:1);
       // Keep the selected jaw distinct even when the portrait atlas is
       // unavailable. Blend back into the existing fit below the visor.
-      const jaw=replay?[1,.923,.83][look.face]/(slim?.923:1):1;
+      const jaw=replay?legacyPortrait[look.face].chin/(slim?.923:1):1;
       if(ghost&&!player)form(b+1,skin,[-1,0,0,12],[3,12,12,8],[13,19,17,2],[21,20,18],[36,19,18],[49,0,0]);
       else form(portrait,skin,[-2,0,0,13],[0,7,7*jaw,12],[4,13,(slim?10:12)*jaw,7],
         [11,17,(slim?14:16)*(.35+.65*jaw),4],[17,19,slim?16:18,2],[22,20,18],[35,19,18],[49,0,0]);
@@ -1065,7 +1066,21 @@ export function introKit(userLook:Look,ghost:boolean,opponent?:Look,replay=false
           form(b+1,skin,[12,0,0,0,17*side],[17,3,2,1,18*side],[24,3,3,0,18*side],[26,0,0,0,17*side]);
         }
       }
-      if(stadium&&look.hair===1){
+      if(player&&look.hair===7){
+        for(const z of [-17,17]){
+          form(b+1,hair,[41,4,4,-6,z],[50,11,11,-7,z],[56,10,10,-8,z],[61,0,0,-8,z]);
+        }
+      }else if(player&&look.hair===8){
+        for(let i=-4;i<=4;i++){
+          const x=i*4;
+          form(b+1,hair,[37,5,6,x],[49,8,7,x-3],[69-i*i*.94,.2,.2,x*1.6-9]);
+        }
+      }else if(player&&look.hair===9){
+        for(let i=0;i<10;i++){
+          const a=1.04+4.2*i/9,x=21*Math.cos(a),z=21*Math.sin(a);
+          form(b+1,hair,[2+2*Math.cos(i),1,1,x,z],[13,7,6,x,z],[34,7,7,x,z],[47,6,6,x*.65,z*.65]);
+        }
+      }else if(stadium&&look.hair===1){
         // Low-poly curls, kept clear of the headband.
         for(let i=0;i<8;i++){
           const angle=i*Math.PI/4;

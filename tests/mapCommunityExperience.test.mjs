@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { reconcileOpenRaces } from '../src/lib/reconcileOpenRaces.ts';
-import { buildCommunityCollections } from '../src/lib/mapCommunityLayers.ts';
+import { buildCommunityCollections, syncCommunityLayers, COMMUNITY_REAL_SOURCE, COMMUNITY_GPS_SOURCE } from '../src/lib/mapCommunityLayers.ts';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
@@ -47,6 +47,45 @@ test('regional clusters cannot count demo players, demo races or the device GPS'
   assert.equal(collections.gps.features.length, 1);
   assert.deepEqual(collections.real.features[1].geometry.coordinates, [13.4, 52.5]);
   assert.ok(collections.real.features.every(f => f.geometry.coordinates[0] !== 9.4));
+});
+
+test('stationary fixes only reload changed GeoJSON, including badge expiry and restored styles', () => {
+  const updates = [];
+  const sources = new Map();
+  const map = {
+    getSource(id) {
+      if (!sources.has(id)) {
+        let data = { type: 'FeatureCollection', features: [] };
+        sources.set(id, {
+          serialize: () => ({ type: 'geojson', data }),
+          setData(next) { updates.push(id); data = next; },
+        });
+      }
+      return sources.get(id);
+    },
+  };
+  const coords = { lat: 48.947, lng: 9.42 };
+  const fix = { ...coords, accuracyMeters: 3, sampledAtMs: Date.now() };
+  for (let i=0; i<60; i++) syncCommunityLayers(map, [], { ...fix, sampledAtMs: fix.sampledAtMs-i });
+  assert.deepEqual(updates.splice(0), [COMMUNITY_GPS_SOURCE]);
+  const race = { ...coords, id:'mine', kind:'race', isOwn:true };
+  const badge = () => sources.get(COMMUNITY_REAL_SOURCE).serialize().data.features[0].properties;
+  syncCommunityLayers(map, [race], fix);
+  assert.equal(badge().nearbyGps, 1);
+  syncCommunityLayers(map, [{ ...race }], { ...fix, sampledAtMs: fix.sampledAtMs-40_000 });
+  assert.equal(badge().nearbyGps, 0);
+  assert.equal(badge().gpsInRadius, 1);
+  syncCommunityLayers(map, [race], { ...fix, accuracyMeters: 200 });
+  assert.equal(badge().gpsInRadius, 0);
+  assert.deepEqual(updates.splice(0), Array(3).fill(COMMUNITY_REAL_SOURCE));
+  syncCommunityLayers(map, [race], { ...fix, lng: 9.44 });
+  assert.deepEqual(updates.splice(0), [COMMUNITY_GPS_SOURCE]);
+  sources.clear();
+  syncCommunityLayers(map, [race], { ...fix, lng: 9.44 });
+  assert.deepEqual(updates.splice(0), [COMMUNITY_REAL_SOURCE, COMMUNITY_GPS_SOURCE]);
+  syncCommunityLayers(map, [], null);
+  assert.deepEqual(updates.splice(0), [COMMUNITY_REAL_SOURCE, COMMUNITY_GPS_SOURCE]);
+  for (const source of sources.values()) assert.deepEqual(source.serialize().data.features, []);
 });
 
 test('country map uses MapLibre clustering with real totals and zoom-to-explore', () => {

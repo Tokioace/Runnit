@@ -505,7 +505,7 @@ async function routes(first, second, runner, suffix) {
   await first.context().grantPermissions(['geolocation'], { origin: target.origin })
   await first.context().setGeolocation({ latitude: 0, longitude: 0, accuracy: 3 })
   await first.getByRole('button',{name:'Manuell',exact:true}).click()
-  const canvas = first.locator('.rt-map canvas')
+  const canvas = first.locator('.rt-map canvas.maplibregl-canvas')
   await canvas.waitFor()
   await first.getByRole('button', { name: 'Standort zentrieren' }).click()
   await first.getByRole('button', { name: 'Standort zentrieren' }).waitFor()

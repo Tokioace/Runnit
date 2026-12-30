@@ -1,3 +1,6 @@
+import { RankingVisit } from './lib/rankingVisit';
+import { MenuChatOrb } from './screens/ChatOrb';
+import { chatMenu } from './lib/chatPosition';
 import { sprintRouteRedirect } from './lib/sprintNavigation';
 import { isRecordLoginTarget } from './lib/recordNavigation';
 import type { DuelRematch } from './hooks/useDuelRematch';
@@ -198,7 +201,7 @@ function ConnectedApp() {
   // The route contains no participant, duel or contact identifier. Discard
   // the selection as soon as the plan or this exact login is left.
   const [rematch,selectRematch]=useState<DuelRematch>();
-  const planPath='/rivals?tab=contacts&plan=1';
+  const planPath='/rivals?tab=calendar&plan=1';
   const atPlan=location.pathname+location.search===planPath;
   useEffect(()=>{
     // Router navigation can commit after the selection. Clear on an actual
@@ -419,12 +422,12 @@ function ConnectedApp() {
             : <Navigate to={auth.user ? '/home' : routeLoginPath(location.search, location.hash)} replace />} />
           <Route path="/map" element={<MapScreen key={raceSessionKey(auth.user)} auth={auth} onRematch={openRematch} selectSolo={solo.select} />} />
           <Route path="/ghost-run" element={<GhostRunScreen key={raceSessionKey(auth.user)} auth={auth} comparison={solo.comparison} selectSolo={solo.select} />} />
-          <Route path="/leaderboard" element={<>
+          <Route path="/leaderboard" element={<RankingVisit key={raceSessionKey(auth.user)} session={auth.user?.sessionSignal}>
             {menu.get('view') === 'records' || menu.get('classic') === '1'
               ? <LeaderboardScreen key={raceSessionKey(auth.user)} userId={auth.user?.id} displayName={auth.user?.displayName} sessionSignal={auth.user?.sessionSignal} />
               : <AccountRankings key={raceSessionKey(auth.user)} userId={auth.user?.id} sessionSignal={auth.user?.sessionSignal}/>}
             <Nav userId={auth.user?.id} account/>
-          </>} />
+          </RankingVisit>} />
           <Route path="/intro" element={<Intro key={auth.user?.id ?? 'guest'} userId={auth.user?.id}/>} />
           <Route path="/settings" element={<>
             <main className="aero-page st-settings"><div className="aero-wrap st-stack">
@@ -455,6 +458,8 @@ function ConnectedApp() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+      {auth.user?.sessionSignal && readyRoute===location.pathname && chatMenu(location.pathname,menu) &&
+        <MenuChatOrb key={raceSessionKey(auth.user)} userId={auth.user.id} session={auth.user.sessionSignal}/>}
       </PortraitProvider>
       {!(location.pathname==='/routes' && new URLSearchParams(location.search).has('run')) && ['/races','/coach','/home','/routes','/rivals','/leaderboard','/profile','/runner'].includes(location.pathname) &&
         <Suspense fallback={null}><Coach hintsReady={readyRoute===location.pathname} sprint={sprint} key={raceSessionKey(auth.user)} userId={auth.user?.id}/></Suspense>}

@@ -56,6 +56,37 @@ function render(ghostSessions,races=[]){
   set({now,races,ghostSessions});
   return renderToStaticMarkup(h(StaticRouter,{location:'/profile'},h(Screen,{name:'Pilot',userId:'owner'})));
 }
+test('Home bell and tile distinguish requests, messages, appointments and mixed alerts',()=>{
+  function links(accountAlerts,props={}){
+    const html=renderToStaticMarkup(h(StaticRouter,{location:'/home?distance=50'},
+      h(HomeView,{account:true,userId:'owner',accountAlerts,...props})));
+    const anchors=html.match(/<a [^>]+>.*?<\/a>/gs);
+    const href=link=>link.match(/href="([^"]+)"/)[1].replaceAll('&amp;','&');
+    const bell=anchors.find(link=>link.includes('Meldung'));
+    const tile=anchors.find(link=>link.includes('sr-rivals'));
+    return {bell:href(bell),label:bell.match(/aria-label="([^"]+)"/)[1],
+      tile:href(tile),caption:tile.match(/<p>([^<]+)/)[1],
+      crew:href(anchors.find(link=>/Crew finden|Registrieren/.test(link)))};
+  }
+  for(const [requests,unread,plans,target,caption] of [
+    [1,0,0,'/rivals?tab=contacts&filter=requests','Zu Anfragen'],
+    [0,2,0,'/rivals?tab=contacts&open=inbox','Zur Chat-Lobby'],
+    [0,0,3,'/rivals?tab=calendar','Zu Terminen'],
+    [0,1,1,'/rivals','Zur Übersicht'],[1,0,1,'/rivals','Zur Übersicht'],
+    [1,1,0,'/rivals','Zur Übersicht'],[1,2,1,'/rivals','Zur Übersicht'],
+  ]){
+    const total=requests+unread+plans;
+    assert.deepEqual(links({requests,unread,plans}),{bell:target,tile:target,caption,
+      label:total===1?'1 neue Meldung':total+' neue Meldungen',crew:'/rivals?tab=crew'});
+  }
+  const empty={bell:'/rivals',label:'Meldungen',tile:'/rivals?tab=calendar',caption:'Duell planen',crew:'/rivals?tab=crew'};
+  assert.deepEqual(links(),empty);
+  assert.deepEqual(links({requests:0,unread:0,plans:0}),empty);
+  const stale={requests:0,unread:2,plans:0};
+  assert.deepEqual(links(stale,{sessionSignal:AbortSignal.abort()}),empty);
+  assert.deepEqual(links(stale,{userId:undefined}),{...empty,tile:'/rivals',caption:'Anmelden',crew:'/register'});
+});
+
 test('Home follows the selected distance, the profile follows the latest active finish',()=>{
   const duel = {id:'old',completed:true,outcome:'won',distanceM:75,timeMs:12340,occurredAt:solo(1).created_at};
   const races=[duel,{...duel,id:'loss',distanceM:50,timeMs:7100,outcome:'lost'},

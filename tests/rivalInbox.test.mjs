@@ -2,7 +2,8 @@ import test from 'node:test';
 import { rivalLogin } from './helpers/rivalLogin.mjs';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
-import { rivalMessages } from '../src/db/rivalMessages.ts';
+import { rivalMessages, validRivalText } from '../src/db/rivalMessages.ts';
+import { dismissChat, isChatDismissed, newChatPreview } from '../src/lib/chatEntry.ts';
 import {
   rivalInbox, markRivalSeen, RivalInboxDenied, RivalInboxUnavailable,
 } from '../src/db/rivalInbox.ts';
@@ -263,4 +264,77 @@ test('timeouts bound both a stalled identity proof and a transport ignoring canc
     await flush();
     assert.equal(f.calls.length,stall==='rpc'?1:0);
   }
+});
+
+test('the notification clock is opt-in, cannot include peers and never counts as a receipt',async()=>{
+  const f=fixture()
+  const read=mode=>rivalInbox(f.client,f.scope,mode,true)
+  const data={...summary,ok:true,latest_us:1798560000000001}
+  f.answer=reply(data)
+  assert.deepEqual(await read('summary'),{...summary,latestUs:data.latest_us})
+  assert.deepEqual(f.calls[0].args,{p_user_id:owner,p_action:'activity',p_peer_id:null,p_version:null,p_through:null})
+  f.answer=reply({...data,preview:'Sprint?'})
+  assert.equal((await read('preview')).preview,'Sprint?')
+  assert.equal(f.calls[1].args.p_action,'activity_preview')
+  for(const change of [{preview:'Sprint?'},{threads:[thread]},{sender:peer.id},{unread:0},
+    ...[undefined,null,0,-1,.1,2**53,'1'].map(latest_us=>({latest_us}))]){
+    f.answer=reply({...data,...change})
+    await assert.rejects(read('summary'),generic)
+    assert.equal(f.calls.at(-1).args.p_action,'activity')
+  }
+  f.answer=reply({...data,latest_us:null,unread:0})
+  assert.equal((await read('summary')).latestUs,0)
+  f.answer=reply({ok:true,...list})
+  assert.deepEqual(await read('list'),list)
+  assert.equal(f.calls.at(-1).args.p_action,'list')
+})
+
+test('legacy inbox falls back once per session on an explicit unknown action only',async()=>{
+  const f=fixture()
+  const read=()=>rivalInbox(f.client,f.scope,'summary',true)
+  const replies=[reply({ok:false}),reply({...summary,ok:true}),reply({...summary,ok:true})]
+  Object.defineProperty(f,'answer',{get:()=>replies.shift()})
+  assert.deepEqual(await read(),summary)
+  assert.deepEqual(await read(),summary)
+  assert.deepEqual(f.calls.map(c=>c.args.p_action),['activity','summary','summary'])
+  const other=fixture()
+  other.answer={status:403,error:{code:'42501'},data:null}
+  await assert.rejects(rivalInbox(other.client,other.scope,'summary',true),generic)
+  assert.deepEqual(other.calls.map(c=>c.args.p_action),['activity'])
+})
+
+test('a valid message cut at a non-breaking space still wakes the orb at the same unread count',async()=>{
+  const f=fixture(),{session}=f.scope
+  const latest_us=1798560000000001
+  newChatPreview(session,{...summary,latestUs:latest_us-1})
+  dismissChat(session)
+  // Match rival_inbox's rtrim(left(body,56),E' \n') at a distance and unit.
+  const prefix='🏁'+'a'.repeat(50)+' 100'
+  const body=prefix+'\u00a0m'
+  assert.ok(validRivalText(body))
+  const preview=[...body].slice(0,56).join('').replace(/[ \n]+$/u,'')
+  assert.equal(preview,prefix+'\u00a0')
+  f.answer=reply({ok:true,...summary,latest_us,preview})
+  const inbox=await rivalInbox(f.client,f.scope,'preview',true)
+  assert.deepEqual(inbox,{...summary,latestUs:latest_us,preview:prefix})
+  assert.equal(newChatPreview(session,inbox),true)
+  assert.equal(isChatDismissed(session),false)
+  assert.equal(newChatPreview(session,inbox),false)
+  assert.deepEqual(f.calls.map(c=>c.args.p_action),['activity_preview'])
+})
+
+test('the separate in-app preview accepts only bounded text and an unread count',async()=>{
+  const f=fixture();
+  const data={...summary,ok:true,preview:'Noch 50 m?'};
+  f.answer=reply(data);
+  assert.equal((await f.read('preview')).preview,data.preview);
+  await assert.rejects(f.read('summary'));
+  for(const bad of [{preview:'a'.repeat(57)},{preview:'a'.repeat(56)+'\u00a0'},{preview:'a\u202eb'},
+    {preview:'a\ufeff'},{preview:'a\t'},{preview:'a\r'},{preview:'a '},{preview:'a\n'},
+    {unread:0},{threads:[thread]},{sender:peer.id}]){
+    f.answer=reply({...data,...bad});
+    await assert.rejects(f.read('preview'));
+  }
+  f.answer=reply({...data,preview:null});
+  assert.deepEqual(await f.read('preview'),summary);
 });

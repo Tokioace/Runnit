@@ -199,7 +199,7 @@ export default function AccountPlans({userId,session,peer,fromCalendar,initialDi
   const slot=plan?.slot;
   const inWindow=!!slot && Math.abs(slot-now)<3600000;
   const rematch=plan===null && !!ownDuelTime;
-  return <Screen title="1v1 planen" scene="rivals" className="account-plans" back={fromCalendar?"/rivals?tab=calendar":"/rivals?tab=contacts"}
+  return <Screen title="1v1 planen" scene="rivals" className="account-plans account-social" back="/rivals?tab=calendar"
     caption={<span><LockKeyhole size={16} aria-hidden/>Privater Termin</span>}>
     <section ref={board} className="aero-glass plan-board" aria-busy={busy}>
       <header className={rematch?'plan-rematch':undefined}>

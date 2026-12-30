@@ -355,7 +355,7 @@ test('fitted heads stay on the moving joint across cuts, hair, accessories and c
 });
 
 test('Sprint and Alpine wrap both eyes of each fitted head at distinct depths and heights',()=>{
-  for(const [model,head] of heads.entries())for(const face of [0,1,2]){
+  for(const [model,head] of heads.entries())for(const face of choices.face.keys()){
     const shapes=[6,7].map(accessory=>{
       const look={...initialLook,model,face,accessory};
       const {vertices:v}=tailor(look,'face','sprint',head);

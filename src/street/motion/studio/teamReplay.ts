@@ -5,6 +5,7 @@ import zoe from './zoe-support.bin?url&inline';
 import zakRun from './zak-run.bin?url&inline';
 import zoeRun from './zoe-run.bin?url&inline';
 import {visorStyle,type Look} from '../settings';
+import {releaseDetachedCanvas} from '../replayClock';
 import {athleteDevice} from './athleteDevice';
 import {teamStride,teamBindings,teamPaletteSize} from './teamStride';
 
@@ -17,7 +18,13 @@ export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,s
   const device=await athleteDevice(canvas,id,signal,bindTeam,pair);
   if(!device)return;
   const {gl,dispose,indexCount,firstIndex,camera,target,bones}=device;
-  if(signal.aborted||!bones){dispose();return;}
+  // The lane may already have unmounted before it could retain this GL
+  // context. A model change on a connected canvas keeps the context alive.
+  function release(){
+    dispose();
+    releaseDetachedCanvas(canvas,gl);
+  }
+  if(signal.aborted||!bones){release();return;}
   const style=visorStyle(look.accessory);
   const skip=firstIndex(hideShield(id,look.accessory),look.accessory);
   gl.uniform1f(device.design,Math.max(0,style));
@@ -41,7 +48,7 @@ export async function openTeamReplay(canvas:HTMLCanvasElement,look:Look,id:0|1,s
       return frame.shadows;
     },
     close(){
-      dispose();
+      release();
       canvas.width=canvas.height=1;
     }
   };

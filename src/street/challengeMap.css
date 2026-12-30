@@ -10,9 +10,13 @@
   border-radius:50%;background:var(--aero-glass);box-shadow:var(--aero-rim);border:1px solid #d5faff;
 }
 .dark [data-street-map] .runnit-arcade-map-back {width:44px;height:44px}
+/* Keep the title and switch within their measured rail even when the
+   browser's default h1 and paragraph margins have not been reset yet. */
 .dark [data-street-map] .runnit-arcade-map-heading-copy {line-height:1.04}
+.dark [data-street-map] .runnit-arcade-map-heading-copy :is(h1,p) {margin:0}
+.dark [data-street-map] .runnit-arcade-map-header * {box-sizing:border-box}
 .dark [data-street-map] .runnit-arcade-map-heading-copy>span {
-  font-size:clamp(10px,2.7vw,12px);letter-spacing:.13em;color:#bbf6ff;
+  display:block;font-size:clamp(10px,2.7vw,12px);letter-spacing:.13em;color:#bbf6ff;
 }
 .dark [data-street-map] .runnit-arcade-map-heading-copy h1 {
   font-size:clamp(15px,4.82vw,24px);letter-spacing:-.02em;line-height:1.13;
@@ -666,4 +670,19 @@
 .dark [data-street-map] .st-feed-retry {
   display:grid;gap:8px;margin-block:8px;padding:12px;
   background:#001f40dc;color:#fff4d1;border:1px solid #ffc96e;border-radius:16px;
+}
+
+/* Distant daylight in the tilted street view. Keep the credits, all pins,
+   controls and route geometry in their native stacking and hit-test order. */
+.dark [data-street-map] .runnit-gl-canvas:not(.is-offline) .maplibregl-canvas-container::after {
+  content:"";position:absolute;inset:0 0 auto;height:max(25%,calc(var(--runnit-map-tools-top) + 60px));pointer-events:none;
+  opacity:var(--city-daylight,0);
+  background:
+    radial-gradient(circle at 13% 38%,rgba(212,249,255,var(--city-night,0)) 0 1px,transparent 1.6px) 0 0/113px 79px,
+    radial-gradient(circle at 56% 17%,rgba(134,202,255,var(--city-night,0)) 0 .7px,transparent 1.3px) 0 0/79px 43px,
+    linear-gradient(rgba(68,40,161,calc(.64 * var(--visible-dusk,var(--city-dusk,0)))),rgba(255,131,97,calc(.8 * var(--visible-dusk,var(--city-dusk,0)))) 57%,transparent 84%),
+    linear-gradient(rgba(3,9,39,var(--city-night,0)),rgba(7,30,87,var(--city-night,0)) 42%,rgba(22,100,172,calc(.83 * var(--city-night,0))) 72%),
+    radial-gradient(ellipse 42% 34% at 75% 61%,#fffff8bb,transparent 55%),
+    url('/street/deck.webp') 66% 6% / auto 178% no-repeat,#11baff;
+  mask-image:linear-gradient(#000 56%,#000c 70%,transparent 100%);
 }

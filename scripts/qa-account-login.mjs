@@ -4,7 +4,7 @@
 // the Auth, build receipt and preview smoke checks in memory. Keep the guards intact.
 // No changes to dist. This cannot verify WKWebView, the Keychain or email delivery.
 import { settleStudioImages } from './qa-studio-images.mjs'
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -127,7 +127,7 @@ try {
     await context.routeWebSocket('**/*',socket=>socket.close())
     await context.route('**/*',async route=>{
       const req=route.request(), url=new URL(req.url()), path=url.pathname
-      if (path===inboxRPC) return unavailableInbox(route, activeSession, 'summary', errors)
+      if (isInboxRPC(path)) return unavailableInbox(route, activeSession, 'summary', errors)
       if (url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')) {
         if (native && path===entry) return route.fulfill({contentType:'application/javascript',body:iosEntry})
         const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
@@ -286,7 +286,7 @@ try {
       await page.waitForURL(origin+'/home')
       await page.locator('.sr-welcome h1').filter({hasText:user.user_metadata.display_name}).waitFor()
       await page.locator('.sr-board-body[aria-busy=false]').waitFor()
-      assert.equal(await page.locator('.sr-bar a[aria-label="Meldungen"]').getAttribute('href'),'/rivals?tab=contacts')
+      assert.equal(await page.locator('.sr-bar a[aria-label="Meldungen"]').getAttribute('href'),'/rivals')
       const stored=await storage(sessionKey)
       if(native){
         assert.ok(vaultReads>0 && vaultWrites>0)

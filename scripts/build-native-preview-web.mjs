@@ -107,6 +107,11 @@ export function previewEnvironment(env){
  const mode=env.RUNNIT_NATIVE_BACKEND_MODE||'offline';
  if(mode!=='offline'&&mode!=='test'&&mode!=='internal-beta')throw Error('Unknown native preview backend mode');
  if(mode!=='internal-beta'&&(selectedReplay(env)||selectedAccount(env)))throw Error('Reviewed account requires RUNNIT-BETA');
+ // Only explicit offline QA may enable the staged rankings. Override both
+ // Vite variables even when the caller relies on the default offline mode.
+ const offlinePodium=env.RUNNIT_NATIVE_BACKEND_MODE==='offline'&&env.VITE_RUNNIT_PODIUM_ENABLED==='true'&&
+   env.RUNNIT_EXTERNAL_BETA!=='true'&&env.RUNNIT_NATIVE_INTERNAL_BETA!=='true'&&env.RUNNIT_TEST_BACKEND!=='true'&&
+   env.RUNNIT_BUILD_TESTFLIGHT!=='true'&&env.RUNNIT_UPLOAD_TESTFLIGHT!=='true';
  const flags={
   VITE_SHARED_COURSES_TEST:mode==='internal-beta'?'false':'true',
   VITE_ACCOUNT_DELETION_REQUESTS_ENABLED:'false',
@@ -114,7 +119,8 @@ export function previewEnvironment(env){
   VITE_APPROVED_LEGAL_PAGES_JSON:'',
   VITE_IOS_PREVIEW_SMOKE:mode==='offline'||(mode==='test'&&env.RUNNIT_BUILD_SIMULATOR==='true'&&env.RUNNIT_BUILD_TESTFLIGHT==='false')?'true':'false',
   VITE_BETA_ELO_ENABLED:'false',
-  VITE_BETA_REGIONS_ENABLED:'false',
+  VITE_RUNNIT_PODIUM_ENABLED:offlinePodium?'true':'false',
+  VITE_BETA_REGIONS_ENABLED:offlinePodium&&env.VITE_BETA_REGIONS_ENABLED==='true'?'true':'false',
   VITE_HISTORY_PAIR_BATCH_ENABLED:'false',
   VITE_COMPLETE_STATISTICS_ENABLED:'false',
  };
@@ -130,6 +136,13 @@ export function previewEnvironment(env){
   validateNativeDispatch(env,env.GITHUB_SHA);
   Object.assign(flags,reviewedAccount(env));
   if(ref!==MIXED_BETA_REF)throw Error('Internal beta requires exact RUNNIT-BETA project');
+  // Only for the reviewed, explicitly dispatched upload. The public
+  // capability probe must succeed before building and before sending.
+  if(env.RUNNIT_UPLOAD_TESTFLIGHT==='true'&&env.RUNNIT_NATIVE_PERSONAL_SERVICES==='runnit/personal-v1'){
+   if(env.RUNNIT_EXTERNAL_BETA==='true')throw Error('Personal services require internal beta');
+   flags.VITE_RUNNIT_PODIUM_ENABLED='true';
+   flags.VITE_BETA_REGIONS_ENABLED='true';
+  }
   if(env.RUNNIT_NATIVE_TEST_DATA_CONFIRMED!==undefined)throw Error('Internal beta must not assert synthetic provenance');
  }else{
   if(env.RUNNIT_NATIVE_INTERNAL_BETA==='true')throw Error('Synthetic and internal beta are mutually exclusive');

@@ -286,7 +286,7 @@ function Drafts({id, editing, owner, sessionSignal, training, beginAccountMutati
           {local && <p className="rt-retention rt-draft-note">
             <strong>Entwurf verfällt beim App-Neustart oder Abmelden.</strong> Weg vor Ort prüfen.
           </p>}
-          <RouteMap points={course.points} stops={stops} requireMapConsent sessionSignal={sessionSignal} />
+          <RouteMap userId={owner} points={course.points} stops={stops} requireMapConsent sessionSignal={sessionSignal} />
           <AccountCourseHistory course={course} userId={owner} sessionSignal={sessionSignal}/>
           <Elevation points={course.points} sessionSignal={sessionSignal}/>
           {!local && <p className="rt-retention">In deinem RUNNIT-Konto. Prüfe den Weg vor Ort.</p>}

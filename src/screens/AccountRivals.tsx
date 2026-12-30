@@ -4,12 +4,13 @@ import AccountCalendar from './AccountCalendar';
 import AccountPlans from './AccountPlans';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChevronDown, Crown, History, MapPinned, RefreshCw, Swords, UsersRound } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Crown, History, MapPinned, RefreshCw, Swords } from 'lucide-react';
 import { useRunnerHistory } from '../hooks/useRunnerHistory';
 import { summarizeRivals } from '../lib/competition';
 import { duelComparison } from '../lib/raceTimeDisplay';
 import { isRecordedBy, type RaceHistoryItem } from '../lib/runnerHistory';
 import { duelMapEntry, isSprintDistance, SPRINT_DISTANCES, type SprintDistance } from '../lib/sprintDistance';
+import { RivalNav } from './AccountSocial';
 import AccountContacts from './AccountContacts';
 import RaceCrest from '../street/ui/RaceCrest';
 import '../street/ui/aero.css';
@@ -42,17 +43,18 @@ export default function AccountRivals({userId, sessionSignal, rematch}:Props) {
     <Link className="aero-button" to="/home">Zurück zu Home</Link>
   </main>;
   if (sessionSignal && query.get('tab')==='crew') {
-    return <AccountCrews key={userId} userId={userId} session={sessionSignal}/>;
+    const lobby=query.get('open')==='inbox';
+    return <AccountCrews key={userId+(lobby?'-lobby':'')} userId={userId} session={sessionSignal} lobby={lobby}/>;
   }
   if (sessionSignal && query.get('tab')==='calendar') {
-    return <AccountCalendar key={userId} userId={userId} session={sessionSignal}/>;
-  }
-  if (sessionSignal && query.get('tab')==='contacts') {
     if(query.get('plan')==='1' && rematch?.session===sessionSignal && rematch.userId===userId &&
        isSprintDistance(rematch.distance) && rematch.peer.id!==userId && rematch.peer.state==='accepted' && rematch.peer.version) {
       return <AccountPlans key={rematch.peer.version} userId={userId} session={sessionSignal}
         peer={rematch.peer} initialDistance={rematch.distance} ownDuelTime={rematch.ownDuelTime}/>;
     }
+    return <AccountCalendar key={userId} userId={userId} session={sessionSignal}/>;
+  }
+  if (sessionSignal && query.get('tab')==='contacts') {
     return <AccountContacts key={userId} userId={userId} session={sessionSignal}/>;
   }
   return <RivalHistory key={userId} userId={userId} sessionSignal={sessionSignal}/>;
@@ -86,11 +88,7 @@ function RivalHistory({userId,sessionSignal}:Props) {
         <Link to="/home" aria-label="Zurück zu Home" className="aero-glass"><ArrowLeft/></Link>
         <div>
           <h1 className="aero-title">Rivals</h1>
-          <div className="soc-caption">
-            <Link to="/rivals?tab=contacts"><UsersRound size={19} aria-hidden/>Kontakte</Link>
-            <Link to="/stats"><History size={19} aria-hidden/>Verlauf</Link>
-            <Link to={links.records}><Crown size={19} aria-hidden/>Rekorde</Link>
-          </div>
+          <div className="soc-caption"><RivalNav/></div>
         </div>
       </header>
       <div className="soc-tabs aero-glass" role="group" aria-label="Bilanz nach Distanz">
@@ -114,6 +112,10 @@ function RivalHistory({userId,sessionSignal}:Props) {
             <Matchups key={filter} rivals={rivals} races={filtered}/>}
           {!!rivals.length && <p className="ar-note">Nur bestätigte Duelle aus den letzten 150 Verlaufseinträgen.</p>}
         </section>}
+      <nav className="rival-more aero-glass" aria-label="Deine Ergebnisse">
+        <Link to="/stats"><History size={18} aria-hidden/>Verlauf</Link>
+        <Link to={links.records}><Crown size={18} aria-hidden/>Rekorde</Link>
+      </nav>
     </div>
   </main>;
 }

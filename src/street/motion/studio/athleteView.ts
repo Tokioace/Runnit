@@ -1,5 +1,5 @@
 import {profileBody,visorStyle,type Look} from '../settings';
-import {comicLens,teamLens,hideShield,type ComicFrame} from './comicModel';
+import {comicLens,teamLens,inspectionLens,hideShield,type ComicFrame} from './comicModel';
 import {blinkOnset,blinkSpan,type AthleteCataloguePart} from './studioView.ts';
 import {catalogueTarget} from './catalogueTarget.ts';
 import {releaseDetachedCanvas} from '../replayClock.ts';
@@ -7,7 +7,7 @@ import {athleteDevice} from './athleteDevice';
 
 // The gallery and the Creator each own their canvas. Explicit captures
 // are synchronous so the buffer can be read before the browser discards it.
-type Outfit={frame:ComicFrame|'welcome';look:Look;width?:number;height?:number};
+type Outfit={frame:ComicFrame|'welcome';look:Look;faceTool?:boolean;width?:number;height?:number};
 function greetingLens(id:0|1,aspect:number){
   // The side rails overlap the canvas. Leave room for the raised arm
   // through a full turn and hold headroom steady on tall phones.
@@ -66,7 +66,7 @@ export async function openAthlete(canvas:HTMLCanvasElement,id:0|1,signal:AbortSi
       if(canvas.height!==height)canvas.height=height;
       const aspect=width/height;
       const frame=outfit?.frame;
-      const lens=frame==='welcome'?greetingLens(id,aspect):
+      const lens=outfit?.faceTool?inspectionLens(id,aspect):frame==='welcome'?greetingLens(id,aspect):
         frame?teamLens(id,frame,aspect):comicLens(id,portrait,aspect);
       paint(width,height,lens,yaw,withoutVisor,time,style,outfit?.look,false,frame==='welcome');
       return true;

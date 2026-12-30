@@ -39,7 +39,7 @@ test('history clock is local-only, refreshes on visibility and disposes its time
 test('Stats chart and weekly totals consume the same observation time',()=>{
  const s=readFileSync(new URL('../src/hooks/useRunnerHistory.ts',import.meta.url),'utf8');
  const stats=readFileSync(new URL('../src/screens/StatsScreen.tsx',import.meta.url),'utf8');
- assert.match(s,/return \{ races: visibleState\.races, ghostSessions: visibleState\.ghostSessions,\s*loading: visibleState\.loading, error: visibleState\.error, totals, refresh, now,\s*statisticsRaces, statisticsGhostSessions, completePerformance: completeStatistics\?\.performance \?\? null,\s*statisticsComplete: Boolean\(completeStatistics\) \}/);
+ assert.match(s,/return \{ races: visibleState\.races, ghostSessions: visibleState\.ghostSessions,\s*loading: visibleState\.loading, error: visibleState\.error, totals, refresh, now,\s*statisticsRaces, statisticsGhostSessions, completePerformance: completeStatistics\?\.performance \?\? null,\s*statisticsComplete: Boolean\(completeStatistics\),\s*hasBoundedHistory: visibleState\.hasBoundedHistory === true && !sessionScope\?\.aborted \}/);
  assert.match(s,/calculateActivityTotals\(statisticsRaces, statisticsGhostSessions, currentLocalWeekStart\(now\), now.getTime\(\)\)/);
  assert.match(stats,/calculateStatsOverview\(statisticsRaces,statisticsGhostSessions,now,totals\),\[statisticsRaces,statisticsGhostSessions,now,totals\]/);
 });

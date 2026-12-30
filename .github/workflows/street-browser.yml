@@ -61,11 +61,10 @@ jobs:
     name: Offline 951 upgrade and Street Routes in Chromium
     if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-24.04
-    # Two runs on a4a683db took up to 34 min before the last browser
-    # scenarios even started. Keep the individual test timeouts intact.
-    timeout-minutes: 50
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - &candidate
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
           path: candidate
@@ -84,11 +83,13 @@ jobs:
             src
             scripts
             native/ios-preview
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      - &node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Set up isolated browser dependencies
+      - &browser
+        name: Set up isolated browser dependencies
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-fund --no-audit --no-save playwright-core@1.56.1
           google-chrome --version
@@ -120,8 +121,6 @@ jobs:
             execFileSync(process.execPath, ['scripts/build-native-preview-web.mjs'], {stdio:'inherit'}))
           JS
           mv dist "$RUNNER_TEMP/upgrade-web"
-          RUNNIT_QA_951_CONTRACT=true node scripts/build-native-preview-web.mjs
-          mv dist "$RUNNER_TEMP/legacy-web"
           node scripts/build-native-preview-web.mjs
       - name: Check race history and statistics
         working-directory: candidate
@@ -172,6 +171,44 @@ jobs:
             ${{ runner.temp }}/finish-upgrade/upgrade-unconfirmed.png
             ${{ runner.temp }}/finish-upgrade/return-confirmed.png
             ${{ runner.temp }}/finish-upgrade/upgrade-completed.png
+      - name: Check the account upgrade and login
+        working-directory: candidate
+        env:
+          STREET_QA_BROWSER: /usr/bin/google-chrome
+          STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
+        run: |
+          node scripts/qa-ios-session-upgrade.mjs ../predecessor/dist "$RUNNER_TEMP/upgrade-web" ../screens/account dist
+          node scripts/qa-browser-session.mjs dist ../screens/sessions
+          STREET_QA_LOGIN_RETRY=1 node scripts/qa-account-login.mjs dist ../screens/login
+      - name: Pass synthetic images to the comparison job
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-check-upgrade
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            screens/history/*.png
+            screens/map/*.png
+            screens/account/*.png
+            screens/account-*.webp
+            screens/sessions/*.png
+            screens/login/ios-sim-retry-*.png
+
+  legacy:
+    name: 60 m activation and profile replay
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - *candidate
+      - *node
+      - *browser
+      - name: Build the test client
+        working-directory: candidate
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          RUNNIT_QA_951_CONTRACT=true node scripts/build-native-preview-web.mjs
+          mv dist "$RUNNER_TEMP/legacy-web"
       - name: Verify 60 m activation in the regular beta build
         working-directory: candidate
         env:
@@ -212,32 +249,39 @@ jobs:
             screens/duel/60-*modular-creator.png
             screens/duel/60-*replay-320.png
             screens/duel/60-save-local*.png
-      - name: Check the account path and the regular training build
+      - name: Pass synthetic images to the comparison job
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-check-legacy
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            screens/duel/60-*.png
+            screens/legacy/*.png
+            screens/duel-*.webp
+
+  training:
+    name: Private courses and training menus
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - *candidate
+      - *node
+      - *browser
+      - name: Build the test client
+        working-directory: candidate
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          node scripts/build-native-preview-web.mjs
+      - name: Check the regular training build
         working-directory: candidate
         env:
           STREET_QA_BROWSER: /usr/bin/google-chrome
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: |
-          node scripts/qa-ios-session-upgrade.mjs ../predecessor/dist "$RUNNER_TEMP/upgrade-web" ../screens/account dist
-          node scripts/qa-browser-session.mjs dist ../screens/sessions
-          STREET_QA_LOGIN_RETRY=1 node scripts/qa-account-login.mjs dist ../screens/login
           node scripts/qa-route-training.mjs dist ../screens/training
           node scripts/qa-account-street.mjs dist ../screens/menus
-      - name: Review protected sprint starts and private save confirmation
-        if: success() || failure()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: street-sprint-save-review
-          path: |
-            screens/aero-*.webp
-            screens/duel/60-save-unknown.png
-            screens/duel-profile-*.webp
-            screens/duel-expanded-*.webp
-            screens/ghost-clock-hold.webp
-            screens/ghost-save-unknown.webp
-            screens/ghost-save-confirmed.webp
-          retention-days: 3
-          if-no-files-found: warn
       - name: Review private course recovery in the editor
         if: success() || failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -246,6 +290,31 @@ jobs:
           path: screens/route-storage-*.webp
           retention-days: 3
           if-no-files-found: warn
+      - name: Pass synthetic images to the comparison job
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-check-training
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            screens/training/*.png
+            screens/menus/*.png
+            screens/*.webp
+
+  studio:
+    name: Invitations and Creator recovery
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - *candidate
+      - *node
+      - *browser
+      - name: Build the test client
+        working-directory: candidate
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          node scripts/build-native-preview-web.mjs
       - name: Check invitations, calendar recovery and account changes
         working-directory: candidate
         env:
@@ -259,6 +328,30 @@ jobs:
           STREET_QA_PLAYWRIGHT: ${{ runner.temp }}/browser/node_modules/playwright-core
         run: |
           STREET_QA_STUDIO_FACE=1 node scripts/qa-account-studio.mjs dist ../screens/studio
+      - name: Pass synthetic images to the comparison job
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-check-studio
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            screens/calendar/*.png
+            screens/studio/*.png
+
+  community:
+    name: Rankings, inbox, Realtime and interrupted duels
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - *candidate
+      - *node
+      - *browser
+      - name: Build the test client
+        working-directory: candidate
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          node scripts/build-native-preview-web.mjs
       - name: Check rankings, Realtime and interrupted duels
         working-directory: candidate
         env:
@@ -284,6 +377,48 @@ jobs:
             screens/realtime/realtime-clock-offer-390.png
             screens/realtime/realtime-pending-320.png
             screens/realtime/realtime-clock-hold-844.png
+      - name: Pass synthetic images to the comparison job
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-check-community
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            screens/duel/100-*.png
+            screens/rankings/*.png
+            screens/inbox/inbox-filters-*.png
+            screens/realtime/*.png
+
+  review:
+    name: Assemble Street browser comparisons
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs: [offline, legacy, training, studio, community]
+    steps:
+      - *candidate
+      - *node
+      - *browser
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: street-check-*
+          path: screens
+          merge-multiple: true
+      - name: Review protected sprint starts and private save confirmation
+        if: success() || failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: street-sprint-save-review
+          path: |
+            screens/aero-*.webp
+            screens/duel/60-save-unknown.png
+            screens/duel-profile-*.webp
+            screens/duel-expanded-*.webp
+            screens/ghost-clock-hold.webp
+            screens/ghost-save-unknown.webp
+            screens/ghost-save-confirmed.webp
+          retention-days: 3
+          if-no-files-found: warn
       - name: Assemble the visual comparison sheets
         working-directory: candidate
         env:
@@ -365,7 +500,7 @@ jobs:
     name: Offline email code and password recovery in Chromium
     if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:

@@ -3,6 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Link, useSearchParams } from 'react-router-dom';
 import { Screen } from '../street/social/RankingUI';
 import { pendingConsentWrite, privacyReturn, withConsentWrite } from '../lib/rankingPrivacy';
+import { podiumEnabled } from '../db/sprintPages';
+import PodiumConsent from './PodiumConsent';
 import '../street/ui/aero.css';
 import '../styles/rankingPrivacy.css';
 import {
@@ -751,6 +753,7 @@ function useRankingConsent({user, beginAccountMutation}:UseSupabaseUserReturn, p
 
 function RankingPrivacy({auth,back}:{auth:UseSupabaseUserReturn;back:ReturnType<typeof privacyReturn>}) {
   const { optedIn, consentLoading, consentSaving, consentError, refreshConsent, saveConsent } = useRankingConsent(auth, 'privacy');
+  const [podiumBusy,setPodiumBusy]=useState(false);
   const pending = consentLoading || consentSaving || optedIn === null;
   const StatusIcon = consentError ? ShieldAlert : pending ? Shield : ShieldCheck;
   return <Screen title="Freigaben" scene="standings" className="ranking-privacy" back={back.href}
@@ -761,7 +764,7 @@ function RankingPrivacy({auth,back}:{auth:UseSupabaseUserReturn;back:ReturnType<
         <h2 className="aero-title" id="ranking-consent-title"><StatusIcon aria-hidden size={24}/>Deine 1v1-Ergebnisse</h2>
         <p>Mit deiner Freigabe können andere deinen Runner-Namen und deine Leistungen in öffentlichen Ranglisten sehen.</p>
         <label>Ergebnisse veröffentlichen
-          <input type="checkbox" checked={optedIn === true} disabled={pending}
+          <input type="checkbox" checked={optedIn === true} disabled={pending || podiumBusy}
             aria-describedby="ranking-consent-state" ref={input=>{if(input)input.indeterminate=pending;}}
             onChange={event=>{ void saveConsent(event.currentTarget.checked); }}/>
         </label>
@@ -771,6 +774,9 @@ function RankingPrivacy({auth,back}:{auth:UseSupabaseUserReturn;back:ReturnType<
           <button type="button" className="aero-button" disabled={consentLoading || consentSaving}
             onClick={refreshConsent}>Erneut laden</button></>}
         <p>Solo- und Ghost-Zeiten bleiben privat. Du kannst deine Freigabe hier jederzeit zurücknehmen.</p>
+        {podiumEnabled && optedIn===true && !pending && !consentError && auth.user?.sessionSignal && !auth.user.sessionSignal.aborted &&
+          <PodiumConsent userId={auth.user.id} session={auth.user.sessionSignal} beginAccountMutation={auth.beginAccountMutation}
+            setBusy={setPodiumBusy} reload={refreshConsent}/>}
         <Link className="aero-cta" to={back.href}>{back.label}</Link>
         <LegalLinks/>
       </section>

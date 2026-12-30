@@ -1,6 +1,7 @@
 // Run against a local build with Chromium. No account or network is required.
 import assert from 'node:assert/strict'
 import { choices } from '../src/street/motion/settings.ts'
+import { creatorOptions } from '../src/street/motion/creatorChoices.ts'
 const source = new URL(process.env.STREET_QA_ORIGIN ?? 'http://127.0.0.1:5173')
 assert.equal(source.hostname,'127.0.0.1')
 assert.equal(source.protocol,'http:')
@@ -125,7 +126,8 @@ try {
   for(const [model,name] of [['Frau','Zoe'],['Mann','Zak']]){
     await click(model)
     await page.locator('canvas.kit-canvas[data-team="'+name+'"]:visible').waitFor()
-    for(const [tab,field,total] of [['Gesicht','face',3],['Körper','build',3],['Haare','hair',7],
+    const options=field=>creatorOptions(choices.model.indexOf(model),field)
+    for(const [tab,field,total] of [['Gesicht','face',options('face').length],['Körper','build',3],['Haare','hair',options('hair').length],
       ['Extras','accessory',choices.accessory.length],['Oberteil','top',9],['Hose','legs',8],['Schuhe','shoes',7]]){
       await page.getByRole('group',{name:'Kategorien'}).getByRole('button',{name:tab,exact:true}).click()
       const loaded=await page.locator('.kit-samples button').evaluateAll(async buttons=>{
@@ -139,6 +141,8 @@ try {
       // A pending transfer shows a numbered choice. A cached photo of
       // this exact head may remain, but no packaged substitute may appear.
       assert.equal(loaded.length,total)
+      assert.deepEqual(await page.locator('.kit-samples button').evaluateAll(nodes=>nodes.map(el=>el.getAttribute('aria-label'))),
+        options(field).map(id=>choices[field][id]))
       for(const [index,item] of loaded.entries()){
         if(item?.startsWith('data:image/')&&field!=='build'&&field!=='face')continue
         assert.equal(item,String(index+1).padStart(2,'0'),model+' '+field)

@@ -3,9 +3,10 @@ import { Check, Shuffle, Layers, Plus, Shirt, Trash2, X } from 'lucide-react';
 import Athletes from './Athletes';
 import { teamLook } from './teamLook';
 import Runner from '../Runner';
-import { currentRunnerArt, runnerArtVersion, choices, coachLooks, parseLook, readPref, writePref, type CoachName, type Identity, type Look } from '../settings';
+import { currentRunnerArt, runnerArtVersion, choices, coachLooks, parseLook, loadPref, writePref, type CoachName, type Identity, type Look } from '../settings';
 
-type Entry = {look: Look; art?: string};
+type Entry = {look: Look; art?: string; raw:string};
+type Slot = Entry | null | undefined;
 type Props = Identity & {cover:(active:boolean)=>void; look:Look; shuffle:()=>void; thumbnail:()=>string|undefined; apply:(next:Look,id:number|CoachName|'team')=>void};
 const slots=[1,2,3];
 const coaches=['Zak','Zoe'] as const;
@@ -14,16 +15,18 @@ const same=(a:Look,b:Look)=>fields.every(key=>a[key]===b[key]);
 
 // A slot is one atomic local preference. The small body render is optional,
 // and is never written to the active portrait cache or account backup.
-function readSlot(userId:string|undefined,id:number):Entry|null {
+function readSlot(userId:string|undefined,id:number):Slot {
   try {
-    const data=JSON.parse(readPref(userId,'locker-'+id)||'null');
-    if(!data?.look)return null;
+    const raw=loadPref(userId,'locker-'+id);
+    if(!raw)return null;
+    const data=JSON.parse(raw);
+    if(!data?.look)return;
     const look=parseLook(data.look);
-    if(!same(look,data.look))return null;
+    if(!same(look,data.look))return;
     const art=currentRunnerArt(look,data)?data.art:undefined;
     return typeof art==='string' && art.length<300000 && /^data:image\/(webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(art)
-      ? {look,art} : {look};
-  } catch {return null;}
+      ? {look,art,raw} : {look,raw};
+  } catch {return;}
 }
 
 export default function Looks({cover,userId,look,thumbnail,apply,shuffle}:Props){
@@ -33,19 +36,43 @@ export default function Looks({cover,userId,look,thumbnail,apply,shuffle}:Props)
   useLayoutEffect(()=>{
     if(!preview&&dialog.current?.open)launch.current?.focus({preventScroll:true});
   },[preview]);
-  const [items,set]=useState<(Entry|null)[]>([]);
+  const [items,set]=useState<Slot[]>([]);
   const [pending,remove]=useState<number>();
   const [status,notify]=useState('');
   function refresh(){set(slots.map(id=>readSlot(userId,id)));}
+  // A truncated image may pass the URL check. Retire only that read,
+  // keeping the exact outfit and storage snapshot for the slot controls.
+  function missingImage(index:number,item:Entry){
+    set(previous=>previous[index]===item
+      ?previous.map(slot=>slot===item?{look:item.look,raw:item.raw}:slot)
+      :previous);
+  }
   function tryTeam(model:0|1,hidden=false,style=0){
     dialog.current?.close();
     cover(false);
     apply(teamLook(model,hidden,style),'team');
   }
+  // The dialog can outlive a slot change in another window. Recheck the
+  // exact snapshot after thumbnail capture and before the quota retry.
+  function unchanged(id:number){
+    const shown=items[id-1];
+    try{
+      if(shown!==undefined && (loadPref(userId,'locker-'+id)||null)===(shown?.raw??null))return true;
+    }catch{ /* A failed read cannot establish that the slot is empty. */ }
+    remove(undefined);
+    refresh();
+    notify('Platz geändert oder nicht lesbar. Bitte erneut prüfen.');
+    return false;
+  }
   function store(id:number,clear=false){
     const name='locker-'+id;
     const value=clear?'':JSON.stringify({look,art:thumbnail(),...runnerArtVersion});
-    const ok=writePref(userId,name,value)||(!clear&&writePref(userId,name,JSON.stringify({look})));
+    if(!unchanged(id))return;
+    let ok=writePref(userId,name,value);
+    if(!clear&&!ok){
+      if(!unchanged(id))return;
+      ok=writePref(userId,name,JSON.stringify({look}));
+    }
     remove(undefined);
     refresh();
     notify(ok?'Look '+id+(clear?' entfernt.':' auf diesem Gerät abgelegt.'):'Kein Zugriff auf den Gerätespeicher.');
@@ -73,17 +100,19 @@ export default function Looks({cover,userId,look,thumbnail,apply,shuffle}:Props)
           const title='Look '+id;
           return <Fragment key={id}>
             <button className="kit-slot" aria-current={current||undefined}
-              aria-label={title+(item?' anprobieren':' ablegen')}
+              aria-label={title+(item?' anprobieren':item===null?' ablegen':' neu laden')}
               onClick={()=>{
-                if(!item){store(id);return;}
+                if(item===null){store(id);return;}
+                if(!unchanged(id)||!item)return;
                 dialog.current?.close();
                 if(!current)apply(item.look,id);
               }}>
               <b>0{id} {current&&<Check size={17} strokeWidth={3}/>}</b>
               <span className="kit-stage" aria-hidden>
-                {item?item.art?<img src={item.art} alt=""/>:<Runner userId={userId} look={item.look} frame="body"/>:<Plus size={32}/>}
+                {item?item.art?<img key={fields.map(key=>item.look[key]).join('.')} src={item.art} alt=""
+                  onError={()=>missingImage(index,item)}/>:<Runner userId={userId} look={item.look} frame="body"/>:item===null?<Plus size={32}/>:null}
               </span>
-              <strong>{item?choices.top[item.look.top]:'Ablegen'}</strong>
+              <strong>{item?choices.top[item.look.top]:item===null?'Ablegen':'Neu laden'}</strong>
               {item&&<span className="kit-stripes" style={{backgroundColor:choices.fabric[item.look.fabric],
                 borderColor:choices.accent[item.look.accent]}}/>}
               {!item&&<span className="kit-stripes" aria-hidden/>}

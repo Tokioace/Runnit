@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {teamLook,teamModel,teamColors} from '../src/street/motion/studio/teamLook.ts'
 import {readFileSync} from 'node:fs'
-import {comicModel,teamLens} from '../src/street/motion/studio/comicModel.ts'
+import {comicModel,teamLens,inspectionLens} from '../src/street/motion/studio/comicModel.ts'
 import {choices,coachLooks,getLook,initialLook,parseLook,switchModel,hasVisor,visorStyle} from '../src/street/motion/settings.ts'
 
 test('new runners start with Zak without writing over a guest, legacy outfit or partial record',t=>{
@@ -189,4 +189,28 @@ test('gallery, saved team kit and replay use the same visor design on both athle
     }
   }
   for(const accessory of [1,2,3,4,5,8,'6',undefined])assert.equal(hasVisor(accessory),false)
+})
+
+test('personal cuts and hairstyles survive saved slots and refitting on either rig',()=>{
+  assert.deepEqual(choices.face.slice(0,3),['Markant','Oval','Schmal'])
+  assert.deepEqual(choices.hair.slice(0,7),['Undercut','Locken','Ponytail','Kurz','Buzz Cut','High Braids','Top Knot'])
+  assert.equal(choices.face.length,9)
+  assert.equal(choices.hair.length,10)
+  for(const id of [0,1])for(const face of choices.face.keys())for(const hair of choices.hair.keys()){
+    const item={...teamLook(id,false),face,hair,accessory:3}
+    const restored=parseLook(JSON.parse(JSON.stringify(item)))
+    assert.deepEqual(restored,item)
+    assert.deepEqual(switchModel(restored,1-id),{...item,model:1-id})
+  }
+})
+
+test('the live inspection crop enlarges both faces and keeps room for the visor switch',()=>{
+  for(const id of [0,1])for(const aspect of [.39,.53,.76,1,1.8]){
+    const {y,height,distance,depth}=inspectionLens(id,aspect)
+    const eye=id?1.5344:1.5737
+    assert.ok(height<teamLens(id,'portrait',aspect).height)
+    const screenY=(level,z)=>.5-(level-y)/(height*(1-(z-depth)/distance))
+    assert.ok(screenY(eye+.185,.15)>0)
+    assert.ok(screenY(eye-.13,.15)<.75)
+  }
 })

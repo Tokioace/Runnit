@@ -9,6 +9,13 @@ uniform vec3 skinColor;
 uniform float closing;
 uniform float model;
 out vec4 pixel;
+#ifdef MAP_VIEW
+uniform bool mapShadow;
+uniform vec3 mapSun;
+uniform float mapNight;
+uniform vec3 target;
+in float mapHeight;
+#endif
 #ifdef STADIUM
 in float opacity;
 in float soleDown;
@@ -17,6 +24,7 @@ uniform bool ghost;
 // Studio tailoring in centimetres on the undeformed RCB2 surface. Motion,
 // lane, reflection and camera never enter these pattern coordinates.
 uniform highp vec4 outfit;
+uniform highp vec4 features;
 uniform vec3 fabricColor;
 uniform vec3 accentColor;
 flat in int shoePart;
@@ -274,10 +282,47 @@ vec3 footwear(vec3 p,int cut,vec3 cloth,vec3 trim){
   if(cut==4||cut==6)shell=binding(shell,stripe(abs(sweep-11.)-1.74,.61));
   return shell;
 }
+// Marks use the undistorted face in centimetres, so they turn with the
+// cheeks and stay put through a blink. Fade details below a pixel.
+vec3 complexion(vec3 skin,int face){
+  vec2 p=vec2(local.x,local.y-mix(1.5737,1.5344,model))*100.;
+  float x=abs(p.x),y=p.y;
+  if(face==3){
+    vec2 g=p+vec2(.31*y,.16*p.x);
+    vec2 cell=floor(g);
+    vec2 offset=fract(vec2(cell.x*.73+cell.y*.31,cell.x*.24-cell.y*.79));
+    float size=.072+.093*offset.x;
+    float spot=paint(length(fract(g)-(.24+.52*offset))-size);
+    float cheek=1.-smoothstep(.48,1.,length(vec2(x-3.1,y*1.9+4.8))*.30);
+    return skin*(1.-.49*spot*cheek*(1.-smoothstep(.09,.24,aaWidth)));
+  }
+  if(face==6){
+    float mark=paint(length(p-vec2(4.24,-2.16))-.215);
+    return skin*(1.-.81*mark*(1.-smoothstep(.12,.34,aaWidth)));
+  }
+  if(face==8){
+    // Paired track stripes on one cheek follow the selected kit colour.
+    float line=p.y-.4*p.x+4.68;
+    float ends=paint(abs(p.x-4.38)-.93);
+    float mark=max(paint(abs(line)-.23),paint(abs(line+.64)-.12));
+    return mix(skin,accentColor,.94*mark*ends*(1.-smoothstep(.15,.55,aaWidth)));
+  }
+  return skin;
+}
 void main(){
+#ifdef MAP_VIEW
+ if(mapShadow){
+   float alpha=mix(.37,.17,smoothstep(.02,1.58,mapHeight));
+   pixel=vec4(vec3(.026,.079,.14)*alpha,alpha);
+   return;
+ }
+ vec3 L=normalize(mapSun);
+ vec3 mapUp=vec3(0.,target.yz);
+#else
+ vec3 L=normalize(vec3(-.72,.69,.75));
+#endif
  vec3 N=normalize(n),V=normalize(eye);
  if(dot(N,V)<0.) N=-N;
- vec3 L=normalize(vec3(-.72,.69,.75));
  vec3 H=normalize(V+L);
  float facing=clamp(dot(N,V),0.,1.);
  float lit=dot(N,L);
@@ -320,6 +365,9 @@ void main(){
      a=lower(p,legs,cloth,trim,print);
    }
  }
+ if(tag==1&&features.y>=3.&&local.z>.08&&local.y>1.405){
+   a=complexion(a,int(features.y));
+ }
  float covered=0.;
  if(tag==9&&closing>0.){
     float eyeY=mix(1.57316,1.53495,model);
@@ -333,6 +381,46 @@ void main(){
    float tone=smoothstep(.72,1.,skinColor.r)*(tag==1?1.:covered);
    a*=mix(vec3(1.),vec3(.858,.858,.88),tone);
  }
+#ifdef MAP_VIEW
+ // Keep the sun in world space. A broad, viewer-side reflection from
+ // the glass streets also lights vertical faces when the sun is behind
+ // the runner. Apply the light to the selected colours, not the canvas.
+ float hemisphere=.5+.5*dot(N,mapUp);
+ float light=clamp(.17+.83*lit,0.,1.);
+ vec3 windowLight=normalize(vec3(.68*L.x,.36,.91));
+ float fill=smoothstep(-.32,.97,dot(N,windowLight));
+ vec3 bounce=mix(vec3(.63,.62,.56),vec3(.91,.99,1.12),hemisphere);
+ vec3 art=a*(bounce+vec3(.66,.57,.44)*light+vec3(.49,.39,.33)*fill*(1.-.68*light));
+ // Bright sky reflected in the jersey weave, hair and curved shoulders.
+ float sheen=pow(max(0.,dot(N,normalize(windowLight+V))),9.);
+ float skyLight=hemisphere*(.32+.68*hemisphere);
+ art+=vec3(.058,.136,.208)*skyLight*(textile?1.:.43);
+ art+=vec3(.24,.25,.29)*(spec*.88+sheen*(textile?.42:.24));
+ art+=vec3(.22,.154,.095)*pow(light,4.)*(textile?.66:1.);
+ art=mix(art,a+.09,.44*reflectivePrint);
+ // The original, fully patterned kit supplies the emissive colour.
+ // Brighten the existing weave, crest and shoe panels within the mesh.
+ vec3 night=art;
+ if(textile){
+   float peak=max(a.r,max(a.g,a.b));
+   vec3 tint=a/max(peak,.10);
+   float emission=smoothstep(.02,.55,peak);
+   float gloss=.15*sheen+.09*spec+.15*pow(1.-facing,2.);
+   float gain=.20+.38*emission+.18*reflectivePrint+gloss;
+   night=art*.86+tint*gain;
+ }else{
+   float skinLight=tag==1?1.:covered;
+   night=art*mix(vec3(.72,.86,1.02),vec3(.99,.95,.98),skinLight);
+   night+=vec3(.026,.045,.066)*(.54+.46*hemisphere);
+   night+=vec3(.03,.13,.23)*(sheen+spec*.5+skyLight*.36);
+ }
+ art=mix(art,night,mapNight);
+ // Roll off sunlit whites while retaining differences in the light kits.
+ vec3 highlights=max(art-.78,vec3(0.));
+ art=min(art,vec3(.78))+.22*highlights/(highlights+.22);
+ art*=mix(.72,1.,smoothstep(.0,.11,mapHeight));
+ key=0.;
+#else
  vec3 dark=a*vec3(.54,.31,.63)+vec3(.046,.014,.09);
  vec3 sun=a*vec3(1.15,.99,.96)+vec3(.047,.018,.02);
  vec3 art=mix(dark,sun,band);
@@ -362,6 +450,7 @@ void main(){
  // Reflective jersey ink remains legible where the cel bands meet.
  art=mix(art,a,.64*reflectivePrint);
  art=mix(art,ink,key*.94);
+#endif
  if(tag==4||tag==9||tag==10)art=mix(art,a,.63*(1.-covered));
  if(tag==8)art=vec3(.98,.5,.024)+vec3(.1,.39,.29)*step(.3,lit)+vec3(.18,.21,.6)*step(.5,spec);
  if(tag==7){
@@ -371,7 +460,11 @@ void main(){
     float violet=step(.5,base.r);
     float y=(local.y-mix(1.5737,1.5344,violet))*32.;
     float x=atan(R.x,R.z);
+#ifdef MAP_VIEW
+    float sky=dot(R,mapUp)+.28*y-.045;
+#else
     float sky=R.y+.28*y-.045;
+#endif
     vec3 neon=mix(vec3(.015,.74,1.),vec3(1.,.04,.63),violet);
     vec3 deep=mix(vec3(.015,.08,.56),vec3(.39,.008,.59),violet);
     vec3 light=mix(vec3(.68,1.,1.),vec3(1.,.7,.98),violet);

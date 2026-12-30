@@ -1,6 +1,6 @@
 // node scripts/qa-account-rankings.mjs dist /tmp/account-rankings
 // Production entry, synthetic sessions, intercepted HTTP only. Consent changes only in the local double. No live services.
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { teamLook } from '../src/street/motion/settings.ts'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -54,7 +54,7 @@ try {
   await context.routeWebSocket('**/*', socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
-    if (path===inboxRPC) return unavailableInbox(route, viewer, 'summary', errors)
+    if (isInboxRPC(path)) return unavailableInbox(route, viewer, 'summary', errors)
     if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
@@ -139,21 +139,54 @@ try {
       if(scene==='rankings-ladder'||scene==='rankings-rivals'||scene==='rankings-return'){
         const note=page.locator('.account-records .soc-results > .soc-note')
         assert.ok(await note.evaluate(el=>{
-          const panel=el.closest('.soc-results').getBoundingClientRect()
+          const panel=el.closest('.soc-results')
+          const before=panel.scrollTop
+          panel.scrollTop=panel.scrollHeight
+          const top=(panel.querySelector('.ranking-podium')||panel).getBoundingClientRect().bottom
+          const bottom=panel.querySelector('.ranking-self')?.getBoundingClientRect().top??panel.getBoundingClientRect().bottom
           const range=document.createRange()
           range.selectNodeContents(el)
           const text=range.getBoundingClientRect()
-          return text.top>=panel.top-1 && text.bottom<=panel.bottom+1
+          panel.scrollTop=before
+          return text.top>=(panel.querySelector('.ranking-podium')?top:panel.getBoundingClientRect().top)-1 && text.bottom<=bottom+1
         }),'Clipped record note at '+width+' in '+scene)
       }
       if(['rankings','rankings-picked','rankings-versus'].includes(scene)){
-        assert.ok(await board.locator('.soc-results > .soc-note').evaluate(note=>
-          note.getBoundingClientRect().bottom<=note.closest('.soc-results').getBoundingClientRect().bottom+1),
-          'Three-runner note clipped at '+width+' in '+scene)
-        assert.ok(await board.locator('.soc-caption a').evaluate(el=>{
+        // With the top three and personal result pinned, the comparison
+        // has priority. The complete note must fit after scrolling to it.
+        assert.ok(await board.locator('.soc-results').evaluate(panel=>{
+          const podium=panel.querySelector('.ranking-podium')
+          const top=podium.getBoundingClientRect().bottom
+          const bottom=panel.querySelector('.ranking-self').getBoundingClientRect().top
+          const match=panel.querySelector('.soc-match')
+          const visible=el=>el.getBoundingClientRect().top>=top-1 && el.getBoundingClientRect().bottom<=bottom+1
+          if(match && !visible(match))return false
+          const offset=panel.scrollTop
+          if(match)panel.scrollTop=panel.scrollHeight
+          const readable=visible(panel.querySelector('.soc-note')) && Math.abs(podium.getBoundingClientRect().bottom-top)<=1
+          panel.scrollTop=offset
+          return readable
+        }),'Clipped comparison or three-runner note at '+width+' in '+scene)
+        assert.ok(await board.locator('.ranking-podium').evaluate(podium=>{
+          const times=Array.from(podium.querySelectorAll('.podium-plinth strong'))
+          const panel=podium.closest('.soc-results')
+          const limit=Math.min(panel.getBoundingClientRect().bottom,panel.querySelector('.soc-note').getBoundingClientRect().top,
+            podium.closest('.ranking-board').getBoundingClientRect().bottom)
+          return times.length===3&&times.every(t=>t.getBoundingClientRect().bottom<=limit+1)
+        }),'Clipped podium time at '+width+' in '+scene)
+        assert.ok(await more.evaluate(el=>{
           const box=el.getBoundingClientRect()
           return box.height>=44 && el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
-        }),'Route shortcut at '+width)
+        }),'Ranking options obscured at '+width)
+        if(scene==='rankings'){
+          await openTools()
+          assert.ok(await tools.locator('a[href="/routes"]').evaluate(el=>{
+            const box=el.getBoundingClientRect()
+            return box.height>=44 && el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+          }),'Route shortcut at '+width)
+          await more.press('Escape')
+          await tools.waitFor({state:'hidden'})
+        }
       }
       if(['rankings-error','rankings-loading','rankings-empty'].includes(scene)){
         const meters={'rankings-error':100,'rankings-loading':50,'rankings-empty':60}[scene]
@@ -198,22 +231,31 @@ try {
       if(scene==='rankings-100'||scene==='rankings-records'){
         assert.equal(await page.locator('.aero-dock').count(),1)
         assert.equal(await page.locator('.runnit-legends,.runnit-game-dock').count(),0)
-        assert.ok(await page.locator('.account-records').evaluate(el=>{
-          const targets=[...el.querySelectorAll('button,select')]
-          const choices=[...el.querySelectorAll('[aria-label="Renndistanz"] button')]
-          if(choices.map(button=>button.textContent).join('|')!=='50 m|60 m|100 m'||
-              choices.some(button=>button.offsetTop!==choices[0].offsetTop))return false
+        assert.ok(await records.evaluate(el=>{
+          const targets=[...el.querySelectorAll('button')]
           const panel=el.querySelector('.soc-results')
           const row=el.querySelector('.soc-row')
-          const label=el.querySelector('.record-picker span')
-          return label.offsetHeight<=Math.ceil(parseFloat(getComputedStyle(label).lineHeight))&&
-            panel.scrollWidth===panel.clientWidth&&
+          return panel.scrollWidth===panel.clientWidth&&
             row.getBoundingClientRect().bottom<=panel.getBoundingClientRect().bottom+1&&
             targets.every(button=>{
               const r=button.getBoundingClientRect()
               return r.height>=44&&r.width>=44&&button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
             })
         }),'Record controls or first result cropped at '+width)
+        await openFilters()
+        assert.ok(await filters.evaluate(dialog=>{
+          const choices=[...dialog.querySelectorAll('[aria-label="Renndistanz"] button')]
+          const label=dialog.querySelector('.record-picker span')
+          return choices.map(button=>button.textContent).join('|')==='50 m|60 m|100 m' &&
+            choices.every(button=>button.offsetTop===choices[0].offsetTop) &&
+            label.offsetHeight<=Math.ceil(parseFloat(getComputedStyle(label).lineHeight)) &&
+            dialog.scrollWidth<=dialog.clientWidth+1 &&
+            [...dialog.querySelectorAll('button,select')].every(button=>{
+              const r=button.getBoundingClientRect()
+              return r.height>=44 && r.width>=44 && button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+            })
+        }),'Record filter targets cropped at '+width)
+        await applyFilters()
       }
       if(scene==='dna-form'){
         assert.ok(await page.locator('.account-dna .soc-access').evaluate(link=>{
@@ -263,6 +305,32 @@ try {
     console.log(scene,'ok')
   }
   const board=page.locator('.account-rankings')
+  const more=board.locator('.ranking-more summary')
+  const tools=board.locator('.ranking-tools')
+  const openTools=async()=>{
+    await more.click()
+    await tools.waitFor()
+    assert.equal(await tools.getByRole('link').count(),4)
+  }
+  const records=page.locator('.account-records')
+  // The dialog is portalled to document.body, outside the records screen.
+  const filters=page.locator('dialog.record-options[open]')
+  const openFilters=async()=>{
+    await records.locator('.record-filter').click()
+    await filters.waitFor()
+  }
+  const applyFilters=async()=>{
+    await filters.getByRole('button',{name:'Ergebnisse anzeigen'}).click()
+    await filters.waitFor({state:'hidden'})
+    assert.ok(await records.locator('.record-filter').evaluate(el=>el===document.activeElement))
+  }
+  const recordDistance=async meters=>{
+    await openFilters()
+    const option=filters.getByRole('button',{name:meters+' m',exact:true})
+    await option.click()
+    await filters.getByRole('button',{name:meters+' m',exact:true,pressed:true}).waitFor()
+    await applyFilters()
+  }
   const rows=board.locator('.soc-row .soc-line[data-rank]')
   const match=board.locator('.soc-match')
   const standing=board.locator('.soc-standing')
@@ -289,12 +357,75 @@ try {
     if(athlete){
       assert.equal(await mine.count(),1)
       assert.equal(await mine.locator('[data-rank]').getAttribute('data-rank'),String(rank))
+      if(await mine.locator('.podium-figure').count()){
+        // The podium uses the full Creator capture. A WebGL salute can
+        // overlay it, while the comparison retains the same account's head.
+        const body='svg.podium-runner[data-view="body"] image'
+        assert.equal(await mine.locator(body).getAttribute('href'),'/street/athletes/'+athlete+'-body.webp')
+        if(container===board)assert.equal(await match.locator(head).getAttribute('href'),portrait(athlete))
+        assert.equal(await lines.locator(body).count(),1)
+        assert.equal(await lines.locator(head).count(),0)
+        const others=container.locator('.soc-row:not(.soc-earned)')
+        assert.equal(await others.locator('.podium-runner,.podium-champion').count(),0)
+        assert.equal(await others.locator('.sr-crest').count(),await others.count())
+        return
+      }
       assert.equal(await mine.locator(head).getAttribute('href'),portrait(athlete))
     }else assert.equal(await mine.count(),0)
     assert.equal(await lines.locator(head).count(),athlete?1:0)
     assert.equal(await lines.locator('.sr-crest').count(),await lines.count()-(athlete?1:0))
   }
   await login(owner,teamLook(1,false))
+  // The standard, non-paged endpoint can supply 100 verified records.
+  // Never discard places 11–100 or let the pinned surfaces cover a row.
+  const field=Array.from({length:100},(_,i)=>{
+    const rank=i+1
+    const runner=rank===82?owner:rank===1?neon:rank===2?sky:account(100+rank,'Sprint'+rank)
+    return score(rank,runner,8170+rank*11)
+  })
+  standings.set(60,field)
+  await page.goto(origin+'/leaderboard?view=records&distance=60')
+  const fieldPanel=records.locator('.soc-results')
+  const fieldBoard=fieldPanel.locator('.record-board[aria-busy=false]')
+  await fieldBoard.locator('.soc-row').first().waitFor()
+  await page.screenshot({path:resolve(output,'field-start.png')})
+  assert.equal(await fieldBoard.locator('.soc-row').count(),100,'Missing scores beyond the first ten')
+  assert.equal(await fieldBoard.locator('.podium-place').count(),3)
+  assert.equal(await fieldBoard.locator('ol .soc-row').count(),97)
+  assert.equal(await fieldBoard.locator('ol .soc-line').first().getAttribute('data-rank'),'4')
+  const jump=records.getByRole('button',{name:/Zu deinem Rang 82/})
+  for(const [width,height] of [[320,568],[390,844],[440,956],[568,320],[844,390]]){
+    await page.setViewportSize({width,height})
+    const measure=()=>fieldPanel.evaluate(panel=>{
+      const rect=selector=>panel.querySelector(selector).getBoundingClientRect()
+      const top=rect('.ranking-podium'),foot=rect('.ranking-self'),row=rect('.soc-earned')
+      return {y:top.top,bottom:foot.top,space:foot.top-top.bottom,
+        inside:row.top>=top.bottom-1&&row.bottom<=foot.top+1,clipped:panel.scrollWidth>panel.clientWidth+1}
+    })
+    await fieldPanel.evaluate(panel=>{panel.scrollTop=0})
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+    const start=await measure()
+    assert.ok(!start.clipped && start.space>=44,'No room for a record at '+width+' '+JSON.stringify(start))
+    const button=await jump.boundingBox()
+    await page.touchscreen.tap(button.x+button.width/2,button.y+button.height/2)
+    const mid=await measure()
+    assert.ok(mid.inside && Math.abs(mid.y-start.y)<=1 && Math.abs(mid.bottom-start.bottom)<=1,
+      'Jump or podium obscured at '+width+' '+JSON.stringify({start,mid}))
+    if(width===390)await page.screenshot({path:resolve(output,'field-mine.png')})
+    await fieldPanel.evaluate(panel=>{panel.scrollTop=panel.scrollHeight})
+    const end=await measure()
+    assert.ok(Math.abs(end.y-start.y)<=1 && Math.abs(end.bottom-start.bottom)<=1,'Podium moved at end '+width)
+    await fieldBoard.locator('[data-rank="100"]').evaluate(line=>line.scrollIntoView({block:'nearest'}))
+    assert.ok(await fieldBoard.locator('[data-rank="100"]').evaluate(line=>{
+      const rect=line.getBoundingClientRect(),panel=line.closest('.soc-results')
+      return rect.bottom<=panel.querySelector('.ranking-self').getBoundingClientRect().top+1 &&
+       rect.top>=panel.querySelector('.ranking-podium').getBoundingClientRect().bottom-1
+    }),'Last row is covered at '+width)
+  }
+  console.log('100 records, pinned podium and personal jump OK')
+  standings.set(60,[])
+  await page.setViewportSize({width:390,height:844})
+  await page.goto(origin+'/?classic=1')
   // Exercise the profile shortcut without inferring or changing consent.
   await page.goto(origin+'/dna?distance=60&tab=form')
   const dna=page.locator('.account-dna')
@@ -339,7 +470,8 @@ try {
     await privacy.getByText('Wird gespeichert …',{exact:true}).waitFor()
     await privacy.getByText('Zur Rangliste · 60 m').click()
     await board.locator('.soc-rank-loading').waitFor()
-    await board.getByRole('link',{name:'Freigaben',exact:true}).click()
+    await openTools()
+    await tools.getByRole('link',{name:'Freigaben',exact:true}).click()
     await toggle.waitFor()
     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
     assert.equal(distances.length,priorBoards,'Board read raced an outstanding privacy change')
@@ -415,12 +547,23 @@ try {
 
   standings.set(60,race)
   await page.goto(origin+'/leaderboard?distance=60&all=1')
-  await match.filter({hasText:'NeonRush'}).waitFor()
-  assert.match(await match.textContent(),/4\s*ms/)
-  assert.deepEqual(await match.locator('.soc-duo strong').allTextContents(),['8,104 s','8,100 s'])
+  await standing.waitFor()
+  assert.equal(await match.count(),0)
   assert.match(await standing.textContent(),/#2/)
   assert.deepEqual(await rows.evaluateAll(lines=>lines.map(line=>line.dataset.rank)),['1','2','3'])
   await capture('rankings')
+  const neonChoice=board.getByRole('button',{name:'Mit NeonRush vergleichen',exact:true})
+  await neonChoice.click()
+  await match.filter({hasText:'NeonRush'}).waitFor()
+  assert.match(await match.textContent(),/4\s*ms/)
+  assert.deepEqual(await match.locator('.soc-duo strong').allTextContents(),['8,104 s','8,100 s'])
+  await match.getByRole('button',{name:'Vergleich schließen'}).click()
+  await match.waitFor({state:'detached'})
+  assert.ok(await neonChoice.evaluate(el=>el===document.activeElement))
+  assert.equal(await neonChoice.getAttribute('aria-pressed'),'false')
+  // Keep the direct switch from an open comparison in the smoke as well.
+  await neonChoice.click()
+  await match.filter({hasText:'NeonRush'}).waitFor()
   const versus=board.locator('.soc-versus[aria-label="Mit Skyline vergleichen"]')
   const beforeChoice=distances.length
   const historyLength=await page.evaluate(()=>history.length)
@@ -449,8 +592,13 @@ try {
   // Another board entry for the same distance must not inherit this pick.
   await page.locator('.aero-dock a[href="/leaderboard"]').click()
   await page.waitForURL(origin+'/leaderboard')
-  await match.filter({hasText:'NeonRush'}).waitFor()
-  await board.getByRole('button',{name:'Mit NeonRush vergleichen'}).click()
+  // The URL changes before React commits the new visit. The previous
+  // board already has the same NeonRush button, so it cannot signal that
+  // the old comparison has been removed.
+  await match.waitFor({state:'detached'})
+  await neonChoice.waitFor()
+  assert.equal(await match.count(),0)
+  await neonChoice.click()
   await page.waitForFunction(()=>!!history.state?.usr?.rankingTicket)
   await checkComparisonState()
   await page.goBack()
@@ -490,13 +638,16 @@ try {
   await noComparison()
   await tab(50).click()
   await rows.first().filter({hasText:'AeroPilot'}).waitFor()
+  assert.equal(await match.count(),0)
+  await versus.click()
+  await match.filter({hasText:'Skyline'}).waitFor()
   await checkFaces(board,'zoe',1)
   assert.match(await standing.textContent(),/#1/)
   assert.equal(distances.at(-1),50)
   assert.ok(!distances.includes(75))
 
-  await board.getByRole('link',{name:'Rekorde'}).click()
-  const records=page.locator('.account-records')
+  await openTools()
+  await tools.getByRole('link',{name:'Rekorde'}).click()
   const ready=records.locator('.record-board[aria-busy=false]')
   const own=ready.locator('.soc-row.soc-earned').filter({hasText:'AeroPilot'})
   await own.waitFor()
@@ -504,7 +655,7 @@ try {
   assert.match(await ready.getAttribute('aria-label'),/50 m/)
   // The storage order can differ from the validated public rank order.
   standings.set(60,[...race].reverse())
-  await records.getByRole('button',{name:'60 m',exact:true}).click()
+  await recordDistance(60)
   await ready.and(records.locator('[aria-label*="60 m"]')).waitFor()
   await own.waitFor()
   assert.deepEqual(await ready.locator('.soc-row strong').allTextContents(),['8,100 s','8,104 s','8,42 s'])
@@ -512,7 +663,9 @@ try {
   standings.set(60,race)
   await capture('rankings-records')
   for(const metric of ['speed','acceleration','wins','streak','duels']){
-    await records.getByRole('combobox',{name:/Kategorie/}).selectOption(metric)
+    await openFilters()
+    await filters.getByRole('combobox',{name:/Kategorie/}).selectOption(metric)
+    await applyFilters()
     await own.waitFor()
     const value=await own.locator('strong').textContent()
     assert.equal(value,metric==='speed'?'3,6 km/h':metric==='acceleration'?'1,00 m/s²':'1')
@@ -549,10 +702,10 @@ try {
   showPair=false
   standings.set(100,[score(1,owner,13210)])
   await records.getByRole('tab',{name:'Rekorde'}).click()
-  await records.getByRole('button',{name:'100 m',exact:true}).click()
+  await recordDistance(100)
   await ready.and(records.locator('[aria-label*="100 m"]')).waitFor()
   await own.waitFor()
-  assert.equal(await records.locator('[aria-label="Renndistanz"] [aria-pressed=true]').textContent(),'100 m')
+  assert.match(await records.locator('.record-filter').getAttribute('aria-label'),/100 m/)
   assert.equal(await board.count(),0)
   assert.equal(distances.at(-1),100)
   await capture('rankings-100')
@@ -620,10 +773,12 @@ try {
   await checkRetiredLink('view=records&distance=75&invite=discard')
   const signIn=records.getByRole('link',{name:'Anmelden',exact:true})
   await page.goto(origin+'/leaderboard?view=records&distance=50&invite=discard')
-  await records.getByRole('button',{name:'100 m',exact:true}).click()
+  await recordDistance(100)
   await page.waitForURL(origin+'/leaderboard?view=records&distance=100')
   await page.reload()
-  await records.getByRole('button',{name:'100 m',pressed:true}).waitFor()
+  await openFilters()
+  await filters.getByRole('button',{name:'100 m',pressed:true}).waitFor()
+  await applyFilters()
   for(const [name,id,link] of [
     ['Wertung','ladder',records.getByRole('link',{name:'Für deine Bilanz anmelden'})],
     ['Rivalen','rivals',signIn]

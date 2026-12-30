@@ -1,26 +1,30 @@
+import ChatLobby from './ChatLobby';
 import { useRivalInbox } from '../hooks/useRivalInbox';
-import type { RivalInbox } from '../db/rivalInbox';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { RefreshCw, Shield, UserRoundPlus, UsersRound } from 'lucide-react';
+import { Ellipsis, RefreshCw, Shield, UserRoundPlus } from 'lucide-react';
 import { allowedRivalActions, rivalContacts, RivalContactsUnavailable,
   type RivalContact, type RivalMutation, type RivalState } from '../db/rivalContacts';
 import { supabase } from '../lib/supabaseClient';
 import { subscribeContactRefresh } from '../lib/contactRefresh';
 import AccountSocial from './AccountSocial';
 import AccountChat from './AccountChat';
-import AccountPlans from './AccountPlans';
 import RaceCrest from '../street/ui/RaceCrest';
 import '../styles/accountContacts.css';
 
 type Props = {userId:string; session:AbortSignal};
 type Confirmation = {peer:RivalContact; action:RivalMutation};
-const states:Record<RivalState,string> = {
-  incoming:'Möchte dein Kontakt werden', outgoing:'Anfrage gesendet', accepted:'Kontakt',
+const states:Record<Exclude<RivalState,'accepted'>,string> = {
+  incoming:'Möchte dein Kontakt werden', outgoing:'Anfrage gesendet',
   available:'Früheres Duell', blocked:'Für Anfragen gesperrt',
 };
-const order:RivalState[] = ['incoming','accepted','outgoing','available','blocked'];
-const inboxFilters=['Alle','Ungelesen','Termine','Anfragen'] as const;
+type Filter='contacts'|'requests'|'add'|'blocked';
+const empty:Record<Filter,string>={
+  contacts:'Noch keine Kontakte.',
+  requests:'Keine offenen Kontaktanfragen.',
+  add:'Hier findest du Runner aus deinen abgeschlossenen Duellen.',
+  blocked:'Du hast niemanden gesperrt.',
+};
 const label = (action:RivalMutation, peer:RivalContact) => ({
   request:'Anfragen', accept:'Annehmen', decline:'Ablehnen',
   remove:peer.state==='outgoing'?'Zurückziehen':'Entfernen', block:'Sperren', unblock:'Entsperren',
@@ -39,55 +43,51 @@ function message({peer,action}:Confirmation) {
 
 type ListProps = {
   contacts:RivalContact[];
-  inbox?:RivalInbox;
   confirmation?:Confirmation;
   busy:boolean;
   choose:(value?:Confirmation)=>void;
   submit:(value:Confirmation)=>void;
-  openPlan?:(peer:RivalContact)=>void;
-  openChat?:(peer:RivalContact)=>void;
+  filter:Filter;
+  changeFilter:(value:Filter)=>void;
 };
 
-export function ContactList({contacts, inbox, confirmation, busy, choose, submit, openChat, openPlan}:ListProps) {
-  const [filter,setFilter]=useState<typeof inboxFilters[number]>('Alle');
-  const threads=new Map(inbox?.threads.map(item=>[item.peer_id,item]));
-  const alerts=(peer:RivalContact)=>{
-    const thread=threads.get(peer.id);
-    return peer.state==='accepted' && thread?.version===peer.version ? thread : undefined;
-  };
-  // Filter only the current directory. Inbox totals alone never establish
-  // membership. A badge refresh must not hide an open confirmation.
+export function ContactList({contacts, confirmation, busy, choose, submit, filter, changeFilter}:ListProps) {
+  const members=contacts.filter(peer=>peer.state==='accepted');
+  const incoming=contacts.filter(peer=>peer.state==='incoming');
   const groups={
-    Alle:contacts,
-    Ungelesen:contacts.filter(peer=>!!alerts(peer)?.unread),
-    Termine:contacts.filter(peer=>alerts(peer)?.plan),
-    Anfragen:contacts.filter(peer=>peer.state==='incoming'),
+    contacts:members,
+    requests:[...incoming,...contacts.filter(peer=>peer.state==='outgoing')],
+    add:contacts.filter(peer=>peer.state==='available'),
+    blocked:contacts.filter(peer=>peer.state==='blocked'),
   };
-  const filters=inboxFilters.filter(key=>key==='Alle' || key===filter || groups[key].length);
-  const visible=groups[filter];
-  const rows=confirmation && contacts.includes(confirmation.peer) && !visible.includes(confirmation.peer)
-    ? [confirmation.peer,...visible] : visible;
-  return <section className="aero-glass ar-contact-list">
-    <h2><UsersRound size={20} aria-hidden/>Deine Rivalen</h2>
-    {filters.length>1 && (filter!=='Alle' || contacts.length>1) &&
-      <div className="soc-tabs aero-glass" role="group" aria-label="Postfach filtern">
-        {filters.map(key=><button type="button" key={key} disabled={busy || !!confirmation}
-          aria-pressed={filter===key} onClick={()=>setFilter(key)}>{key}</button>)}
-      </div>}
-    {!rows.length && <p role="status">{filter==='Alle'?'Hier findest du Runner aus deinen abgeschlossenen Duellen.':
-      !inbox && filter!=='Anfragen'?'Postfach noch nicht bestätigt.':'Keine passenden Kontakte.'}</p>}
-    {order.map(state=>rows.filter(peer=>peer.state===state)
-      .sort((a,b)=>Number(!!alerts(b))-Number(!!alerts(a))).map(peer=>{
-      const counts=alerts(peer);
+  const tab=(name:Filter)=>({
+    type:'button' as const, disabled:busy || !!confirmation,
+    'aria-pressed':filter===name, onClick:()=>changeFilter(name),
+  });
+  const rows=groups[filter];
+  return <section className="aero-glass ar-contact-list" aria-label="Kontaktverwaltung">
+    <div className="ar-directory-tabs" role="group" aria-label="Kontakte filtern">
+      <button {...tab('contacts')}>Kontakte <span>{members.length}</span></button>
+      <button {...tab('requests')}>Anfragen {!!incoming.length && <strong>{incoming.length}</strong>}</button>
+      <button {...tab('add')} aria-label="Kontakte hinzufügen"><UserRoundPlus size={21} aria-hidden/></button>
+      {(groups.blocked.length>0 || filter==='blocked') &&
+        <button {...tab('blocked')} aria-label="Gesperrte Kontakte"><Shield size={20} aria-hidden/></button>}
+    </div>
+    {!rows.length && <p className="ar-empty" role="status">{empty[filter]}</p>}
+    {rows.map(peer=>{
+      const state=peer.state;
       const selected = confirmation?.peer===peer ? confirmation : undefined;
+      const actions=allowedRivalActions(state);
+      const secondary=(action:RivalMutation)=>action==='block' || (state==='accepted' && action==='remove');
+      const actionButton=(action:RivalMutation)=>
+        <button key={action} className={action==='request'||action==='accept'?'aero-cta':'aero-button'}
+          disabled={busy || !!confirmation} onClick={()=>choose({peer,action})}>
+          {action==='request' && <UserRoundPlus size={17} aria-hidden/>}{label(action,peer)}
+        </button>;
       return <article className="ar-contact" key={peer.id} data-state={state}>
         <div className="soc-line">
           <RaceCrest name={peer.name}/>
-          <div className="soc-grow"><bdi>{peer.name}</bdi><small>{states[state]}</small></div>
-          {counts && <div className="ar-inbox">
-            {counts.unread>0 && <strong>{counts.unread>99?'99+':counts.unread} neu</strong>}
-            {counts.plan && <span>Termin</span>}
-          </div>}
+          <div className="soc-grow"><bdi>{peer.name}</bdi>{state!=='accepted' && <small>{states[state]}</small>}</div>
           {state==='blocked' && <Shield size={19} aria-hidden/>}
         </div>
         {selected ? <div role="group" aria-label={label(selected.action,peer)}>
@@ -96,33 +96,42 @@ export function ContactList({contacts, inbox, confirmation, busy, choose, submit
             <button className="aero-button" disabled={busy} onClick={()=>choose()}>Abbrechen</button>
             <button className="aero-cta" disabled={busy} onClick={()=>submit(selected)}>Bestätigen</button>
           </div>
-        </div> : <div className="soc-tools">
-          {state==='accepted' && openChat && <button className="aero-cta" disabled={busy || !!confirmation}
-            onClick={()=>openChat(peer)}>Chat</button>}
-          {state==='accepted' && openPlan && <button className="aero-button" disabled={busy || !!confirmation}
-            onClick={()=>openPlan(peer)}>{counts?.plan?'Termin öffnen':'1v1 planen'}</button>}
-          {allowedRivalActions(state).map(action=>
-            <button key={action} className={action==='request'||action==='accept'?'aero-cta':'aero-button'}
-              disabled={busy || !!confirmation} onClick={()=>choose({peer,action})}>
-              {action==='request' && <UserRoundPlus size={17} aria-hidden/>}{label(action,peer)}
-            </button>)}
+        </div> : state!=='accepted' && <div className="soc-tools">
+          {actions.filter(action=>!secondary(action)).map(actionButton)}
         </div>}
+        {!selected && actions.some(secondary) && <details className="ar-options" name="contact-actions">
+          <summary className="aero-glass" aria-label={'Weitere Aktionen für '+peer.name}>
+            <Ellipsis size={22} aria-hidden/>
+          </summary>
+          <div className="soc-tools">{actions.filter(secondary).map(actionButton)}</div>
+        </details>}
       </article>;
-    }))}
+    })}
   </section>;
 }
 
 export default function AccountContacts({userId,session}:Props) {
   const [query,navigate] = useSearchParams();
   const [selected,select] = useState<{peer:RivalContact; owner:AbortSignal}>();
-  const planning = query.get('plan')==='1';
-  const chat = (planning || query.get('chat')==='1') && selected?.owner===session ? selected.peer : undefined;
+  const lobby = query.get('open')==='inbox';
+  const view=query.get('filter');
+  const filter=view==='requests' || view==='blocked' || view==='add' ? view : 'contacts';
+  const chat = !lobby && query.get('chat')==='1' && selected?.owner===session ? selected.peer : undefined;
+  const orphanedChat = !lobby && !chat && query.get('chat')==='1';
+  useEffect(()=>{
+    // Forward or reload can restore the URL without its in-memory recipient.
+    // Keep the directory visible and re-enable its notification controls.
+    if(orphanedChat && !session.aborted)navigate({tab:'contacts'},{replace:true});
+  },[orphanedChat,session,navigate]);
   const flight = useRef<AbortController>();
   const lifecycle = useRef<ReturnType<typeof subscribeContactRefresh>>();
   const currentRows = useRef<RivalContact[]>();
   const [busy, setBusy] = useState(false);
-  const [rows, display] = useState<RivalContact[]>();
-  const inbox=useRivalInbox(userId,session,'list',chat?undefined:rows);
+  // The lobby must confirm membership itself before showing any threads.
+  // Visiting the directory never needs a private inbox list.
+  const [directory, display] = useState<{rows:RivalContact[]; lobby:boolean; owner:AbortSignal}>();
+  const rows=directory?.owner===session && directory.lobby===lobby ? directory.rows : undefined;
+  const inbox=useRivalInbox(userId,session,'list',lobby?rows:undefined,lobby);
   const [error, warn] = useState('');
   const [confirmation, choose] = useState<Confirmation>();
   const load = useCallback(async (pending?:Confirmation)=>{
@@ -138,7 +147,7 @@ export default function AccountContacts({userId,session}:Props) {
       const result = await rivalContacts(supabase,{userId,session,signal:request.signal},pending?.action,pending?.peer);
       if (current()) {
         currentRows.current = result;
-        display(result);
+        display({rows:result,lobby,owner:session});
       }
     } catch (e) {
       if (current()) {
@@ -153,7 +162,7 @@ export default function AccountContacts({userId,session}:Props) {
         setBusy(false);
       }
     }
-  }, [userId,session]);
+  }, [userId,session,lobby]);
   useEffect(()=>{
     if (chat) {
       display(undefined);
@@ -180,29 +189,39 @@ export default function AccountContacts({userId,session}:Props) {
       lifecycle.current?.dispose();
       lifecycle.current = undefined;
     };
-  },[load,chat]);
+  },[load,chat,lobby]);
+  useEffect(()=>{
+    // Background refresh must not replace the target of an open action.
+    if(chat || confirmation || session.aborted)return;
+    const timer=window.setInterval(()=>{
+      if(lobby || !document.querySelector('.account-contacts .ar-options[open]'))lifecycle.current?.refresh();
+    },30000);
+    return ()=>clearInterval(timer);
+  },[chat,confirmation,session,lobby]);
+  useEffect(()=>{
+    if(!lobby || !error || session.aborted)return;
+    const retry=window.setTimeout(()=>lifecycle.current?.refresh(),4000);
+    return ()=>clearTimeout(retry);
+  },[lobby,error,session]);
+  const openChat=(peer:RivalContact)=>{
+    if (!lobby || busy || session.aborted || !lifecycle.current?.available() || confirmation || flight.current ||
+      rows!==currentRows.current || !rows?.includes(peer) || peer.state!=='accepted' || !peer.version) return;
+    currentRows.current=undefined;
+    select({peer,owner:session});
+    navigate({tab:'contacts',chat:'1'});
+  };
   if (session.aborted) return null;
-  if (chat && planning) return <AccountPlans key={chat.version} userId={userId} session={session} peer={chat}/>;
   if (chat) return <AccountChat key={chat.version} userId={userId} session={session} peer={chat}/>;
+  if (lobby) return <ChatLobby session={session} userId={userId} contacts={rows} inbox={inbox} busy={busy && !rows} error={error}
+    openChat={openChat}/>;
   return <AccountSocial tab="contacts">
-    <div className="soc-tools">
-      <button className="aero-button" disabled={busy} onClick={()=>lifecycle.current?.refresh()}>
-        <RefreshCw size={17} aria-hidden/>{error?'Neu laden':'Aktualisieren'}
-      </button>
-    </div>
-    {busy && <p role="status">Kontakte werden aktualisiert …</p>}
+    {error && <button className="aero-button" disabled={busy} onClick={()=>lifecycle.current?.refresh()}>
+      <RefreshCw size={17} aria-hidden/>Neu laden
+    </button>}
+    {busy && !rows && <p role="status">Kontakte werden geladen …</p>}
     {error && <p role="alert">{error}</p>}
-    {rows && <ContactList contacts={rows} inbox={inbox} busy={busy} confirmation={confirmation} choose={choose}
-      openPlan={peer=>{
-        if (!lifecycle.current?.available() || confirmation || !currentRows.current?.includes(peer) || peer.state!=='accepted') return;
-        select({peer,owner:session});
-        navigate({tab:'contacts',plan:'1'});
-      }}
-      openChat={peer=>{
-        if (!lifecycle.current?.available() || confirmation || !currentRows.current?.includes(peer) || peer.state!=='accepted') return;
-        select({peer,owner:session});
-        navigate({tab:'contacts',chat:'1'});
-      }}
+    {rows && <ContactList contacts={rows} busy={busy} confirmation={confirmation} choose={choose}
+      filter={filter} changeFilter={value=>navigate(value==='contacts'?{tab:'contacts'}:{tab:'contacts',filter:value},{replace:true})}
       submit={value=>{if(value===confirmation && rows.includes(value.peer)) void load(value);}}/>}
   </AccountSocial>;
 }

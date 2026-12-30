@@ -1,4 +1,4 @@
-import {lazy, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {lazy, Suspense, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Link, useNavigate} from 'react-router-dom';
 import {Globe, LockKeyhole, ShieldAlert} from 'lucide-react';
 import {sharedCourses, SharedCoursesUnavailable} from '../db/sharedCourses';
@@ -214,7 +214,10 @@ function Community({userId,sessionSignal,id,training,beginAccountMutation,retry}
     <MyShares userId={userId} sessionSignal={sessionSignal}/>
   </CourseDirectory>;
   if(!course)return null;
-  if(training)return <Training course={course} visit={visit} userId={userId} sessionSignal={sessionSignal}
+  // Keep the access check mounted while the selected view loads. Hiding
+  // Community itself would restart its layout effect and read the share twice.
+  const loading=<p role="status">Streckenansicht lädt …</p>;
+  if(training)return <Suspense fallback={loading}><Training course={course} visit={visit} userId={userId} sessionSignal={sessionSignal}
     beginAccountMutation={beginAccountMutation} reviewOnReturn={review} verifyAccess={async signal=>{
       // The owner can withdraw while the runner reads the safety notice.
       // Discard the old preview before any GPS or slot request on failure.
@@ -223,7 +226,7 @@ function Community({userId,sessionSignal,id,training,beginAccountMutation,retry}
       }catch{ /* a missing or inconclusive read cannot admit the attempt */ }
       if(!signal.aborted && !sessionSignal.aborted){load(undefined);fail(true);}
       return false;
-    }}/>;
+    }}/></Suspense>;
 
   async function sendReport(){
     const signal=lifetime.current?.signal;
@@ -241,9 +244,9 @@ function Community({userId,sessionSignal,id,training,beginAccountMutation,retry}
     }catch{if(!signal.aborted)confirm('error');}
     finally{reporting.current=false;}
   }
-  return <>
+  return <Suspense fallback={loading}>
     <CourseHeading course={course} visibility="Community" editable={false}/>
-    <RouteMap points={course.points} stops={stops} requireMapConsent sessionSignal={sessionSignal}/>
+    <RouteMap userId={userId} points={course.points} stops={stops} requireMapConsent sessionSignal={sessionSignal}/>
     <p className="rt-retention">Von Mitgliedern geteilt. Prüfe den Weg vor Ort. Bei Gefahr abbrechen.</p>
     <AccountCourseHistory course={course} userId={userId} sessionSignal={sessionSignal}/>
     <Elevation points={course.points} sessionSignal={sessionSignal}/>
@@ -257,5 +260,5 @@ function Community({userId,sessionSignal,id,training,beginAccountMutation,retry}
           <ShieldAlert size={18}/>Strecke melden
         </button>}
       </section>}
-  </>;
+  </Suspense>;
 }

@@ -12,7 +12,7 @@ WITH roles AS (
  ('public','duel_replay','(uuid,uuid,text,jsonb)',ARRAY['p_user_id','p_duel_id','p_action','p_run'],
   'jsonb','v',0,'3e9ef40b7ba651d63d0fd5ea1bd8e2392debbf3e1d36f5386351a95f2ce42432'),
  ('runnit_private','valid_duel_replay','(jsonb,integer,integer)',ARRAY['body','target','expected_ms'],
-  'boolean','i',0,'0d9c76f931081b5ac612e9ea066d10ac43d6486fe70fc52127c7950458a8bdb6'),
+  'boolean','i',0,'822d346d7487e54b280dcd31eabc39aab0e3e936b7c82a42eb34335d24c7bae9'),
  ('runnit_private','cleanup_duel_replays','(integer)',ARRAY['p_limit'],
   'integer','v',1,'381ced12f6f25f2a31be512c03adcc8185637abeedd627a36b3f896474e4ef49'),
  ('runnit_private','stop_duel_replays','()',NULL::text[],

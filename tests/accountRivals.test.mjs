@@ -15,7 +15,7 @@ const historyURL = new URL('hooks/useRunnerHistory.ts',root).href;
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (context.parentURL?.startsWith(root.href) && specifier.startsWith('.') && !specifier.endsWith('.css')) {
-      if (/\/(RaceCrest|AccountContacts|AccountCalendar|AccountCrews|AccountCrewChat|AccountSocial|RankingUI|Runner|AccountChat|AccountReport|AccountPlans|AccountDuelCheckIn)$/.test(specifier)) specifier += '.tsx';
+      if (/\/(RaceCrest|AccountContacts|AccountCalendar|AccountCrews|AccountCrewChat|AccountSocial|RankingUI|Runner|AccountChat|ChatLobby|AccountReport|AccountPlans|AccountDuelCheckIn)$/.test(specifier)) specifier += '.tsx';
       else if (!specifier.endsWith('.ts')) specifier += '.ts';
     }
     return next(specifier, context);
@@ -97,6 +97,30 @@ test('Rivals hides names and stale history on anonymization, refresh, error or s
   assert.match(render([{...older,occurredAt:'2026-11-20T01:00:00Z'}]),/ersten bestätigten/);
 });
 
+test('Rivals, calendar and Crew expose the hub links, contacts stays focused',()=>{
+  const sessionSignal=new AbortController().signal;
+  for (const tab of ['', 'contacts', 'calendar', 'crew']){
+    const location=tab?'/rivals?tab='+tab:'/rivals';
+    const html=renderToStaticMarkup(h(StaticRouter,{location},h(Screen,{userId:'owner',sessionSignal})));
+    const nav=html.match(/<nav class="rival-nav"[^>]*>(.*?)<\/nav>/)?.[1];
+    if(tab==='contacts'){
+      assert.match(html,/href="\/rivals"/);
+      assert.doesNotMatch(html,/rival-nav|rival-more|Chat-Lobby|Termine|Duellbilanz|Crews/);
+      continue;
+    }
+    assert.ok(nav,location);
+    for (const detail of ['request','plan']) {
+      assert.equal(nav.includes('rival-'+detail+'-count'),!tab)
+      assert.equal(nav.includes('aria-describedby="rival-'+detail+'s"'),!tab)
+    }
+    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m=>m[1]),[
+      '/rivals?tab=contacts&amp;open=inbox','/rivals?tab=contacts','/rivals?tab=crew','/rivals?tab=calendar',
+    ]);
+    assert.doesNotMatch(html,/chat-lobby-row|soc-conversation|account-chat/);
+    assert.equal((nav.match(/aria-current="page"/g)??[]).length,tab?1:0);
+  }
+});
+
 test('a contact deep link needs a live account session and never supplies an action or peer',()=>{
   const screen=sessionSignal=>renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=contacts&action=accept&peer=stranger'},
     h(Screen,{userId:'owner',sessionSignal})));
@@ -109,19 +133,34 @@ test('a contact deep link needs a live account session and never supplies an act
   assert.doesNotMatch(screen(session.signal),/account-contacts|Aktualisieren/);
 });
 
+test('a restored lobby never accepts a peer or a chat action from the URL',()=>{
+  const session=new AbortController();
+  const render=()=>renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=contacts&open=inbox&chat=1&peer=stranger'},
+    h(Screen,{userId:'owner',sessionSignal:session.signal})));
+  const html=render();
+  assert.match(html,/chat-lobby/);
+  assert.doesNotMatch(html,/stranger|account-chat|soc-conversation|textarea/);
+  session.abort();
+  assert.doesNotMatch(render(),/chat-lobby|account-chat/);
+});
+
 test('a rematch cannot be rehydrated from a route or another login, even for the same account',()=>{
   const session=new AbortController().signal;
   const peer={id:'rival',state:'accepted',version:'v',name:'Secret Runner'};
   const draft={userId:'owner',session,distance:100,peer,ownDuelTime:'12,063 s'};
-  const renderPlan=rematch=>renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=contacts&plan=1'},
+  const renderPlan=(rematch,tab='calendar')=>renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab='+tab+'&plan=1'},
     h(Screen,{userId:'owner',sessionSignal:session,rematch})));
   for(const invalid of [undefined,{...draft,distance:75},{...draft,userId:'someone'},{...draft,session:new AbortController().signal},
     {...draft,peer:{...peer,state:'blocked'}},{...draft,peer:{...peer,id:'owner'}},{...draft,peer:{...peer,version:null}}]){
     const html=renderPlan(invalid);
-    assert.match(html,/Kontakte/);
-    assert.doesNotMatch(html,/1v1 planen|Secret Runner|12,063 s|Deine Zeit im Duell/);
+    assert.match(html,/account-calendar/);
+    assert.doesNotMatch(html,/account-plans|Secret Runner|12,063 s|Deine Zeit im Duell/);
   }
+  const old=renderPlan(draft,'contacts');
+  assert.match(old,/account-contacts/);
+  assert.doesNotMatch(old,/account-plans|1v1 planen|Secret Runner|12,063 s|Deine Zeit im Duell/);
   const checking=renderPlan(draft);
+  assert.match(checking,/account-plans/);
   assert.match(checking,/1v1 planen/);
   assert.doesNotMatch(checking,/12,063 s|Deine Zeit im Duell/);
 });
@@ -161,15 +200,25 @@ test('calendar errors prioritize a labelled retry over planning without automati
   const paused=render({...actions(true),offline:true});
   assert.match(paused,/<button[^>]*class="aero-button"[^>]*disabled=""[^>]*aria-label="Offline"/);
   assert.doesNotMatch(paused,/Erneut laden/);
-  assert.match(error,/<a [^>]*class="aero-button"[^>]*href="\/rivals\?tab=contacts"[^>]*>.*1v1 planen<\/a><button[^>]*class="aero-cta"[^>]*aria-label="Erneut laden"/);
+  assert.match(error,/<a [^>]*class="aero-button"[^>]*href="\/rivals\?tab=calendar&amp;pick=1"[^>]*>.*1v1 planen<\/a><button[^>]*class="aero-cta"[^>]*aria-label="Erneut laden"/);
   assert.match(error,/<span>Erneut laden<\/span>/);
   assert.doesNotMatch(error,/disabled|Aktualisieren/);
   assert.equal(render(actions(true,true)),error.replace('aria-label="Erneut laden"','disabled="" aria-label="Erneut laden"'));
   assert.match(render(actions(false,true)),/<button[^>]*disabled=""[^>]*aria-label="Aktualisieren"/);
-  assert.match(render(actions(false)),/<a [^>]*class="aero-cta"[^>]*>.*1v1 planen<\/a><button[^>]*class="aero-button"/);
+  assert.match(render(actions(false)),/<a [^>]*class="aero-cta"[^>]*href="\/rivals\?tab=calendar&amp;pick=1"[^>]*>.*1v1 planen<\/a><button[^>]*class="aero-button"/);
   assert.equal(calls,0);
   CalendarActions(actions(true)).props.children[1].props.onClick();
   assert.equal(calls,1);
+  const session=new AbortController();
+  const picker=()=>renderToStaticMarkup(h(StaticRouter,{location:'/rivals?tab=calendar&pick=1&peer=stranger'},
+    h(Screen,{userId:'owner',sessionSignal:session.signal})));
+  const pending=picker();
+  assert.match(pending,/calendar-picker/);
+  assert.match(pending,/Kontakte laden/);
+  assert.match(pending,/href="\/rivals\?tab=calendar"/);
+  assert.doesNotMatch(pending,/stranger|calendar-runner|account-plans|account-contacts/);
+  session.abort();
+  assert.doesNotMatch(picker(),/calendar-picker|Kontakte laden/);
 });
 
 test('a calendar URL without a live selection cannot open a plan or reveal a peer',()=>{
@@ -193,4 +242,17 @@ test('crew navigation cannot replay a membership decision or select by URL',()=>
   assert.match(html,/Crews laden/);
   assert.doesNotMatch(html,/some-id|stranger|Bestätigen|Annehmen|Erstellen/);
   assert.doesNotMatch(render(AbortSignal.abort()),/account-crews|Crews laden/);
+});
+
+test('a crew inbox link always enters the lobby before any group can be selected',()=>{
+  for(const extra of ['','&chat=1','&chat=1&crew=some-id&peer=stranger&action=accept']){
+    const location='/rivals?tab=crew&open=inbox'+extra;
+    const screen=sessionSignal=>renderToStaticMarkup(h(StaticRouter,{location},
+      h(Screen,{userId:'owner',sessionSignal})));
+    const html=screen(new AbortController().signal);
+    assert.match(html,/class="[^"]*chat-lobby"/);
+    assert.match(html,/href="\/rivals\?tab=contacts&amp;open=inbox"/);
+    assert.doesNotMatch(html,/some-id|stranger|Annehmen|Bestätigen|account-crews|account-chat|soc-conversation|textarea/);
+    assert.doesNotMatch(screen(AbortSignal.abort()),/chat-lobby|account-crews|account-chat/);
+  }
 });

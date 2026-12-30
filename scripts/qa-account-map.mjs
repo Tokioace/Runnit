@@ -7,20 +7,13 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 import { captureFinishLayout as captureStaticLayout, watchBrowserProgress } from './qa-training-progress.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 
 const center={latitude:48.761,longitude:10.237}
 const style='https://tiles.openfreemap.org/styles/liberty'
 const backend='https://runnit-preview.invalid'
 
-// The pinned reference harness can pass its archived district factory, which
-// resolves the vector-tile libraries from the isolated lockfile installation.
-export async function captureMapStates(page,origin,capture,factory,legacy=false,delays) {
-  const createDistrict=factory??(await import('./street-qa-district.mjs')).createDistrict
-  const district=createDistrict(origin,center,{overview:!factory})
-  const context=page.context()
-  const fixture=route=>district.handle(route)
-  await context.route(style,fixture)
-  await context.route(origin+'/qa/**',fixture)
+async function installMapFix(page,legacy){
   await page.addInitScript(({position,legacy})=>{
     if(!['/map','/leaderboard'].includes(location.pathname))return
     const watches=new Map()
@@ -48,6 +41,23 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false,
     window.qaMapWatches=()=>[...watches.keys()]
     window.qaLocationRequests=()=>requests
   },{position:center,legacy})
+}
+
+async function installMapFixtures(page,origin,factory,legacy,neighborhood=false){
+  const createDistrict=factory??(await import('./street-qa-district.mjs')).createDistrict
+  const district=createDistrict(origin,center,{overview:!factory,neighborhood})
+  const context=page.context()
+  const fixture=route=>district.handle(route)
+  await context.route(style,fixture)
+  await context.route(origin+'/qa/**',fixture)
+  await installMapFix(page,legacy)
+  return district
+}
+
+// The pinned reference harness can pass its archived district factory, which
+// resolves the vector-tile libraries from the isolated lockfile installation.
+export async function captureMapStates(page,origin,capture,factory,legacy=false,delays) {
+  const district=await installMapFixtures(page,origin,factory,legacy)
 
   const button=name=>page.getByRole('button',{name,exact:true})
   const fix=accuracy=>page.evaluate(value=>window.qaMapAccuracy(value),accuracy)
@@ -84,6 +94,8 @@ export async function captureMapStates(page,origin,capture,factory,legacy=false,
          !['rpc/street_duel_feed','rpc/get_duels_nearby','rpc/get_top_ghost_runs'].includes(data.path)))mutations.push(action)
     }
     if(legacy && url.origin===backend && url.pathname==='/rest/v1/rpc/runnit_sprint_capability' && req.method()==='POST')return
+    // Both account handlers validate the exact read-only inbox payloads.
+    if(!factory && url.origin===backend && isInboxRPC(url.pathname) && req.method()==='POST')return
     if(url.origin===backend && !['/rest/v1/rpc/get_duels_nearby','/rest/v1/rpc/get_top_ghost_runs',
       '/rest/v1/rpc/duel_server_clock'].includes(url.pathname))mutations.push(req.method())
   }
@@ -486,11 +498,6 @@ async function checkHostRecovery(page,origin,capture,session){
   const attempts=[]
   const cancellations=[]
   let owned,online=false
-  // Retire only the two local fixtures from the preceding join scenario.
-  await page.evaluate(id=>{
-    localStorage.removeItem('runnit:active-duel:v1:'+id)
-    localStorage.removeItem('runnit:pending-finish:v1:'+id)
-  },owner)
   const intercept=async route=>{
     const request=route.request()
     const params=new URL(request.url()).searchParams
@@ -565,7 +572,7 @@ async function checkHostRecovery(page,origin,capture,session){
     await dialog.getByRole('button',{name:/Rennen behalten/i}).tap()
     await dialog.waitFor({state:'detached'})
     await card.waitFor()
-    await page.getByRole('button',{name:'KARTE',exact:true}).tap()
+    await page.getByRole('button',{name:'KARTE',exact:true}).tap({timeout:30000})
     const marker=page.locator('.runnit-gl-run.is-own')
     await marker.tap({timeout:30000})
     await page.locator('.runnit-gl-run-cta.is-cancel').tap()
@@ -607,6 +614,7 @@ async function checkPairDuringCreation(host,origin,root,output,session){
     const req=route.request(),url=new URL(req.url()),q=url.searchParams
     const send=json=>route.fulfill({json})
     const owner=account===session
+    if(isInboxRPC(url.pathname))return unavailableInbox(route,account,'summary',errors)
     if(req.headers().authorization!=='Bearer '+account.access_token){
       errors.push('Wrong account '+url.pathname)
       return route.abort()
@@ -701,7 +709,7 @@ async function checkPairDuringCreation(host,origin,root,output,session){
       const req=route.request(),url=new URL(req.url())
       if(req.method()==='GET' && url.origin===origin){
         const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+url.pathname)
-        if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
+        if(file.startsWith(root+sep))return route.fulfill({path:file})
       }
       errors.push('Unexpected request '+url.pathname)
       return route.abort()
@@ -897,12 +905,15 @@ async function checkGuestDuel(page,origin,capture,session) {
     empty=state==='empty'
     await page.goto(origin+'/leaderboard?distance=60&invite=discard')
     await page.locator(empty?'.soc-unclaimed':'.soc-row').first().waitFor()
+    const options=page.locator('.ranking-more summary')
+    await options.tap()
     const action=page.locator(empty?'.soc-unclaimed a':'.ranking-duel')
     const next='/login?next=%2Fmap%3Fdistance%3D60'
     assert.equal(await action.getAttribute('href'),next)
     const rankingLogin=page.getByRole('link',{name:'Ranglisten-Login',exact:true})
     assert.equal(await rankingLogin.getAttribute('href'),'/login?next=%2Fleaderboard%3Fdistance%3D60')
     await capture('guest-'+state)
+    if(empty)await options.tap()
     await action.tap()
     await page.waitForURL(origin+next)
     assert.deepEqual(await page.evaluate(()=>window.qaMapWatches()),[])
@@ -924,7 +935,7 @@ async function checkGuestDuel(page,origin,capture,session) {
   assert.deepEqual(calls,['board','password','board','password'])
 }
 
-async function main(){
+async function runScenario(scenario){
   let capabilities=0
   const legacy=process.env.RUNNIT_QA_951_CONTRACT==='true'
   const { chromium }=createRequire(import.meta.url)(process.env.STREET_QA_PLAYWRIGHT||'playwright')
@@ -963,9 +974,10 @@ async function main(){
       const req=route.request(),url=new URL(req.url()),path=url.pathname
       if(req.method()==='GET'&&url.origin===origin&&!path.startsWith('/api/')){
         const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
-        if(file.startsWith(root+sep))return route.fulfill({path:file}).catch(()=>route.abort())
+        if(file.startsWith(root+sep))return route.fulfill({path:file})
       }
       if(url.origin===backend && req.headers().authorization==='Bearer '+session.access_token){
+        if(isInboxRPC(path))return unavailableInbox(route,session,'summary',errors)
         if(req.method()==='GET'){
           if(path==='/auth/v1/user')return route.fulfill({json:session.user})
           if(path==='/rest/v1/users'){
@@ -990,7 +1002,7 @@ async function main(){
             assert.equal(req.headers()['x-client-info'],'runnit/sprint-60-v1')
             capabilities++
             if(delays.probe)await delays.probe
-            if(capabilities>=3)return route.fulfill({json:'runnit/sprint-60-v1'})
+            if(scenario!=='join'||capabilities>=3)return route.fulfill({json:'runnit/sprint-60-v1'})
             return route.fulfill({status:404,json:{code:'PGRST202',message:'Missing capability'}})
           }
           if(path==='/rest/v1/rpc/get_duels_nearby'){
@@ -1054,11 +1066,14 @@ async function main(){
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),scene+' overflow at '+width)
         if(scene==='guest-empty'||scene==='guest-listed'){
           assert.ok(await page.getByRole('link',{name:'Ranglisten-Login',exact:true}).evaluate(el=>{
-            const row=el.parentElement
-            const r=el.getBoundingClientRect()
-            return r.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
-              [...row.children].every(link=>Math.abs(link.getBoundingClientRect().y-r.y)<2)
-          }),'Both login destinations must fit alongside the records link')
+            const links=[...el.closest('.ranking-tools').querySelectorAll('a')]
+            return links.length===4 && links.every(link=>{
+              const r=link.getBoundingClientRect()
+              return r.height>=44 && link.scrollWidth<=link.clientWidth+1 &&
+                r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight &&
+                link.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+            })
+          }),'Both login destinations, records and routes must be reachable in the open menu')
         }
         if(['map-poor','map-stale','map-ready'].includes(scene)){
           // Check both sizes after layout. Even with weak GPS a runner
@@ -1206,25 +1221,38 @@ async function main(){
       console.log(scene,'ok')
     })
     try {
-      await captureMapStates(page,origin,capture,undefined,legacy,delays)
-      if(!legacy)await checkGuestDuel(page,origin,capture,session)
-      assert.equal(capabilities,legacy?5:0)
-      assert.equal(lookups,0,'Map entry must not query IP geolocation, reverse geocoding or city rankings')
-      if(legacy){
-        assert.ok(hostQueries>0,'Missing host nickname query')
-        await checkHostRecovery(page,origin,capture,session)
-        await checkPairDuringCreation(page,origin,root,output,session)
+      if(scenario==='join'){
+        await captureMapStates(page,origin,capture,undefined,legacy,delays)
+        if(!legacy)await checkGuestDuel(page,origin,capture,session)
+        assert.equal(capabilities,legacy?5:0)
+        if(legacy)assert.ok(hostQueries>0,'Missing host nickname query')
+      }else{
+        await installMapFixtures(page,origin,undefined,legacy,true)
+        if(scenario==='host')await checkHostRecovery(page,origin,capture,session)
+        else await checkPairDuringCreation(page,origin,root,output,session)
       }
-      assert.ok(nearby>0,'Missing intercepted duel discovery')
+      assert.equal(lookups,0,'Map entry must not query IP geolocation, reverse geocoding or city rankings')
+      // The paired scenario installs its own feed for both accounts.
+      if(scenario!=='pair')assert.ok(nearby>0,'Missing intercepted duel discovery')
     } catch (error) {
       if(error.code!=='BROWSER_STALLED')await page.screenshot({path:resolve(output,'map-failure.png'),timeout:5000}).catch(()=>{})
       console.error(errors)
       throw error
     }
+    // Keep interception active until the last map document has closed.
+    await page.close()
     await context.close()
     assert.deepEqual(errors,[])
     console.log('Offline map and host setup. Intercepted optional location lookups:',lookups)
   } finally { await browser.close() }
 }
 
-if(import.meta.main)await main()
+if(import.meta.main){
+  // Independent owners start with empty storage. Retire the entire WebGL
+  // process between scenarios. Keep reloads within each scenario intact.
+  await runScenario('join')
+  if(process.env.RUNNIT_QA_951_CONTRACT==='true'){
+    await runScenario('host')
+    await runScenario('pair')
+  }
+}

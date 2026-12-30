@@ -12,7 +12,8 @@ import { formatRaceTime } from '../../lib/runnerHistory'
 import { isSprintDistance } from '../../lib/sprintDistance'
 import { comparisonClock, preciseDuelFinish, duelComparison, raceCentiseconds, formatRaceClock, trainingTime, preciseTrainingTime } from '../../lib/raceTimeDisplay'
 import type { SprintGhost } from '../../lib/sprintGhost'
-import { matchesArt, profileLook, type Look } from '../motion/settings'
+import type { Look } from '../motion/settings'
+import { useSavedOutfit } from '../motion/savedOutfit.ts'
 import './timing.css'
 import './finish.css'
 
@@ -124,30 +125,7 @@ function ReplayTimeline({points,distance,ms,ghost,rivalLook,externalGhost,userId
   // for reading a private local profile, even if the path is missing.
   const onCourse=path?.length>1
   const drawRunner=!onCourse&&mode!=='route'&&!!points&&points.length>=2
-  const [revision,reloadLook]=useState(0)
-  // Expansion always rechecks the profile, even without a storage event.
-  const outfit=useMemo(()=>drawRunner?profileLook(userId):undefined,[drawRunner,userId,expanded,revision])
-  useLayoutEffect(()=>{
-    if(!drawRunner)return
-    const refresh=()=>{
-      // The canvas already restores its scene on pageshow. An identical
-      // profile must not cancel that work or replace a live WebGL program.
-      const next=profileLook(userId)
-      if(outfit?matchesArt(outfit,next,null):!next)return
-      reloadLook(n=>n+1)
-    }
-    const storage=(event:StorageEvent)=>{
-      if(event.key===null||event.key==='runnit:street:v1:'+JSON.stringify([userId,'runner']))refresh()
-    }
-    window.addEventListener('runnit:outfit',refresh)
-    window.addEventListener('storage',storage)
-    window.addEventListener('pageshow',refresh)
-    return ()=>{
-      window.removeEventListener('runnit:outfit',refresh)
-      window.removeEventListener('storage',storage)
-      window.removeEventListener('pageshow',refresh)
-    }
-  },[userId,drawRunner,outfit])
+  const {saved:outfit}=useSavedOutfit(userId,!drawRunner?'off':expanded?'theater':'inline')
   const model=useMemo(()=>new ReplayStart(),[userId])
   // Opening the replay's own theater must preserve its clock. A different
   // dialog (e.g. sharing the result) makes the inline controls inert.

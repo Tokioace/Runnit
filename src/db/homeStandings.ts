@@ -1,3 +1,5 @@
+import { podiumEnabled, sprintPages, type SprintRegion } from './sprintPages.ts';
+import type { Look } from '../street/motion/settings.ts';
 import { legacySprint60 } from '../lib/legacySprint60.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { assertLeaderboardRows } from '../lib/leaderboardSnapshot.ts';
@@ -8,25 +10,39 @@ import { isSprintDistance, type SprintDistance } from '../lib/sprintDistance.ts'
 // The same public ranking as the records screen. Never submit the viewer's
 // identity. Only the authenticated presentation may highlight a matching row.
 type PublicClient = Pick<SupabaseClient,'rpc'>;
-type Score = {id:string;name:string;ms:number;rank:number};
-export type PublicStandings = {scores:Score[];mine?:Score;sharedTimeMs?:number};
+type Score = {id:string;name:string;ms:number;rank:number;look?:Look};
+export type PublicStandings = {scores:Score[];mine?:Score;sharedTimeMs?:number;total?:number};
 
 export function createHomeStandingsLoader(supabase: PublicClient) {
   return createStandingsLoader(supabase,3);
 }
 
-export function createAccountRankingsLoader(supabase: PublicClient) {
-  return createStandingsLoader(supabase,100);
+export function createAccountRankingsLoader(supabase: PublicClient, extended=podiumEnabled) {
+  return createStandingsLoader(supabase,100,extended);
 }
 
-function createStandingsLoader(supabase: PublicClient, limit:3|100) {
-  return async (userId:string|undefined, distance:SprintDistance, signal:AbortSignal, session?:AbortSignal):Promise<PublicStandings> => {
+function createStandingsLoader(supabase: PublicClient, limit:3|100, extended=false) {
+  return async (userId:string|undefined, distance:SprintDistance, signal:AbortSignal,
+    sessionSignal?:AbortSignal, region?:SprintRegion):Promise<PublicStandings> => {
     if (!isSprintDistance(distance)) throw Error('Ungültige Sprintdistanz.');
+    // The guest view can mount before the retired login leaves the router.
+    // Its public request belongs only to the new screen.
+    const session = userId ? sessionSignal : undefined;
     const pending = userId && pendingConsentWrite(session);
     if (pending) {
       await pending;
       if (session?.aborted) throw Error('Sitzung beendet.');
     }
+    if (extended && !legacySprint60(60)) {
+      if (session?.aborted) throw Error('Sitzung beendet.');
+      const board=await sprintPages(supabase,userId,distance,signal,region,session);
+      if (signal.aborted) throw Error('Request aborted');
+      if (session?.aborted) throw Error('Sitzung beendet.');
+      return board;
+    }
+    // The limited RPC has no scope parameters. Never relabel its global times.
+    if (region && (region.p_scope!=='global' || region.p_country!==null || region.p_city!==null))
+      throw Error('Regionale Rangliste nicht verfügbar.');
     // 951 uses historical race totals to break equal times. Read one
     // neighbour so a tie at the edge of the podium cannot award bronze.
     const requested = limit===3 && legacySprint60(60) ? 4 : limit;

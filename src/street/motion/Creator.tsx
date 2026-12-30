@@ -1,11 +1,11 @@
-import { randomIndex } from '../../lib/randomIndex';
+import { creatorModel, creatorOptions, editCreator, mixCreator, type CreatorDraft } from './creatorChoices';
 import {collection} from './studio/collection';
 import { cityMode } from '../city/mode';
 import { type CSSProperties, type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Columns2, Sparkles, Cloud, GraduationCap, X, Check, ChevronLeft, ChevronRight, Glasses, Palette, PersonStanding, Scissors, TriangleAlert,
   Rotate3D, Shirt, Shuffle, Smile, Undo2, Hand, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { choices, profileLook, teamLook, hasVisor, parseLook, saveLook, switchModel, type Identity, type Look } from './settings';
+import { choices, loadPref, parseProfileLook, teamLook, hasVisor, parseLook, saveLook, type Identity, type Look } from './settings';
 import {type Frame} from './Runner';
 import './motion.css';
 import './creator.css';
@@ -61,7 +61,7 @@ const colors: Partial<Record<keyof Look, string[]>> = {
 // Keep the active item in view when the rail shrinks after rotation.
 // Reposition only the rail itself. Scrolling the document would move Save
 // behind the dock, and re-centering on every render would fight a swipe.
-function useRailSelection(rail:React.RefObject<HTMLDivElement>,index:number,field?:Option) {
+function useRailSelection(rail:React.RefObject<HTMLDivElement>,index:number,field?:Option,model?:number) {
   useLayoutEffect(()=>{
     const host=rail.current;
     const node=host?.children[index];
@@ -94,7 +94,7 @@ function useRailSelection(rail:React.RefObject<HTMLDivElement>,index:number,fiel
     observer.observe(slot??host);
     observer.observe(node);
     return ()=>observer.disconnect();
-  },[rail,index,field]);
+  },[rail,index,field,model]);
 }
 
 export type OutfitBackup = {
@@ -103,34 +103,81 @@ export type OutfitBackup = {
   transfer: (action:'save'|'load'|'clear', look:Look, signal:AbortSignal) => Promise<unknown>;
 };
 type Props = Identity & { service?: OutfitBackup };
+type SavedDraft={look:Look;raw:string|null|undefined};
+// Bind the initial preview to the exact record we may later replace, even
+// for partial legacy looks that profileLook expands with model defaults.
+function readDraft(userId?:string):SavedDraft|undefined {
+  try{
+    const raw=loadPref(userId,'runner');
+    const look=parseProfileLook(raw);
+    if(look)return {look,raw};
+  }catch{ /* Keep the recovery screen available without authorizing a write. */ }
+}
 export default function Creator(props: Props) {
   return <ProfileEditor key={props.userId} {...props}/>;
 }
 function ProfileEditor(props:Props){
-  const [initial,choose]=useState(()=>profileLook(props.userId));
+  const [initial,choose]=useState(()=>readDraft(props.userId));
   if(initial)return <Editor initial={initial} {...props}/>;
   return <main className="kit-recover">
     <section className="aero-glass">
       <h1>Runner Creator</h1>
       <p role="status">Dein Look konnte nicht geladen werden. Er bleibt bis zum Speichern unverändert.</p>
-      <button className="aero-cta" onClick={()=>choose(profileLook(props.userId))}>Erneut laden</button>
-      <button className="aero-button" onClick={()=>choose(teamLook(0,false))}>Neuen Look entwerfen</button>
+      <button className="aero-cta" onClick={()=>choose(readDraft(props.userId))}>Erneut laden</button>
+      <button className="aero-button" onClick={()=>choose({look:teamLook(0,false),raw:undefined})}>Neuen Look entwerfen</button>
       <Link className="aero-button" to="/profile">Zurück zum Profil</Link>
     </section>
   </main>;
 }
-function Editor({ userId, service, initial }: Props & {initial:Look}) {
+function Editor({ userId, service, initial }: Props & {initial:SavedDraft}) {
   const backup=useRef<HTMLDialogElement>(null);
   const studio=useRef<Capture>(null);
   const [covered,cover]=useState(false);
   const [canTurn,enable]=useState(false);
   const [teamLoading,setTeamLoading]=useState(false);
-  const [look, set] = useState(initial);
+  const [draft,set]=useState<CreatorDraft>({look:initial.look});
+  const {look}=draft;
   // Match the gallery entry. The first swatch changes the team palette
   // without replacing the athlete with a different garment's modular rig.
   const [field, select] = useState<keyof Look>(() => teamModel(look)===undefined?'top':'accent');
-  const [history,remember] = useState<Look[]>([]);
+  const [history,remember] = useState<CreatorDraft[]>([]);
   const [notice, notify] = useState<{kind:'preview'|'saved'|'error';text:string}>();
+  const baseline=useRef(initial.raw);
+  const replace=useRef<HTMLDialogElement>(null);
+  const [conflict,ask]=useState<SavedDraft>();
+  useLayoutEffect(()=>{
+    if(conflict&&!replace.current?.open)replace.current?.showModal();
+  },[conflict]);
+  function save(approval?:SavedDraft){
+    if(!approval&&conflict)return;
+    if(approval){
+      if(!replace.current?.open || approval!==conflict || approval.look!==look)return;
+      replace.current.close();
+    }
+    let raw:string|null;
+    try{raw=loadPref(userId,'runner');}
+    catch{
+      notify({kind:'error',text:'Speicher nicht lesbar. Entwurf bleibt offen.'});
+      return;
+    }
+    if(approval && raw!==approval.raw){
+      notify({kind:'error',text:'Look erneut geändert. Bitte nochmals speichern.'});
+      return;
+    }
+    const next=JSON.stringify(parseLook(look));
+    if(!approval && raw!==baseline.current && raw!==next && !(baseline.current===undefined && raw===null)){
+      notify({kind:'preview',text:'Entwurf bleibt offen. Nichts gespeichert.'});
+      ask({look,raw});
+      cover(true);
+      return;
+    }
+    if(!saveLook(userId,look,()=>studio.current?.remember())){
+      notify({kind:'error',text:'Nicht gespeichert. Prüfe den Gerätespeicher.'});
+      return;
+    }
+    baseline.current=next;
+    notify({kind:'saved',text:cityMode?'Für diese Demo übernommen.':'Auf diesem Gerät gespeichert.'});
+  }
   const [backupNotice,report]=useState('');
   const [syncing,lock]=useState(false);
   const pending=useRef<AbortController>();
@@ -165,7 +212,10 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
   const [fitting,tryOn]=useState<{index:number; look:Look; newRunner?:boolean}|null>(null);
   const [view,viewFrom]=useState<View>('body');
   const [comparing,compare]=useState(false);
-  const present=fitting&&!comparing?fitting.look:look;
+  // Clothing edits follow the runner being tried on. The original draft
+  // remains the reference for comparison, cancellation and a single undo.
+  const candidate=fitting?.look??look;
+  const present=comparing?look:candidate;
   const fashion=useRef<HTMLButtonElement>(null);
   const exit=useRef<HTMLButtonElement>(null);
   const styling=!!fitting;
@@ -185,7 +235,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
   },[styling]);
   function outfit(id:number){
     const index=(id+collection.length)%collection.length;
-    tryOn({index,look:{...look,...collection[index].outfit}});
+    tryOn({index,look:{...candidate,...collection[index].outfit},newRunner:fitting?.newRunner});
     compare(false);
   }
   // Save and Undo can sit under fitting actions or the open locker.
@@ -210,9 +260,11 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
     tryOn(null);
     compare(false);
   }
-  const inspectFace=!styling&&detail&&(field==='face'||field==='skin')&&(hasVisor(look.accessory)||look.accessory===5);
+  const faceTool=!styling&&detail&&(field==='face'||field==='skin');
+  const inspectFace=faceTool&&(hasVisor(look.accessory)||look.accessory===5);
   const section = sections.find(item=>item.fields.includes(field))!;
-  const options = choices[field];
+  const options=creatorOptions(look.model,field);
+  const selected=options.indexOf(look[field]);
   const canPose=!styling&&field==='build'&&look.top===3;
   const frame = canPose&&posing ? 'welcome' : styling ? view : detail ? closeup[field] : 'body';
   const swatch = colors[field];
@@ -220,7 +272,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
   const samples=useCatalogue(field,look,canTurn&&!styling,strip,studio,covered);
   const categories=useRef<HTMLDivElement>(null);
   useRailSelection(categories,sections.indexOf(section));
-  useRailSelection(strip,look[field],field);
+  useRailSelection(strip,Math.max(0,selected),field,look.model);
   function openPart(key: Option) {
     pose(false);
     if(key!=='face'&&key!=='skin')setOptics(false);
@@ -229,8 +281,8 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
   }
   function update(next: Look) {
     pose(false);
-    remember(old=>[...old.slice(-19), look]);
-    set(next);
+    remember(old=>[...old.slice(-19),draft]);
+    set(editCreator(draft,next));
     notify(undefined);
   }
   function undo() {
@@ -241,14 +293,11 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
     notify(undefined);
   }
   function pick(index:number){
-    const value=(index+options.length)%options.length;
+    const value=options[(index+options.length)%options.length];
     if(look[field] !== value) update({...look,[field]:value});
   }
   function randomize(newRunner:boolean) {
-    const next = { ...look };
-    const keys=newRunner?parts.map(([k])=>k):Object.keys(collection[0].outfit) as Option[];
-    for(const key of keys)next[key]=randomIndex(choices[key].length);
-    tryOn({index:-1,look:next,newRunner});
+    tryOn({index:-1,look:mixCreator(candidate,newRunner),newRunner:newRunner||fitting?.newRunner});
     compare(false);
   }
   const status=fitting?'preview':notice?.kind;
@@ -272,7 +321,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
             <div className="kit-models" role="group" aria-label="Modell">
               {choices.model.map((model,id)=><button key={model}
                 aria-pressed={look.model===id}
-                onClick={()=>{if(look.model!==id)update(switchModel(look,id))}}>{model}</button>)}
+                onClick={()=>{if(look.model!==id)update(creatorModel(draft,id))}}>{model}</button>)}
             </div></>}
           </div>
           {styling?<button className="kit-glass kit-collection" aria-label="Kleidung mischen" onClick={()=>randomize(false)}><Shuffle size={18}/>Mix</button>:
@@ -289,7 +338,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
             <Icon aria-hidden/><span>{title}</span>
           </button>)}
         </div>
-        <Studio hairTool={!styling&&(field==='hair'||field==='tint')} covered={covered} ref={studio} onAvailable={enable} onTeamLoading={setTeamLoading} userId={userId} look={present} frame={frame} uncovered={inspectFace&&!showOptics}/>
+        <Studio faceTool={faceTool} hairTool={!styling&&(field==='hair'||field==='tint')} covered={covered} ref={studio} onAvailable={enable} onTeamLoading={setTeamLoading} userId={userId} look={present} frame={frame} uncovered={inspectFace&&!showOptics}/>
         {inspectFace&&<button type="button" className="kit-fit kit-optics" aria-label="Brille in der Vorschau"
           aria-pressed={showOptics} onClick={()=>setOptics(!showOptics)}>
           <Glasses size={18} aria-hidden/>Brille<span className="kit-switch" aria-hidden/>
@@ -310,10 +359,10 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
             onClick={()=>zoom(!detail)}>{detail?<ZoomOut/>:<ZoomIn/>}</button>}
           <div className="kit-sample-window" data-shirts={field==='top'&&!styling||undefined}>
             <div ref={strip} className="kit-samples" data-section={field} role="group" aria-label={labels[field]}>
-              {options.map((value,i)=>{
-                const active=look[field]===i;
+              {options.map((id,i)=>{
+                const value=choices[field][id],active=selected===i;
                 return <button key={value} aria-pressed={active} onClick={()=>pick(i)}
-                  className={swatch?'kit-colour':field==='face'?'kit-piece kit-face':'kit-piece'} aria-label={swatch?.[i]??value}>
+                  className={swatch?'kit-colour':field==='face'?'kit-piece kit-face':'kit-piece'} aria-label={swatch?.[id]??value}>
                   {swatch?<span aria-hidden style={{backgroundColor:value}}/>:
                     <span aria-hidden>{samples[i]?<img src={samples[i]} alt=""/>:<i className="kit-index">{String(i+1).padStart(2,'0')}</i>}
                       {field==='face'&&<b>{value}</b>}</span>}
@@ -339,9 +388,14 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
               onClick={()=>openPart(key)}>{labels[key]}</button>) : <span>{labels[field]} · {look[field]+1}/{options.length}</span>}
           </div>
           <div className="kit-current">
-            <button aria-label="Vorige Variante" onClick={()=>pick(look[field]-1)}><ChevronLeft/></button>
-            <strong aria-live="polite">{swatch?.[look[field]]??options[look[field]]}</strong>
-            <button aria-label="Nächste Variante" onClick={()=>pick(look[field]+1)}><ChevronRight/></button>
+            <button aria-label="Vorige Variante" onClick={()=>pick(Math.max(0,selected)-1)}><ChevronLeft/></button>
+            <strong aria-live="polite">
+              {swatch?.[look[field]]??choices[field][look[field]]}
+              {(field==='face'||field==='hair')&&<small className="kit-choice-number">
+                {selected<0?'Bisheriger Look':(selected+1)+' / '+options.length}
+              </small>}
+            </strong>
+            <button aria-label="Nächste Variante" onClick={()=>pick(selected+1)}><ChevronRight/></button>
           </div>
         </div>}
       </section>
@@ -362,11 +416,7 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
           const title=id==='team'?'Team-Look':typeof id==='number'?'Look '+id:id;
           notify({kind:'preview',text:title+' · Vorschau'});
         }}/>
-        <button className="aero-cta" disabled={teamLoading} aria-busy={teamLoading} onClick={() => {
-          if(!saveLook(userId,look)){notify({kind:'error',text:'Nicht gespeichert. Prüfe den Gerätespeicher.'});return;}
-          studio.current?.remember();
-          notify({kind:'saved',text:cityMode?'Für diese Demo übernommen.':'Auf diesem Gerät gespeichert.'});
-        }}>
+        <button className="aero-cta" disabled={teamLoading} aria-busy={teamLoading} onClick={()=>save()}>
           Look speichern <Check strokeWidth={3} size={22}/>
         </button>
         {cityMode?<Link className="kit-glass" to="/profile" aria-label="Demo-Profil"><ArrowLeft/></Link>:userId&&service?<button className="kit-glass" aria-haspopup="dialog" aria-label={'Privates Outfit im '+service.target} onClick={()=>{
@@ -377,6 +427,15 @@ function Editor({ userId, service, initial }: Props & {initial:Look}) {
         {NoticeIcon&&<NoticeIcon size={16} aria-hidden/>}
         <span>{statusText}</span>
       </p>
+      {conflict&&<dialog ref={replace} className="run-backup aero-glass" aria-labelledby="kit-replace-title"
+        aria-describedby="kit-replace-note" onClose={()=>{ask(undefined);cover(false)}}>
+        <h2 id="kit-replace-title" className="aero-title">Look ersetzen?</h2>
+        <p id="kit-replace-note">{baseline.current===undefined?'Dein bisheriger Look war nicht lesbar.':'Der gespeicherte Look hat sich geändert.'} Möchtest du ihn auf diesem Gerät durch deinen Entwurf ersetzen?</p>
+        <div>
+          <button type="button" onClick={()=>replace.current?.close()}>Abbrechen</button>
+          <button type="button" className="kit-backup-save" onClick={()=>save(conflict)}>Look ersetzen</button>
+        </div>
+      </dialog>}
       {userId&&service&&!cityMode&&<dialog ref={backup} onCancel={()=>pending.current?.abort()}
         onClose={()=>{if(!backup.current?.open){pending.current?.abort();cover(false)}}} className="run-backup aero-glass" aria-label="Outfit sichern">
         <button className="kit-glass" aria-label="Sicherung schließen" onClick={()=>{pending.current?.abort();backup.current?.close()}}><X/></button>

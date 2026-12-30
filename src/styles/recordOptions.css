@@ -1,0 +1,145 @@
+/* Keep the same header when a record table becomes a podium. The chat
+   bubble has its own space beside the title and the filter on every tab. */
+.soc-scene.soc-standings.account-records .soc .soc-head {
+  display:grid;
+  grid-template-columns:45px minmax(0,1fr);
+  gap:3px 7px;
+  align-items:center;
+  min-height:0;
+  padding-right:64px;
+}
+.soc-scene.soc-standings.account-records .soc .soc-head > div {display:contents}
+.soc-scene.soc-standings.account-records .soc .soc-head h1 {
+  width:100%;
+  font-size:clamp(1.04rem,5.6vw,1.96rem);
+}
+.soc-scene.soc-standings.account-records .soc .soc-head .soc-caption {
+  grid-column:1/-1;
+  display:flex;
+  flex-wrap:nowrap;
+  min-width:0;
+  gap:6px;
+  margin:0;
+}
+.account-records .soc-head .soc-caption a {flex:none;min-width:44px}
+.account-records .record-filter + a {padding:0}
+.account-records .soc-caption .record-filter {
+  display:flex;
+  flex:1;
+  align-items:center;
+  justify-content:space-between;
+  min-height:44px;
+  min-width:0;
+  gap:5px;
+  padding:4px 10px;
+  border:1px solid #b1faff;
+  border-radius:17px 7px;
+  background:linear-gradient(173deg,#55c9fa,#0863a2 40%,#003361 51%,#075991);
+  color:white;
+  font:italic 780 .91rem/1.1 var(--aero-font);
+  text-shadow:0 1px 2px #001732;
+  box-shadow:inset 0 1px 3px #defbff,0 2px 6px #00234c99;
+}
+.record-filter > span {min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
+.record-filter > span > * {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.record-filter > span > span {color:#dcfcff;font-size:.81rem}
+.account-records .soc-caption .record-filter svg:last-child {color:var(--aero-lime)}
+
+dialog.record-options {
+  position:fixed;
+  inset:0;
+  margin:auto;
+  padding:0;
+  width:min(382px,calc(100vw - 28px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
+  max-width:none;
+  max-height:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  border:1.5px solid #baf6ff;
+  border-radius:26px;
+  color:white;
+  background:linear-gradient(152deg,#106da0,#012f60 34%,#001f45);
+  box-shadow:0 20px 46px #00112bb0,0 0 0 3px #1387b4bd;
+  font:600 1rem/1.24 var(--aero-font);
+  overflow-wrap:anywhere;
+}
+.record-options::backdrop {background:#00152ea6;backdrop-filter:blur(4px)}
+.record-sheet,.record-area,.record-search,.record-sheet .record-picker {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:9px;
+}
+.record-sheet {
+  padding:13px 15px 16px;
+  background:linear-gradient(180deg,#01265544,#013263 112px,#011e44),url('/street/sky.webp') center top / 100% auto no-repeat;
+  border-radius:inherit;
+}
+.record-sheet header,.record-sheet .record-place,.record-sheet .record-done,.record-sheet .record-auto {
+  display:flex;align-items:center;gap:7px;
+}
+.record-sheet header {justify-content:space-between}
+.record-sheet h2 {margin:0;font:italic 870 1.28rem/1.1 var(--aero-font);text-shadow:0 2px 2px #022048}
+.record-sheet :where(button,input:not([type=checkbox]),select) {
+  min-height:44px;min-width:0;
+  border:1px solid #7fd8fa;
+  background:var(--aero-glass);box-shadow:var(--aero-rim);
+  color:white;
+  border-radius:16px;
+  padding:6px 9px;
+  font:inherit;
+}
+.record-sheet button {font-weight:770}
+.record-sheet button:disabled {opacity:.62}
+.record-sheet header button {display:grid;place-items:center;flex:none;width:44px;border-radius:50%}
+.record-sheet .record-segments {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.record-sheet .record-segments button {font-style:italic;padding-inline:3px}
+.record-sheet :is(select,button[aria-pressed=true]) {
+  color:var(--aero-navy);background:var(--aero-silver);font-weight:830;color-scheme:light;
+}
+.record-sheet .record-place {justify-content:space-between}
+.record-sheet svg,.record-auto input {flex:none}
+.record-sheet .record-search-input {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.record-search p {margin:0;font-size:.86rem;color:#cbefff}
+.record-sheet .record-hit {text-align:left}
+.record-sheet .record-auto {min-height:44px}
+.record-sheet .record-auto input {width:20px;height:20px;accent-color:var(--aero-lime)}
+.record-sheet .record-done {
+  justify-content:center;
+  background:var(--aero-press);color:var(--aero-navy);
+  font-style:italic;font-weight:880;border-color:#edffb1;
+}
+.record-filter:focus-visible,.record-sheet :focus-visible {outline:3px solid #fff;outline-offset:2px}
+@media (max-width:350px) {
+  .account-records .soc-caption .record-filter {padding-inline:7px;gap:3px}
+  .account-records .soc-caption .record-filter svg:last-child {display:none}
+  .record-sheet {padding-inline:11px}
+}
+/* The shared landscape layout puts the results to the right of the tabs.
+   Leave the bubble's space there instead of narrowing the title twice. */
+@media (max-height:460px) and (min-width:540px) {
+  .soc-scene.soc-standings.account-records .soc .soc-head {padding-right:0}
+  .soc-scene.soc-standings.account-records .soc .soc-head h1 {font-size:clamp(1.04rem,3.2vw,1.52rem)}
+  body:has(.chat-orb-area) .soc-scene.account-records .soc:has(.soc-results) {padding-right:64px}
+  .account-records .record-tabs svg {display:none}
+}
+
+/* The note and private duel summary scroll below the public scores.
+   Keep the podium anchored to the entire panel, even past the final row. */
+.account-records .record-podium {display:contents}
+.account-records .record-podium .ranking-crown {
+  margin:0;
+  border-radius:var(--aero-radius) var(--aero-radius) 0 0;
+  overflow:clip;
+}
+.account-records .record-podium ol {
+  margin-top:-8px;
+  padding:0 10px 4px;
+  background:linear-gradient(115deg,#073566fa,#041d3df5 60%,#064783ee);
+  border-radius:0 0 15px 15px;
+}
+.record-podium .podium-plinth small {
+  display:block;
+  color:#c0efff;
+  font:650 .73rem/1.1 var(--aero-font);
+}
+@media (orientation:landscape) and (max-height:460px) {
+  .record-podium .podium-plinth small {position:absolute;width:1px;height:1px;overflow:hidden}
+}

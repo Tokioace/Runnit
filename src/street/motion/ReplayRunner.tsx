@@ -153,8 +153,12 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
     }
     window.addEventListener('pagehide',leave)
     window.addEventListener('pageshow',resume)
-    const observer=lazy?new IntersectionObserver(([entry])=>{
-      if(!entry||visible===entry.isIntersecting)return
+    // One observer per canvas. A fast scroll can queue both transitions
+    // together, or deliver an old kit's last entry after canvas reuse.
+    let disconnected=false
+    const observer=lazy?new IntersectionObserver(entries=>{
+      const entry=entries[entries.length-1]
+      if(disconnected||!entry||visible===entry.isIntersecting)return
       visible=entry.isIntersecting
       if(visible)void prepare()
       else retire()
@@ -167,12 +171,15 @@ function ProfileRunner({model,canvas,look,m,distance,ready,pair,compact}:Props){
     return ()=>{
       window.removeEventListener('pagehide',leave)
       window.removeEventListener('pageshow',resume)
+      disconnected=true
       observer?.disconnect()
       away=true
       document.removeEventListener('visibilitychange',prepare)
       node.removeEventListener('webglcontextlost',lost)
       node.removeEventListener('webglcontextrestored',restored)
-      if(lastContext.current)releaseDetachedCanvas(node,lastContext.current)
+      // A live scene releases its own canvas. An offscreen lane may have
+      // disposed its scene earlier, while this canvas was still connected.
+      if(!scene&&lastContext.current)releaseDetachedCanvas(node,lastContext.current)
       retire()
       if(!compact)model.prepare(false,node)
     }

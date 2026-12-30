@@ -64,6 +64,15 @@ test('a visor edit keeps legacy device looks and never reuses a different lens p
   }
 });
 
+test('a damaged pre-model outfit cannot validate a portrait, including after a resume', () => {
+  const {model, ...legacy} = initialLook;
+  assert.equal(matchesArt(initialLook, legacy, JSON.stringify(legacy)), true);
+  for (const raw of ['{', 'null', '[]', JSON.stringify({...legacy, face:3}), JSON.stringify(initialLook)]) {
+    assert.equal(matchesArt(initialLook, legacy, raw), false);
+  }
+  assert.equal(matchesArt({...initialLook, model:model+1}, legacy, JSON.stringify(legacy)), false);
+});
+
 test('Invalid cached cosmetics and disabled storage fall back safely without a false save confirmation', t => {
   const { localStorage } = installBrowser(t);
   assert.deepEqual(parseLook({ hair: 1, skin: -1, tint: 1.5, legs: '2', shoes: 99, extra: 1 }), { ...initialLook, hair: 1 });

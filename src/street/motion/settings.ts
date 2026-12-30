@@ -1,9 +1,9 @@
 /** Cosmetic preferences only. No account data, public identifier or race metrics. */
 export const choices = {
   model: ['Mann', 'Frau'],
-  face: ['Markant', 'Oval', 'Schmal'],
+  face: ['Markant', 'Oval', 'Schmal', 'Rund', 'Diamant', 'Kantig', 'Herz', 'Lang', 'Breit'],
   skin: ['#ffcc9b', '#df935d', '#c17143', '#84402d', '#582a26', '#3b211f'],
-  hair: ['Undercut', 'Locken', 'Ponytail', 'Kurz', 'Buzz Cut', 'High Braids', 'Top Knot'],
+  hair: ['Undercut', 'Locken', 'Ponytail', 'Kurz', 'Buzz Cut', 'High Braids', 'Top Knot', 'Space Buns', 'Mohawk', 'Wave Bob'],
   tint: ['#221b2c', '#713929', '#d09456', '#e6e8ed', '#105579', '#aa304a'],
   build: ['Schlank', 'Athletisch', 'Kräftig'],
   top: ['Track Jacket', 'Singlet', 'Team Shirt', 'Street Hoodie', 'Air Shell', 'Varsity', 'Speed Suit', 'Pit Crew', 'Court Jersey'],
@@ -96,6 +96,12 @@ export function catalogueKey(field:keyof Look,index:number,model:number) {
 export function parseLook(data: unknown): Look {
   const clean = { ...initialLook };
   if (!data || typeof data !== 'object') return clean;
+  // Set model defaults before validating individual IDs. Explicit legacy
+  // combinations, including zero IDs, still override both defaults.
+  if ('model' in data && data.model === 1) {
+    clean.face = secondLook.face;
+    clean.hair = secondLook.hair;
+  }
   for (const key of Object.keys(choices) as (keyof Look)[]) {
     const n = (data as Look)[key];
     if (Number.isInteger(n) && n >= 0 && n < choices[key].length) clean[key] = n;
@@ -109,7 +115,8 @@ const previewPrefs=new Map<string,string>()
 export function preferenceKey(userId:string|undefined, field:string) {
   return 'runnit:street:v1:' + JSON.stringify([userId ?? null, field]);
 }
-function loadPref(userId: string | undefined, field: string) {
+// Use the throwing read when a missing key would authorize a new write.
+export function loadPref(userId: string | undefined, field: string) {
   if(userId==='street-luca')return previewPrefs.get(field)??null
   return localStorage.getItem(preferenceKey(userId,field));
 }
@@ -129,10 +136,8 @@ export function writePref(userId: string | undefined, field: string, value: stri
 }
 // A new profile has the original team kit. Unreadable storage and corrupt
 // data cannot establish an identity and must never select another runner.
-export function profileLook(userId?:string):Look|undefined {
+export function parseProfileLook(raw:string|null):Look|undefined {
   try {
-    if(typeof window==='undefined'&&typeof localStorage==='undefined')return teamLook(0,false);
-    const raw=loadPref(userId,'runner');
     if(raw===null)return teamLook(0,false);
     const saved=JSON.parse(raw);
     if(!saved||typeof saved!=='object'||Array.isArray(saved))return;
@@ -140,6 +145,10 @@ export function profileLook(userId?:string):Look|undefined {
     const present=fields.filter(key=>Object.prototype.hasOwnProperty.call(saved,key));
     if(present.length&&present.every(key=>clean[key]===saved[key]))return clean;
   }catch{ /* A new read can recover on pageshow or the next outfit event. */ }
+}
+export function profileLook(userId?:string):Look|undefined {
+  if(typeof window==='undefined'&&typeof localStorage==='undefined')return teamLook(0,false);
+  try{return parseProfileLook(loadPref(userId,'runner'));}catch{ /* unavailable storage */ }
 }
 export function getLook(userId?: string) {
   try {
@@ -152,25 +161,36 @@ export function getLook(userId?: string) {
   } catch { /* Leave unreadable preferences untouched. */ }
   return teamLook(0, false);
 }
-export function saveLook(userId: string | undefined, look: Look) {
-  const saved = writePref(userId, 'runner', JSON.stringify(parseLook(look)));
-  if (saved) window.dispatchEvent(new Event('runnit:outfit'));
-  return saved;
+export function saveLook(userId: string | undefined, look: Look, rememberArt?: () => void) {
+  const clean=parseLook(look);
+  const saved=JSON.stringify(clean);
+  const legacy=legacyRunnerArt(userId,clean);
+  if (!writePref(userId, 'runner', saved)) return false;
+  // The studio verifies the saved look before exporting. Synchronous menu
+  // listeners need both records by the time they receive this single event.
+  try { rememberArt?.(); } catch { /* The outfit survives a failed capture. */ }
+  if(legacy&&readPref(userId,'runner')===saved&&readPref(userId,'runnerArt')===legacy.raw)
+    writePref(userId,'runnerArt',legacy.updated);
+  window.dispatchEvent(new Event('runnit:outfit'));
+  return true;
 }
 const fields=Object.keys(choices) as (keyof Look)[];
 export function matchesArt(kit:Look, cached:Partial<Look>|undefined, stored:string|null){
   if(!cached || typeof cached!=='object')return false;
+  let expected=cached;
   // Single-model versions saved both records before the model field existed.
   // Only pair those records with each other. A newer look can share the same
   // colours and clothes without belonging to that original model.
   if(cached.model===undefined){
     if(!stored || kit.model!==0)return false;
-    const original=JSON.parse(stored);
-    if(!original || original.model!==undefined || Object.keys(original).length!==fields.length-1 ||
+    let original:Partial<Look>;
+    try { original=JSON.parse(stored); } catch { return false; }
+    if(!original || typeof original!=='object' || Array.isArray(original) ||
+      original.model!==undefined || Object.keys(original).length!==fields.length-1 ||
       fields.some(key=>original[key]!==cached[key]))return false;
-    cached={...cached,model:0};
+    expected={...cached,model:0};
   }
-  return Object.keys(cached).length===fields.length && fields.every(key=>kit[key]===cached[key]);
+  return Object.keys(expected).length===fields.length && fields.every(key=>kit[key]===expected[key]);
 }
 
 export function isRunnerImage(src:unknown):src is string {
@@ -190,6 +210,21 @@ export function currentRunnerArt(look:Look,art:{rig?:unknown;materials?:unknown}
 type RunnerImages=Record<'body'|'portrait'|'head',string>;
 function complete(images:RunnerImages){
   return isRunnerImage(images?.body)&&isRunnerImage(images?.portrait)&&isRunnerImage(images?.head);
+}
+
+// Only an unchanged pre-model pair can carry its images through an explicit
+// save without a fresh capture. Preserve the original material version.
+function legacyRunnerArt(userId:string|undefined,look:Look){
+  if(look.model!==0)return;
+  try{
+    const stored=readPref(userId,'runner');
+    if(!stored||JSON.parse(stored)?.model!==undefined)return;
+    const raw=readPref(userId,'runnerArt');
+    if(!raw)return;
+    const art=JSON.parse(raw);
+    if(art?.look?.model===undefined&&matchesArt(look,art?.look,stored)&&
+      complete(art)&&currentRunnerArt(look,art,'portrait'))return {raw,updated:JSON.stringify({...art,look})};
+  }catch{ /* Unreadable records cannot establish a matching pair. */ }
 }
 
 type StudioExport={userId:string|undefined;look:Look;raw:string};

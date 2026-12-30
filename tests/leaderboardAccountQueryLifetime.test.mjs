@@ -1,6 +1,7 @@
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import ts from 'typescript';
+import {recordMovement} from '../src/lib/rankingMovement.ts';
 import {formatRaceSeconds} from '../src/lib/raceTimeDisplay.ts';
 import { pendingConsentWrite, withConsentWrite } from '../src/lib/rankingPrivacy.ts';
 import {subscribeVisibleRefresh} from '../src/lib/visibleRefresh.ts';
@@ -42,12 +43,17 @@ test('Elo is explicitly gated and own rank never enters the top ten list',()=>{
  assert.ok(s.includes("if(tab==='ladder'&&eloEnabled)"));
  assert.ok(s.includes("rpc('list_beta_runnit_elo',{p_limit:10})"));
  assert.ok(s.includes("rpc('list_beta_duel_leaderboard'"));
- assert.ok(s.includes('rows.filter(row=>row.rank_position<=10)'));
+ assert.ok(s.includes('rows.filter(row=>row.rank_position<=limit)'));
  assert.ok(s.includes('assertLeaderboardRows(response.data as EloRow[],10,userId)'));
  assert.ok(s.includes('assertLeaderboardRows(response.data as (PublicRow|RecordRow)[],recordLimit,regional?userId:undefined)'));
  assert.ok(s.includes('upset_wins:r.upset_wins'));
 });
 
+
+function compileRecordRead(...args){
+ return new Function('recordMovement','sessionSignal',...args)
+   .bind(null,recordMovement,new AbortController().signal);
+}
 
 function rankingRead(src){
  const start=src.indexOf("const lookAhead=regional");
@@ -66,7 +72,7 @@ test('public ladder and records distinguish confirmed empty lists from missing o
   for(const [tab,regional,rpc] of [['ladder',false,'list_beta_duel_leaderboard'],['records',false,'list_beta_runnit_records'],['records',true,'list_beta_runnit_regional_records']]){
    for(const [data,error,active] of [[null,null,true],[undefined,null,true],[{},null,true],[false,null,true],['',null,true],[0,null,true],[[],Error('network'),true],[[],null,true],[[row],null,true],[[row],null,false]]){
     const calls=[],updates=[];
-    const load=new Function('supabase','tab','regional','regionArgs','metric','distance','active','setBoard','boardKey','withRequestDeadline','controller','assertLeaderboardRows','userId','legacyTotals',
+    const load=compileRecordRead('supabase','tab','regional','regionArgs','metric','distance','active','setBoard','boardKey','withRequestDeadline','controller','assertLeaderboardRows','userId','legacyTotals',
      'return async()=>{try{'+body+'}catch{if(active)setBoard({key:boardKey,rows:[],error:"failed"});}}')(
      {rpc:(name,args)=>{calls.push([name,args]);return {abortSignal:async()=>({data,error})};}},tab,regional,{p_scope:'city'},'times',50,active,
      value=>updates.push(value),JSON.stringify([userId,tab,regional]),request=>request({}),{signal:{}},assertLeaderboardRows,userId,false);
@@ -118,8 +124,8 @@ test('Legends ranking and consent effects bound reads and abort retired transpor
    const hold=Promise.withResolvers();
    const pending=userId?undefined:withConsentWrite(session.signal,()=>hold.promise);
    if(!userId)session.abort();
-   new Function('skipBoard','pendingConsentWrite','sessionSignal','useEffect','tab','eloEnabled','regional','regionArgs','supabase','withRequestDeadline','userId','boardKey','consentKey','metric','distance','setBoard','setConsentResult','assertLeaderboardRows','legacyTotals',body)(
-    false,pendingConsentWrite,session.signal,fn=>cleanups.push(fn()),tab,eloEnabled,regional,{p_scope:'global'},supabase,bounded,userId,'board','consent','times',50,v=>boards.push(v),v=>consents.push(v),assertLeaderboardRows,false);
+   new Function('recordMovement','skipBoard','pendingConsentWrite','sessionSignal','useEffect','tab','eloEnabled','regional','regionArgs','supabase','withRequestDeadline','userId','boardKey','consentKey','metric','distance','setBoard','setConsentResult','assertLeaderboardRows','legacyTotals','podiumEnabled',body)(
+    recordMovement,false,pendingConsentWrite,session.signal,fn=>cleanups.push(fn()),tab,eloEnabled,regional,{p_scope:'global'},supabase,bounded,userId,'board','consent','times',50,v=>boards.push(v),v=>consents.push(v),assertLeaderboardRows,false,false);
    assert.equal(calls.length,Number(tab!=='rivals')+Number(Boolean(userId)));
    hold.resolve();await pending;
    if(outcome==='retired')for(const cleanup of cleanups)cleanup?.();
@@ -166,6 +172,65 @@ test('ranking identity validation shares structural invariants and preserves the
  }
 });
 
+test('switching to unpaged records cannot promote a slower time or a lower score above the viewer',async()=>{
+ const body=rankingRead(read('src/screens/LeaderboardScreen.tsx'));
+ const load=compileRecordRead('supabase','assertLeaderboardRows','setBoard','regional','tab','metric',
+   "const active=true,controller={},legacyTotals=false,userId='me',regionArgs={p_scope:'city'},distance=100,"+
+   "boardKey='board',withRequestDeadline=fn=>fn({});return async()=>{"+body+"}");
+ async function query(tab,metric,regional,values){
+  // The RPC can return rows out of transport order. Its rank column must
+  // still agree with its own metric, including a separate personal place.
+  const data=values.map((value,i)=>({
+   rank_position:i===100?280:i+1,user_id:i===values.length-1?'me':'r'+i,username:'Runner '+i,
+   races_count:10,wins_count:tab==='ladder'?value:2,metric_value:value,
+  })).reverse();
+  let board;
+  await load({rpc:()=>({abortSignal:async()=>({data,error:null})})},assertLeaderboardRows,
+   next=>{board=next;},regional,tab,metric)();
+  return board.rows.map(row=>row.value);
+ }
+ for(const regional of [false,true]){
+  for(const [tab,metric,best,next] of [['records','times',6120,6500],['records','speed',10,9],['ladder','times',8,3]]){
+   if(tab==='ladder'&&regional)continue;
+   await assert.rejects(query(tab,metric,regional,[next,best]),/order/);
+   assert.deepEqual(await query(tab,metric,regional,[best,best,next]),[best,best,next]);
+  }
+ }
+ await assert.rejects(query('records','times',true,[...Array(100).fill(7000),6900]),/order/);
+});
+
+test('global and regional ELO reject inverted ratings before publishing podium or recording rank changes',async()=>{
+ const src=read('src/screens/LeaderboardScreen.tsx');
+ const start=src.indexOf("if(tab==='ladder'&&eloEnabled){");
+ const end=src.indexOf('\n    }',start);
+ assert.ok(start>=0&&end>start);
+ const body=src.slice(src.indexOf('{',start)+1,end).replace('const normalized:BoardRow[]','const normalized').replaceAll(' as EloRow[]','');
+ const load=compileRecordRead('supabase','assertLeaderboardRows','setBoard','regional',
+  "const active=true,controller={},userId='me',regionArgs={p_scope:'city'},"+
+  "boardKey='board',withRequestDeadline=fn=>fn({});return async()=>{"+body+"}");
+ const row=(rank_position,user_id,rating)=>({rank_position,user_id,username:user_id,rating,
+  races_count:Math.max(3,20-rank_position),wins_count:2,upset_wins:0});
+ for(const regional of [false,true]){
+  const boards=[];
+  const query=data=>load({rpc:name=>{
+   assert.equal(name,regional?'list_beta_runnit_regional_elo':'list_beta_runnit_elo');
+   return {abortSignal:async()=>({data,error:null})};
+  }},assertLeaderboardRows,board=>boards.push(board),regional)();
+  // Tied points keep the server's places even with unordered transport rows.
+  const tied=[row(2,'me',1500),row(1,'rival',1500)];
+  await query(tied);
+  assert.deepEqual(boards[0].rows.map(r=>r.user_id),['rival','me']);
+  await assert.rejects(query([row(1,'me',1490),row(2,'rival',1500)]),/order/);
+  const top=Array.from({length:10},(_,i)=>row(i+1,'r'+i,1600-i));
+  await assert.rejects(query([...top,row(280,'me',1592)]),/order/);
+  assert.equal(boards.length,1);
+  await query(tied);
+  assert.equal(boards[1].changes.size,0);
+  await query([...top,row(280,'me',1591)]);
+  assert.equal(boards[2].changes.get('me'),2-280);
+ }
+});
+
 test('record response uses the SQL value contract without changing measurement eligibility',async()=>{
  const src=read('src/screens/LeaderboardScreen.tsx');
  const body=rankingRead(src);
@@ -176,7 +241,7 @@ test('record response uses the SQL value contract without changing measurement e
   for(const regional of [false,true]){
    for(const [value,expected] of [...valid.map(v=>[v,'valid']),[null,'empty'],...invalid.map(v=>[v,'error'])]){
     const results=[],calls=[];
-    const load=new Function('supabase','tab','regional','regionArgs','metric','distance','active','setBoard','boardKey','withRequestDeadline','controller','assertLeaderboardRows','userId','legacyTotals',
+    const load=compileRecordRead('supabase','tab','regional','regionArgs','metric','distance','active','setBoard','boardKey','withRequestDeadline','controller','assertLeaderboardRows','userId','legacyTotals',
      'return async()=>{try{'+body+'}catch{setBoard({rows:[],error:"failed"});}}')(
      {rpc:(name,args)=>{
        calls.push([name,args]);
@@ -186,7 +251,7 @@ test('record response uses the SQL value contract without changing measurement e
     // Old servers validate the distance even for cross-distance metrics.
     const params={p_metric:metric,p_distance_m:metric==='times'?60:50};
     assert.deepEqual(calls,[regional
-      ? ['list_beta_runnit_regional_records',{...params,p_limit:10,p_scope:'city'}]
+      ? ['list_beta_runnit_regional_records',{...params,p_limit:100,p_scope:'city'}]
       : ['list_beta_runnit_records',{...params,p_limit:100}]]);
 
     assert.equal(results.length,1);
@@ -281,8 +346,12 @@ test('951 regional records check the eleventh time without adding a runner or gu
  const compiled=ts.transpileModule(code,{fileName:'board.tsx',compilerOptions:{
    target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React
  }}).outputText;
- const Board=new Function('React','formatRaceSeconds','RaceCrest','Crown',compiled+'\nreturn Board;')(React,formatRaceSeconds,()=>null,()=>null);
- const load=new Function('supabase','userId','setBoard','assertLeaderboardRows','legacyTotals','regional','withRequestDeadline',
+ function podium({leaders,time}){
+  return leaders.map(place=>React.createElement('div',{key:place.id,'data-rank':place.rank},place.name,' · ',time(place)));
+ }
+ const Board=new Function('React','formatRaceSeconds','RaceCrest','Crown','RankingPodium','useRankingRows','RankChange',
+   compiled+'\nreturn Board;')(React,formatRaceSeconds,()=>null,()=>null,podium,(rows,start)=>({rows:rows.slice(start)}),()=>null);
+ const load=compileRecordRead('supabase','userId','setBoard','assertLeaderboardRows','legacyTotals','regional','withRequestDeadline',
    "const active=true,controller={},tab='records',metric='times',distance=50,boardKey='test',regionArgs={p_scope:'city'};"+
    'return async()=>{'+rankingRead(src)+'}');
  async function query(data,userId,legacy=true,regional=true){
@@ -291,16 +360,17 @@ test('951 regional records check the eleventh time without adding a runner or gu
    calls.push([name,args.p_limit]);
    return {abortSignal:async()=>({data,error:null})};
   }},userId,v=>updates.push(v),assertLeaderboardRows,legacy,regional,fn=>fn({}))();
-  assert.deepEqual(calls,[[regional?'list_beta_runnit_regional_records':'list_beta_runnit_records',regional?(legacy?11:10):100]]);
+  assert.deepEqual(calls,[[regional?'list_beta_runnit_regional_records':'list_beta_runnit_records',regional&&legacy?11:100]]);
   const [{rows}]=updates;
-  return renderToStaticMarkup(React.createElement(Board,{rows,userId,title:'50 m',metric:'times',showTotals:!legacy,regional}));
+  return renderToStaticMarkup(React.createElement(Board,{rows,userId,title:'50 m',metric:'times',showTotals:!legacy,regional,limit:legacy?10:100}));
  }
  const row=(rank,time)=>({rank_position:rank,user_id:'u'+rank,username:'Runner-'+rank,metric_value:time,races_count:rank===10?250:1,wins_count:0});
  const top=Array.from({length:10},(_,i)=>row(i+1,7000+i*10));
  const tied=[...top,row(11,7090)];
  for(const viewer of [undefined,'u10','u11']){
   const html=await query(tied.toReversed(),viewer);
-  assert.equal(html.match(/<li /g)?.length,10);
+  assert.equal(html.match(/data-rank=/g)?.length,10);
+  assert.match(html,/data-rank="1">Runner-1 · 7,00 s/);
   assert.match(html,/data-rank="tie".*Runner-10.*Zeitgleich/);
   assert.doesNotMatch(html,/Runner-11|#11|250 Duelle/);
   if(viewer==='u11')assert.match(html,/Du · Zeitgleich/);
@@ -309,12 +379,21 @@ test('951 regional records check the eleventh time without adding a runner or gu
  assert.match(apart,/data-rank="10"/);
  assert.match(apart,/Deine Bestzeit · 8,01 s/);
  assert.doesNotMatch(apart,/Zeitgleich|#21|Runner-11|Runner-21/);
- assert.match(await query([...top,row(21,8010)],'u21',false),/Dein Rang <b>#21/);
+ await assert.rejects(query([...top,row(21,8010)],'u21',false),/Invalid leaderboard row/);
  assert.match(await query(tied,'u11',true,false),/Du · Zeitgleich/);
  const full=Array.from({length:100},(_,i)=>row(i+1,7000+i*10));
  assert.match(await query(full,'u100',true,false),/Deine Bestzeit · 7,99 s/);
  assert.match(await query(full,'u99',true,false),/Dein Rang <b>#99/);
- assert.match(await query(full,'u100',false,false),/Dein Rang <b>#100/);
+ const separate=await query([...full,row(280,9800)],'u280',false,true);
+ assert.equal(separate.match(/data-rank=/g)?.length,100);
+ assert.doesNotMatch(separate,/Runner-280|#280/);
+ const modern=await query(full,'u100',false,false);
+ assert.equal(modern.match(/data-rank=/g)?.length,100);
+ assert.match(modern,/data-rank="100".*Runner-100.*7,99 s/);
+ assert.doesNotMatch(modern,/Dein Rang <b>#100/);
+ const deadHeat=await query([row(1,7100),row(2,7100),row(3,7300)],'u2');
+ assert.doesNotMatch(deadHeat,/ranking-crown/);
+ assert.equal(deadHeat.match(/data-rank="tie"/g)?.length,2);
  for(const invalid of [[...top,row(12,7100)],[...tied,row(15,8100)],...[
    7089,0,7090.5,null
  ].map(t=>[...top,row(11,t)])])await assert.rejects(query(invalid,'u21'),/Invalid (leaderboard row|regional time|regional order|record value)/);

@@ -1,10 +1,11 @@
 // node scripts/qa-account-street.mjs dist /tmp/account-street
 // Production entry, synthetic sessions, intercepted HTTP only. No live map or routing service.
+import { syntheticGPS } from './qa-sprint-gps.mjs'
 import { trainingTime } from '../src/lib/raceTimeDisplay.ts'
 import { teamLook } from '../src/street/motion/studio/teamLook.ts'
 import { inspectFinishJumps, inspectLiveLead } from './qa-account-duel.mjs'
 import { createDistrict } from './street-qa-district.mjs'
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import { checkInPageChoices } from './qa-in-page-choice.mjs'
 import { captureFinishLayout, watchTrainingProgress } from './qa-training-progress.mjs'
 import assert from 'node:assert/strict'
@@ -1757,7 +1758,7 @@ async function inspectCardPause(page,panel,finishTime){
   }
 }
 
-async function inspectGhostPair(page,best,ms){
+async function inspectGhostPair(page,best,ms,step){
   // Both inline lanes must have already drawn the profile visor before
   // measuring the separate, shared request for the enlarged race.
   const panel=page.locator('[data-sprint=finished] section.account-replay')
@@ -1765,7 +1766,9 @@ async function inspectGhostPair(page,best,ms){
   await panel.scrollIntoViewIfNeeded()
   await small.nth(1).waitFor({timeout:15000})
   await verifyGhostProfiles(small,192)
+  step('Both inline Ghost runners verified, open time card')
   await inspectCardPause(page,panel,trainingTime(best))
+  step('Time card pause verified, compare both runners in full screen')
   const requests=[]
   const monitor=req=>{
     const path=new URL(req.url()).pathname
@@ -2003,34 +2006,7 @@ async function inspectSavedTraining(page,training,seed,step){
         el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
     }),'Reference and abort action must be visible together during '+phase)
   }
-  await page.addInitScript(()=>{
-    window.gpsRequests=0
-    window.watches=new Set()
-    let start
-    const fix=()=>{
-      const now=performance.now()
-      if(document.querySelector('[data-sprint=running]'))start??=now
-      // Synthetic displacement with a smooth acceleration from rest.
-      const t=start===undefined?0:(now-start)/1000
-      const m=(window.ghostSpeed??9.5)*(t-1.5*(1-Math.exp(-t/1.5)))
-      return {timestamp:Date.now(),coords:{latitude:10+m/111195,longitude:0,accuracy:3,
-        altitude:null,altitudeAccuracy:null,heading:null,speed:null}}
-    }
-    Object.defineProperty(navigator,'geolocation',{value:{
-      getCurrentPosition(cb){window.gpsRequests++;setTimeout(()=>cb(fix()),0)},
-      watchPosition(cb){
-        window.gpsRequests++
-        const id=setInterval(()=>cb(fix()),500)
-        window.watches.add(id)
-        return id
-      },
-      clearWatch(id){
-        window.watches.delete(id)
-        clearInterval(id)
-        if(!window.watches.size)start=undefined
-      }
-    }})
-  })
+  await page.addInitScript(syntheticGPS)
   await page.goto(menu)
   const solo=page.getByRole('link',{name:'Zum Solo-Lauf',exact:true})
   await solo.waitFor()
@@ -2616,7 +2592,7 @@ async function inspectSavedTraining(page,training,seed,step){
   assert.equal(await repeat.locator('strong').textContent(),time(best))
   step('Ghost result, split and next Solo show '+time(best))
   step('Ghost comparison and time card')
-  await inspectGhostPair(page,best,ms)
+  await inspectGhostPair(page,best,ms,step)
   await page.emulateMedia({reducedMotion:'reduce'})
   await confetti.waitFor({state:'detached'})
   // Only the next race and its replay should target the new personal best.
@@ -2873,7 +2849,7 @@ try {
       if(url.hostname==='tiles.openfreemap.org')styles++
       return district.handle(route)
     }
-    if (path===inboxRPC) return unavailableInbox(route, owner, 'summary', errors)
+    if (isInboxRPC(path)) return unavailableInbox(route, owner, 'summary', errors)
     if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
       const file=resolve(root,req.isNavigationRequest()?'index.html':'.'+path)
       if(file.startsWith(root+sep)){
@@ -3021,10 +2997,10 @@ try {
         const fits=await page.locator('.account-rivals .soc-head .soc-caption').evaluate(el=>{
           const links=[...el.querySelectorAll('a')]
           const first=links[0].getBoundingClientRect()
-          const destinations=['/rivals?tab=contacts','/stats','/leaderboard?tab=records']
-          return links.length===3&&el.scrollWidth<=el.clientWidth&&links.every((link,i)=>{
+          const destinations=['/rivals?tab=contacts&open=inbox','/rivals?tab=contacts','/rivals?tab=crew','/rivals?tab=calendar']
+          return links.length===destinations.length&&el.scrollWidth<=el.clientWidth&&links.every((link,i)=>{
             const r=link.getBoundingClientRect()
-            const aligned=innerHeight>innerWidth?r.y===first.y:r.x===first.x
+            const aligned=innerHeight>innerWidth?r.y===first.y:(i%2===0?r.x===first.x:r.x>first.x)
             return link.getAttribute('href')===destinations[i]&&aligned&&r.height>=44&&r.width>=44&&
               [r.top+3,r.bottom-3].every(y=>link.contains(document.elementFromPoint(r.x+r.width/2,y)))
           })
@@ -3137,7 +3113,7 @@ try {
   await page.locator('.sr-welcome h1').filter({hasText:'AeroPilot'}).waitFor()
   await page.locator('.sr-welcome progress').waitFor()
   await page.locator('.sr-board-body[aria-busy=false]').waitFor()
-  assert.equal(await page.locator('.sr-bar a[aria-label="Meldungen"]').getAttribute('href'),'/rivals?tab=contacts')
+  assert.equal(await page.locator('.sr-bar a[aria-label="Meldungen"]').getAttribute('href'),'/rivals')
   assert.equal(await page.locator('.sr-welcome progress').getAttribute('value'),'0')
   assert.ok(await page.locator('.aero-dock a[aria-current=page] svg path:first-child').evaluate(el=>{
     const style=getComputedStyle(el)
@@ -3354,7 +3330,8 @@ try {
   assert.equal(records.status(),200)
   await page.locator('.account-rankings .soc-open-cup').getByText('Noch keine öffentliche Zeit über 100 m.',{exact:true}).waitFor()
   await page.locator('.account-rankings').getByRole('button',{name:'100 m',pressed:true}).waitFor()
-  assert.equal(await page.locator('.account-rankings a.ranking-duel').getAttribute('href'),'/map?distance=100')
+  await page.locator('.account-rankings .ranking-more summary').tap()
+  assert.equal(await page.getByRole('link',{name:'1v1 · 100 Meter – Duellkarte öffnen',exact:true}).getAttribute('href'),'/map?distance=100')
   // Only a rounded search point may leave the picker. Consent to load the
   // map and inspection on site are separate from creating the local draft.
   await page.goto(origin+'/races?distance=60&mode=solo')

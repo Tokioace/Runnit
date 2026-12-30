@@ -1,4 +1,5 @@
 import { legacySprint60 } from '../../lib/legacySprint60';
+import type { RivalInbox } from '../../db/rivalInbox';
 import { useLocalGhost } from '../../hooks/useLocalGhost';
 import { Ghost, Trophy } from 'lucide-react';
 import { monthCup } from '../../lib/monthCup';
@@ -295,8 +296,18 @@ function Dashboard(props: HomeProps) {
   return <HomeView {...props} {...state} load={previewBoard}/>;
 }
 
+type AccountAlerts = Pick<RivalInbox,'requests'|'unread'|'plans'>;
+function homeAlerts(counts?: AccountAlerts) {
+  const {requests,unread,plans} = counts ?? {requests:0,unread:0,plans:0};
+  const total = requests + unread + plans;
+  if (requests && requests === total) return {total,to:'/rivals?tab=contacts&filter=requests',caption:'Zu Anfragen'};
+  if (unread && unread === total) return {total,to:'/rivals?tab=contacts&open=inbox',caption:'Zur Chat-Lobby',state:{fromHome:true}};
+  if (plans && plans === total) return {total,to:'/rivals?tab=calendar',caption:'Zu Terminen'};
+  return {total,to:'/rivals',caption:'Zur Übersicht'};
+}
+
 export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load,account=false,accountAlerts,selectSolo}:HomeProps & {
-  snapshot?:Snapshot; failed:boolean; refresh:()=>void; load:BoardLoader; account?:boolean; accountAlerts?:number;
+  snapshot?:Snapshot; failed:boolean; refresh:()=>void; load:BoardLoader; account?:boolean; accountAlerts?:AccountAlerts;
   selectSolo?:SelectSolo;
 }) {
   const guest = account && !userId;
@@ -311,10 +322,10 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
   const nickname = name?.trim() || 'Runner';
   const unread = inbox?.rooms.reduce((count, room) => count + (room.muted ? 0 : room.unread), 0) ?? 0;
   const takeover = inbox?.notices?.[0];
-  const alerts = account && userId ? accountAlerts ?? 0 : unread + (inbox?.invites.length ?? 0) + (inbox?.notices?.length ?? 0);
-  const rivals = account && userId
-    ? alerts ? '/rivals?tab=contacts' : '/rivals?tab=calendar'
-    : '/rivals';
+  const notices = account && userId ? homeAlerts(sessionSignal?.aborted ? undefined : accountAlerts) : undefined;
+  const alerts = notices?.total ?? (unread + (inbox?.invites.length ?? 0) + (inbox?.notices?.length ?? 0));
+  const bell = notices?.to ?? '/rivals';
+  const rivals = notices && !alerts ? '/rivals?tab=calendar' : bell;
   const best = profile?.records[distance];
   const balance = account ? profile?.duelsByDistance?.[distance] : profile?.dna;
   const speed = profile?.speeds ? profile.speeds[distance]
@@ -339,7 +350,7 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
       <div className="sr-stage">
         <header className="sr-head">
           <div className="sr-bar">
-            <Link to={account&&userId?'/rivals?tab=contacts':'/rivals'} className="aero-glass sr-icon" aria-label={alerts===1?'1 neue Meldung':alerts ? alerts + ' neue Meldungen' : 'Meldungen'}>
+            <Link to={bell} state={notices?.state} className="aero-glass sr-icon" aria-label={alerts===1?'1 neue Meldung':alerts ? alerts + ' neue Meldungen' : 'Meldungen'}>
               <Bell aria-hidden />{alerts > 0 && <span>{Math.min(99,alerts)}</span>}
             </Link>
             <svg className="sr-orbit" aria-hidden viewBox="0 0 310 94">
@@ -422,12 +433,12 @@ export function HomeView({userId,name,sessionSignal,snapshot,failed,refresh,load
                 </Link>}
             </div>
           </section>
-          <Link className="aero-glass sr-tile sr-rivals" to={next ? eventPath(next) : rivals}
+          <Link className="aero-glass sr-tile sr-rivals" to={next ? eventPath(next) : rivals} state={next?undefined:notices?.state}
             data-art={pending && !account ? 'loading' : next?.privateDuel ? 'pair' : next ? 'crew' : takeover ? 'record' : 'rivals'} aria-busy={pending}>
             <h2>{next?.privateDuel?<LockKeyhole aria-hidden />:<Zap fill="currentColor" aria-hidden />}{next ? (next.privateDuel?'Privat 1v1':'Crew-Event') : takeover?'Rekord-Alarm':'Rivalen'}{next?.distance ? <span>{next.distance} m</span> : null}</h2>
             {!next && takeover && <Badge name={takeover.name}/>}
             <strong>{next ? next.title : takeover ? takeover.name : alerts ? (account && alerts>99?'99+':alerts)+' neu' : guest ? 'Duelle' : 'Deine Crew'}</strong>
-            <p>{next ? planTime(next) : takeover ? km(takeover.distance)+' · '+noticeTime(takeover) : alerts ? 'Zum Postfach' : guest ? 'Anmelden' : 'Duell planen'}
+            <p>{next ? planTime(next) : takeover ? km(takeover.distance)+' · '+noticeTime(takeover) : alerts ? notices?.caption ?? 'Zum Postfach' : guest ? 'Anmelden' : 'Duell planen'}
               {!next && !takeover && <ChevronRight aria-hidden />}
             </p>
           </Link>

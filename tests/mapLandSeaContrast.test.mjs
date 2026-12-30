@@ -14,12 +14,21 @@ const luminance = hex => {
   return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
 };
 
+test('the street label and its ice-blue outline have at least 7:1 contrast at a fixed size',()=>{
+  const css=readFileSync(new URL('../src/components/map/mapRunner.css',import.meta.url),'utf8')
+  const labels=css.match(/\.runnit-street-names span\s*\{([^}]*)\}/)[1]
+  const ink=labels.match(/color:(#[a-f0-9]{6})/i)[1]
+  const halo=labels.match(/text-stroke:[\d.]+px (#[a-f0-9]{6})/i)[1]
+  assert.ok((luminance(halo)+.05)/(luminance(ink)+.05)>=7)
+  assert.match(labels,/font:700 11\.5px/)
+})
+
 const palette=street=>{
   const layers=[{type:'background',id:'land'},{type:'fill',id:'water',maxzoom:14}]
   const colors={}
   styleDaylight({
-    getStyle:()=>({layers}),getSource:()=>({}),getLayer:id=>id==='runnit-3d-buildings',
-    setLight(){},setPaintProperty(id,key,expression){
+    getStyle:()=>({layers}),getSource:()=>({}),getLayer:id=>id==='runnit-3d-buildings'||id==='runnit-skyline',
+    setLight(){},setSky(){},setPaintProperty(id,key,expression){
       if(!['background-color','fill-color'].includes(key))return
       colors[id]=new Map()
       for(let i=3;i<expression.length;i+=2)colors[id].set(expression[i],expression[i+1])

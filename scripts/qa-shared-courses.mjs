@@ -5,7 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve, sep } from 'node:path'
 import { lengthOf } from '../src/street/geometry.ts'
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 
 const origin='http://127.0.0.1:4173'
 const routes=origin+'/routes'
@@ -131,7 +131,8 @@ async function scenario(browser,root,output,review,width,height){
             return route.fulfill({json:{ok:true,generation:8,ttl_ms:action==='claim'?60000:0}})
           }
         }
-        if(path===inboxRPC)return unavailableInbox(route,session,'summary',errors)
+        if(isInboxRPC(path)&&!new URL(page.url()).searchParams.has('run'))
+          return unavailableInbox(route,session,'summary',errors)
         if(req.method()==='POST'&&path===rpc&&!url.search){
           try{
             const args=req.postDataJSON()
@@ -202,6 +203,12 @@ async function scenario(browser,root,output,review,width,height){
   const first=link(/Aero Park/), other=link(/Küstenrunde/)
   const missing=heading('Strecke nicht verfügbar')
   const train=link('GPS-Training')
+  const start=button('Start A finden')
+  async function noStartAccess(){
+    assert.equal(await page.locator('.rt-start-guide,.rt-start-lobby').count(),0)
+    assert.equal(await button('Startlobby öffnen').count(),0)
+    assert.equal(await button('Lauf starten').count(),0)
+  }
   const publish=author.button('Strecke freigeben')
   const withdraw=author.button('Freigabe zurückziehen')
   async function readOnly(){
@@ -212,7 +219,8 @@ async function scenario(browser,root,output,review,width,height){
     await missing.waitFor()
     assert.doesNotMatch(await page.locator('body').innerText(),/Aero Park|Küstenrunde/)
     assert.equal(await train.count(),0)
-    assert.equal(await button('GPS aktivieren & starten').count(),0)
+    assert.equal(await start.count(),0)
+    await noStartAccess()
     await readOnly()
     await shot(name,missing)
   }
@@ -302,10 +310,10 @@ async function scenario(browser,root,output,review,width,height){
     const detailReads=count('get')
     await train.click()
     await page.waitForURL(routes+'?run=shared-'+published)
-    const start=button('GPS aktivieren & starten')
     await start.waitFor()
     assert.ok(count('get')>detailReads,'Training must recheck the shared version')
     assert.ok(await start.isDisabled())
+    await noStartAccess()
     await shot('training',start)
 
     // A separate shared version lets us distinguish a viewer report from owner withdrawal.
@@ -352,6 +360,7 @@ async function scenario(browser,root,output,review,width,height){
       await start.waitFor()
       await page.getByRole('checkbox',{name:'Strecke und Auslauf vor Ort geprüft'}).check()
       assert.equal(await start.isEnabled(),true)
+      await noStartAccess()
     }
     failList=delayed
     await author.page.goto(discover)
@@ -367,6 +376,7 @@ async function scenario(browser,root,output,review,width,height){
         req.postDataJSON().p_action==='claim')
       await start.click()
       await claim
+      await noStartAccess()
     }
     const before=count('get')
     const released=delayed?page.waitForResponse(r=>r.url()===backend+'/rest/v1/rpc/route_training_slot' &&

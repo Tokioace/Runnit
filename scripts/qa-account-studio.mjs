@@ -1,9 +1,10 @@
 import { settleStudioImages } from './qa-studio-images.mjs'
-import { choices, coachLooks, teamModel, teamLook, switchModel } from '../src/street/motion/settings.ts'
+import { choices, coachLooks, teamModel, teamLook } from '../src/street/motion/settings.ts'
+import { creatorModel, creatorOptions } from '../src/street/motion/creatorChoices.ts'
 // node scripts/qa-account-studio.mjs dist /tmp/account-studio
 // Match the V172 profile, creator and intro-title captures from qa-v172-reference.mjs.
 // Settings and a second model are additional views. No external HTTP or WebSockets.
-import { inboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
+import { isInboxRPC, unavailableInbox } from './qa-inbox-unavailable.mjs'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
 import {createHash} from 'node:crypto'
@@ -43,7 +44,7 @@ try {
   await context.routeWebSocket('**/*', socket=>socket.close())
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname
-    if (path===inboxRPC) return unavailableInbox(route, current, 'summary', errors)
+    if (isInboxRPC(path)) return unavailableInbox(route, current, 'summary', errors)
     if(url.origin===origin&&req.method()==='GET'&&!path.startsWith('/api/')){
       if(corruptZoe&&path==='/street/athletes/zoe-comic.bin'){
         brokenRequests++
@@ -821,17 +822,28 @@ try {
         return wait.apply(this,args)
       }
     })
+    const inspectionYaw=-.16
     for(const [label,prefix] of [['Mann','first'],['Frau','second']]){
       await button(label).click()
       await page.locator('canvas.kit-canvas:visible').waitFor()
       await category('Gesicht').click()
+      const selected=creatorModel({look},choices.model.indexOf(label))
+      const faceIds=creatorOptions(selected.model,'face')
+      const faces=page.locator('.kit-samples[data-section="face"] button')
+      assert.deepEqual(await faces.evaluateAll(nodes=>nodes.map(el=>el.getAttribute('aria-label'))),
+        faceIds.map(id=>choices.face[id]))
       const optics=button('Brille in der Vorschau')
       if(await optics.getAttribute('aria-pressed')==='true')await optics.click()
       // A decoded document can still contain only the numbered placeholders.
-      // Check all three on the idle, visible rail before accepting this frame.
+      // Check every visible face, without requiring offscreen captures.
       const allFaces=()=>page.waitForFunction(()=>{
-        const tiles=document.querySelectorAll('.kit-samples[data-section="face"] button img')
-        return tiles.length===3&&[...tiles].every(img=>img.complete&&img.naturalWidth>0)
+        const rail=document.querySelector('.kit-samples[data-section="face"]')
+        const tiles=[...rail.children].filter(el=>el.offsetTop<rail.scrollTop+rail.clientHeight&&
+          el.offsetTop+el.offsetHeight>rail.scrollTop)
+        return tiles.length>=3&&tiles.every(el=>{
+          const img=el.querySelector('img')
+          return img?.complete&&img.naturalWidth>0
+        })
       },null,{polling:100,timeout:15000})
       await allFaces()
       await saveFrame(prefix+'-face')
@@ -853,11 +865,9 @@ try {
       assert.ok(visible,'The glasses toggle needs an unobstructed compact tap target')
       await page.setViewportSize({width:390,height:844})
       await page.evaluate(settleStudioImages)
-      const selected=switchModel(look,prefix==='first'?0:1)
-      const faces=page.locator('.kit-samples[data-section="face"] button')
       const start=await faces.evaluateAll(nodes=>nodes.findIndex(n=>n.getAttribute('aria-pressed')==='true'))
       assert.notEqual(start,-1)
-      assert.equal((await verifyModel(selected)).features[1],start)
+      assert.equal((await verifyModel(selected)).features[1],faceIds[start])
       const model=page.locator('canvas.kit-canvas:visible')
       await model.press('ArrowRight')
       await saveFrame(prefix+'-three-quarter')
@@ -866,9 +876,9 @@ try {
       await allFaces()
       await saveFrame(prefix+'-visor')
       await optics.click()
-      for(const face of [0,1,2]){
-        if(face===start)continue
-        await faces.nth(face).click()
+      for(const [slot,face] of faceIds.entries()){
+        if(slot===start)continue
+        await faces.nth(slot).click()
         await saveFrame(prefix+'-cut-'+face)
         await verifyModel({...selected,face})
       }
@@ -877,10 +887,12 @@ try {
     assert.equal(await page.evaluate(()=>window.droppedFaceTiles),2)
     await category('Haare').click()
     const hair=page.locator('.kit-samples[data-section="hair"] button')
+    assert.deepEqual(await hair.evaluateAll(nodes=>nodes.map(el=>el.getAttribute('aria-label'))),
+      creatorOptions(1,'hair').map(id=>choices.hair[id]))
     const savedHair=await hair.evaluateAll(nodes=>nodes.findIndex(n=>n.getAttribute('aria-pressed')==='true'))
     assert.notEqual(savedHair,-1)
     await page.setViewportSize({width:320,height:568})
-    await hair.last().click()
+    await button('Top Knot').click()
     await saveFrame('second-cut-knot')
     const checkAngle=async expected=>{
       await page.evaluate(settleStudioImages)
@@ -891,17 +903,17 @@ try {
     const canvas=page.locator('canvas.kit-canvas:visible')
     await canvas.press('ArrowRight')
     await checkAngle(-1.26+Math.PI/4)
-    await hair.nth(3).click()
+    await button('Wave Bob').click()
     await checkAngle(-1.26+Math.PI/4)
     await canvas.press('Home')
     await checkAngle(-.67)
-    await saveFrame('second-cut-short')
-    await hair.nth(5).click()
+    await saveFrame('second-cut-bob')
+    await button('High Braids').click()
     await checkAngle(-.93)
     await saveFrame('second-cut-braids')
     await hair.nth(savedHair).click()
     await category('Gesicht').click()
-    await checkAngle(-.39)
+    await checkAngle(inspectionYaw)
     await page.setViewportSize({width:390,height:844})
     await button('Hautton').click()
     await page.locator('.kit-samples[data-section="skin"] button').last().click()
@@ -1162,7 +1174,7 @@ try {
     await page.getByText('Auf diesem Gerät gespeichert.',{exact:true}).waitFor()
     assert.ok(isDeepStrictEqual(await locker(),before),'Fallback save changed the existing look, art or locker')
     await button('Mann').click()
-    await verifyModel(switchModel(look,0))
+    await verifyModel(creatorModel({look},0))
     const misses=brokenRequests
     await button('Änderung rückgängig machen').click()
     await pressed('Frau')
@@ -1171,7 +1183,7 @@ try {
     corruptZoe=false
     await button('3D erneut laden').click()
     await canvas.waitFor()
-    await checkAngle(-.39)
+    await checkAngle(inspectionYaw)
     await saveFrame('owner-cut-restored')
     await verifyModel(look)
     assert.ok(isDeepStrictEqual(await locker(),before),'Recovery changed stored images or selections')
@@ -1273,13 +1285,13 @@ try {
       await category('Gesicht').click()
       await button('Hautton').click()
       await team.press('ArrowRight')
-      await checkAngle(-.39+Math.PI/4)
+      await checkAngle(inspectionYaw+Math.PI/4)
       await button(model?'Goldbraun':'Dunkelbraun').click()
       await pressed(model?'Goldbraun':'Dunkelbraun')
-      await checkPalette(skinRGB,originalColor,-.39+Math.PI/4)
+      await checkPalette(skinRGB,originalColor,inspectionYaw+Math.PI/4)
       assert.equal(await page.evaluate(()=>window.teamDraw.offset),4*mesh.readUInt32LE(12))
       await button('Brille in der Vorschau').click()
-      await checkPalette(skinRGB,originalColor,-.39+Math.PI/4)
+      await checkPalette(skinRGB,originalColor,inspectionYaw+Math.PI/4)
       assert.equal(await page.evaluate(()=>window.teamDraw.offset),0)
       await category('Haare').click()
       await button('Haarfarbe').click()
