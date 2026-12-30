@@ -172,6 +172,33 @@ test('ranking identity validation shares structural invariants and preserves the
  }
 });
 
+test('switching to unpaged records cannot promote a slower time or a lower score above the viewer',async()=>{
+ const body=rankingRead(read('src/screens/LeaderboardScreen.tsx'));
+ const load=compileRecordRead('supabase','assertLeaderboardRows','setBoard','regional','tab','metric',
+   "const active=true,controller={},legacyTotals=false,userId='me',regionArgs={p_scope:'city'},distance=100,"+
+   "boardKey='board',withRequestDeadline=fn=>fn({});return async()=>{"+body+"}");
+ async function query(tab,metric,regional,values){
+  // The RPC can return rows out of transport order. Its rank column must
+  // still agree with its own metric, including a separate personal place.
+  const data=values.map((value,i)=>({
+   rank_position:i===100?280:i+1,user_id:i===values.length-1?'me':'r'+i,username:'Runner '+i,
+   races_count:10,wins_count:tab==='ladder'?value:2,metric_value:value,
+  })).reverse();
+  let board;
+  await load({rpc:()=>({abortSignal:async()=>({data,error:null})})},assertLeaderboardRows,
+   next=>{board=next;},regional,tab,metric)();
+  return board.rows.map(row=>row.value);
+ }
+ for(const regional of [false,true]){
+  for(const [tab,metric,best,next] of [['records','times',6120,6500],['records','speed',10,9],['ladder','times',8,3]]){
+   if(tab==='ladder'&&regional)continue;
+   await assert.rejects(query(tab,metric,regional,[next,best]),/order/);
+   assert.deepEqual(await query(tab,metric,regional,[best,best,next]),[best,best,next]);
+  }
+ }
+ await assert.rejects(query('records','times',true,[...Array(100).fill(7000),6900]),/order/);
+});
+
 test('record response uses the SQL value contract without changing measurement eligibility',async()=>{
  const src=read('src/screens/LeaderboardScreen.tsx');
  const body=rankingRead(src);

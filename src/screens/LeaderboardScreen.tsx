@@ -397,7 +397,12 @@ export default function LeaderboardScreen({userId:account,displayName,sessionSig
         return true;
       }).map(r=>({rank_position:r.rank_position,user_id:r.user_id,username:r.username,value:r.metric_value!,races_count:r.races_count,wins_count:r.wins_count}));
     normalized.sort((a,b)=>a.rank_position-b.rank_position);
-    if(lookAhead&&normalized.some((row,i)=>i>0&&row.value<normalized[i-1].value))throw new Error('Invalid regional order');
+    // The server assigns places, including tie-breaks. Check the same
+    // ordering as the paged lists before displaying medals or rank changes.
+    const fastest=tab==='records'&&metric==='times';
+    if(normalized.some((row,i)=>i>0&&(fastest
+      ? row.value<normalized[i-1].value : row.value>normalized[i-1].value)))
+      throw new Error(regional?'Invalid regional order':'Invalid leaderboard order');
     // Legacy times can be ambiguous at the cutoff or on a tie.
     const competition=tab==='ladder'?'ladder':metric==='times'?distance:metric;
     const changes=legacyTotals?undefined:recordMovement(normalized,competition,
