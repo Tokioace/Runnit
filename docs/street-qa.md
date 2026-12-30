@@ -16,6 +16,10 @@ STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-chat.mjs dist /tmp/r
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-vergleich --return
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-standort --event --still --locate
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-look --look
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-rivalen --rivals
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-rivalen-film --rivals --film
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-contacts.mjs dist /tmp/runnit-kontakte
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-chat.mjs dist /tmp/runnit-text --clip
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-chat --bubble
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-lobby --lobby
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-alt --legacy-1500
@@ -92,13 +96,17 @@ Beim Eintreffen einer Nachricht im Profil bleiben Level, XP, Bestzeit und der Cr
 39. Mit `qa-runner-switch.mjs` einen ungespeicherten Entwurf im Creator und ein geöffnetes Ghost-Replay bei erneuter Anmeldung, Wechsel des Kontos und Abmeldung prüfen. Beide Testkonten haben dieselben synthetischen 60-m-Zeiten. Das alte Modell darf in keinem der sechs Fälle erhalten bleiben. Die gespeicherten Looks und Spuren beider Konten müssen unverändert bleiben.
 40. Mit `tests/mapAccountIsolation.test.mjs` einen Netzwechsel während des Ladens von eigenen und regionalen Rennen vormerken und die Sitzung beenden. Die erste Abfrage muss abbrechen, eine zweite darf nicht mehr starten. Mit `tests/bubbleSound.test.mjs` das Sitzungsende während des Tons und vor einer verzögerten Audiofreigabe prüfen. Auf dem iPhone müssen beide Situationen ohne Nachklang der alten Sitzung funktionieren. Der erste Eingangston des neuen Kontos darf nicht unterdrückt werden.
 
-41. Im Crew-Reiter mit zwei aktiven Gruppen, einer Einladung und einer Crew mit einem aktiven Mitglied prüfen. Nur die beiden aktiven Gruppen dürfen als Chat erscheinen. Leitung und Zahl der bestätigten Mitglieder vergleichen. Die Schaltfläche „Crews verwalten“ führt zu „Rivalen → Crew“. Der Crew-Chat wird erst nach Auswahl geladen. Zurück, Vorwärts und Neuladen dürfen einen Verlauf weder öffnen noch erneut anfordern. Weder Namen noch Kennungen dürfen in Adresse oder Navigationszustand stehen.
+41. Im Crew-Reiter mit zwei aktiven Gruppen, einer Einladung und einer Crew mit einem aktiven Mitglied prüfen. Nur die beiden aktiven Gruppen dürfen als Chat erscheinen. Leitung und Zahl der bestätigten Mitglieder vergleichen. Die Schaltfläche „Crews verwalten“ führt zu „Rivalen → Crews“. Der Crew-Chat wird erst nach Auswahl geladen. Zurück, Vorwärts und Neuladen dürfen einen Verlauf weder öffnen noch erneut anfordern. Weder Namen noch Kennungen dürfen in Adresse oder Navigationszustand stehen.
 42. Mit `--replace --reconnect --crews` die Blase auf das × ziehen und eine gleichlautende neue Nachricht bei gleichem Zähler empfangen. Über die Blase erst Privat öffnen, in die Crews wechseln und „Neon Pulse“ auswählen. Zur Lobby und zu Privat zurückkehren. Die Nachricht von Skyline muss noch ungelesen sein. Erst nach Auswahl und Anzeige prüfen, ob der private Lesestand einmal bestätigt wird. `--film` speichert außerhalb des Projekts Browserbilder und Zeitmarken samt den drei abgespielten Web-Audio-Puffern. Diese Aufnahme prüft keine iPhone-Lautsprecher.
 43. Mit `--legacy-1500` den neuen Client gegen das simulierte alte Postfach prüfen. Bei gleicher ungelesener Anzahl bleibt eine ausgeblendete Blase verborgen. Bei steigender Anzahl erscheint sie ohne Textvorschau. Der Tipp muss in die Lobby führen. Die alte Schnittstelle kennt nur Summen, Liste und Lesestand.
 44. Mit `--receipts` und in der Crew-Lobby mit `--lobby` bei 320 und 390 Pixeln prüfen. In jeder Sprechblase muss die Ortszeit immer unten rechts sichtbar sein, auch bei mehrzeiligem Text. Nur bei eigenen Nachrichten folgt direkt die Uhr für ausstehenden Versand, ein Haken für bestätigten Versand, zwei graue für Zustellung an alle oder zwei blaue für Lesebestätigung aller. Bei zwei Zustellungen und einer von zwei Lesebestätigungen bleiben beide Haken grau. Die Symbole öffnen kein Menü. Ein regulärer Abruf darf sie weder ausblenden noch verdoppeln.
 45. Nur bei eingehenden Crew-Nachrichten den Namen am Anfang jeder Folge prüfen. Jeweils 550 Millisekunden auf eine fremde Nachricht drücken oder kurz auf den Avatar beziehungsweise den Crew-Namen tippen. Das Meldeformular muss die richtige Nachricht zeigen. Abbrechen, kurz tippen und scrollen dürfen keine Meldung senden. Erst die Wahl eines Grundes mit anschließender Bestätigung löst die Meldung aus. Im Chat gibt es keine Meldeflagge. Die Uhrzeit bleibt beim Ziehen sichtbar.
 46. Nach Auswahl einer Crew sofort zurückgehen. Der Zähler bleibt unverändert. Anschließend beide Crews einzeln lesen. Der jeweils andere Zähler und private Nachrichten bleiben unberührt. In der isolierten PostgreSQL-Probe bindet `test_rival_crew_messages.sql` die Datei `test_rival_chat_receipts.sql` ein. Auch fremde Empfangsbestätigungen, spätere Beitritte und das Löschen nach einem Austritt prüfen. Auf Geräten die drei Rollen mit unabhängigen Konten wiederholen.
 47. Am Beginn jedes lokalen Kalendertags steht mittig genau ein Datum. Heute, gestern, den ausgeschriebenen Wochentag vor zwei bis sechs Tagen und das volle Datum mit abgekürztem Wochentag und Jahr ab sieben Tagen prüfen. Über Mitternacht beginnt auch beim selben Absender eine neue Folge. Mit `TZ=Europe/Berlin node tests/accountContacts.test.mjs` die Grenzen über Zeitumstellung und Jahreswechsel prüfen.
+48. Mit `--rivals` bei 320 × 568 und 390 × 844 samt Drehung die vier Ziele prüfen. Die Blase darf die Überschrift und die Schaltflächen in ihrer Ausgangsposition nicht überdecken. Nach Ziehen auf das × übernimmt „Chat-Lobby“ den Zähler. Lobby öffnen, zu Crews wechseln und zurückgehen. Die App darf dabei keinen Verlauf laden und keine Lesebestätigung senden. Zurück führt zum jeweiligen Ausgangsmenü. Mit `--film` zusätzlich die Bedienung im Hochformat aufzeichnen.
+49. In „Kontakte“ die drei Punkte am Namen aufklappen. Bis zur Bestätigung dürfen Sperren und Entfernen keine Daten ändern. Nach Kontowechsel keine Auswahl beibehalten. Mit `--clip` prüfen, dass ein sichtbarer Zeitstempel bei verdecktem Text weder Einzelquittung noch den alten Lesestand auslöst.
+50. Ohne privates Postfach den Crew-Zähler und zwei unabhängige Lesestände prüfen. Bei `--legacy-1500` die bisherigen Summen und die Liste ohne neue Serverfunktionen prüfen.
+51. Bei `--large-board` mit und ohne WebGL 10.000 simulierte Platzierungen, elf Abrufe und das fixierte Podest prüfen. Von Platz 9.983 zu 9.982 springen und bis zum letzten Platz scrollen.
 
 Für Standardansicht, Ortswahl und Scrollgriff jeweils das zuletzt erstellte Paket verwenden. Die folgenden Befehle in einem separaten Arbeitsverzeichnis mit unverändertem Lockfile ausführen.
 
@@ -110,13 +118,15 @@ STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-region-flach --regions --no-webgl
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-ortskonto --region-consent
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-ortskonto-flach --region-consent --no-webgl
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-grosse-liste --large-board
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-grosse-liste-flach --large-board --no-webgl
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-griff --scrollbar
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-griff-flach --scrollbar --no-webgl
 ```
 
 ## Lokale Serverproben für Lobby und Rangliste
 
-Für beide Proben ausschließlich die leere, isolierte PostgreSQL-17-Testdatenbank mit PostGIS und der Kennung `runnit_schema_test` verwenden. Der Stand nach `test_rival_duel_start_race.sh` enthält die nötigen Testfunktionen. Vor dem nächsten Schritt mit Crews anhalten. Die Programme geben SQL aus, die jeweilige Testtransaktion wird vollständig zurückgerollt. Die Postfachprobe liest das vollständige lokale Git-Objekt von `c6266bfd`. In der isolierten Testumgebung mit den dortigen Verbindungsparametern ausführen.
+Für diese Proben ausschließlich die leere, isolierte PostgreSQL-17-Testdatenbank mit PostGIS und der Kennung `runnit_schema_test` verwenden. Der Stand nach `test_rival_duel_start_race.sh` enthält die nötigen Testfunktionen. Vor dem nächsten Schritt mit Crews anhalten. Die Programme geben SQL aus, die jeweilige Testtransaktion wird vollständig zurückgerollt. Die Postfachprobe liest das vollständige lokale Git-Objekt von `c6266bfd`. In der isolierten Testumgebung mit den dortigen Verbindungsparametern ausführen.
 
 ```sh
 trial=$(mktemp -d)
@@ -124,6 +134,7 @@ python3 -B scripts/rehearse-inbox-transition.py > "$trial/inbox-test.sql"
 psql -X -v ON_ERROR_STOP=1 -d runnit_schema_test -f "$trial/inbox-test.sql"
 python3 -B scripts/rehearse-podium-transition.py > "$trial/podium-test.sql"
 psql -X -v ON_ERROR_STOP=1 -d runnit_schema_test -f "$trial/podium-test.sql"
+psql -X -v ON_ERROR_STOP=1 -d runnit_schema_test -f db/release-candidates/test_runner_podium_scale.sql
 ```
 
 - Postfach mit künstlichen Konten prüfen. Die alte Versionsprüfung muss bei alleiniger Änderung des Postfachs fehlschlagen. Bei gemeinsamer Umstellung müssen alte Summen, Listen, Lesestände und Zugriffsrechte erhalten bleiben. Eine neue Nachricht mit identischem Text und Zähler muss eine neuere Sendezeit liefern. Nach der Rücknahme muss der vorherige Stand wieder funktionieren.
