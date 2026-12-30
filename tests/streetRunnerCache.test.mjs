@@ -5,7 +5,8 @@ import { registerHooks } from 'node:module'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
-import { initialLook, teamLook, rememberLookArt, saveLook, coachLooks } from '../src/street/motion/settings.ts'
+import { initialLook, teamLook, rememberLookArt, saveLook, coachLooks, profileLook } from '../src/street/motion/settings.ts'
+import { creatorModel, editCreator } from '../src/street/motion/creatorChoices.ts'
 
 const source=new URL('../src/street/motion/Runner.tsx',import.meta.url)
 const hooks=registerHooks({
@@ -83,6 +84,58 @@ test('profile renders matching local images across the single-model upgrade with
     put('runnerArt',{...art,look})
     assert.doesNotMatch(render(),/<image /)
   }
+})
+
+test('saving the same single-model runner after a switch keeps its verified images if capture fails',t=>{
+  const storage=new Map()
+  const page=new EventTarget()
+  const device={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)}
+  for(const [key,value] of Object.entries({window:page,localStorage:device})){
+    const original=Object.getOwnPropertyDescriptor(globalThis,key)
+    Object.defineProperty(globalThis,key,{configurable:true,value})
+    t.after(()=>original?Object.defineProperty(globalThis,key,original):delete globalThis[key])
+  }
+  const field=name=>'runnit:street:v1:'+JSON.stringify(['owner',name])
+  const {model,...old}={...initialLook,face:1,hair:2}
+  const art={look:old,rig:'rcb2',body:'data:image/webp;base64,AAAA',
+    portrait:'data:image/webp;base64,BBBB',head:'data:image/webp;base64,CCCC'}
+  const put=(runner=old,images=art)=>{
+    storage.set(field('runner'),JSON.stringify(runner))
+    storage.set(field('runnerArt'),JSON.stringify(images))
+  }
+  const render=props=>renderToStaticMarkup(h(Runner,{userId:'owner',renderMissing:false,...props}))
+  put()
+  assert.ok(render({}).includes(art.body))
+  const draft={look:profileLook('owner')}
+  const other=editCreator(draft,creatorModel(draft,1))
+  const restored=creatorModel(other,model)
+  assert.deepEqual(restored,{model,...old})
+  const seen=[]
+  page.addEventListener('runnit:outfit',()=>seen.push(render({portrait:true})))
+  assert.equal(saveLook('owner',restored,()=>{throw Error('lost context')}),true)
+  assert.deepEqual(JSON.parse(storage.get(field('runner'))),restored)
+  assert.ok(seen[0].includes(art.portrait))
+  assert.ok(render({}).includes(art.body))
+  assert.ok(render({head:true}).includes(art.head))
+  assert.deepEqual(JSON.parse(storage.get(field('runnerArt'))),{...art,look:restored})
+
+  // Only an exact, previously paired legacy record can cross the upgrade.
+  for(const [before,images,next] of [
+    [restored,art,restored],[old,art,other.look],[old,art,{...restored,hair:0}],
+    [old,{...art,look:{...old,face:2}},restored],[old,{...art,rig:'obsolete'},restored],
+    [old,{...art,portrait:null},restored],
+  ]){
+    put(before,images)
+    assert.equal(saveLook('owner',next),true)
+    assert.deepEqual(JSON.parse(storage.get(field('runnerArt'))),images)
+    assert.ok(!render({}).includes(art.body))
+  }
+  put()
+  const updated={...art,body:'data:image/webp;base64,DDDD'}
+  assert.equal(saveLook('owner',restored,()=>rememberLookArt('owner',restored,true,()=>({
+    body:updated.body,portrait:updated.portrait,head:updated.head
+  }))),true)
+  assert.ok(render({}).includes(updated.body))
 })
 
 test('the first outfit notification already gives read-only menus the matching Creator portrait',t=>{

@@ -159,10 +159,15 @@ export function getLook(userId?: string) {
   return teamLook(0, false);
 }
 export function saveLook(userId: string | undefined, look: Look, rememberArt?: () => void) {
-  if (!writePref(userId, 'runner', JSON.stringify(parseLook(look)))) return false;
+  const clean=parseLook(look);
+  const saved=JSON.stringify(clean);
+  const legacy=legacyRunnerArt(userId,clean);
+  if (!writePref(userId, 'runner', saved)) return false;
   // The studio verifies the saved look before exporting. Synchronous menu
   // listeners need both records by the time they receive this single event.
   try { rememberArt?.(); } catch { /* The outfit survives a failed capture. */ }
+  if(legacy&&readPref(userId,'runner')===saved&&readPref(userId,'runnerArt')===legacy.raw)
+    writePref(userId,'runnerArt',legacy.updated);
   window.dispatchEvent(new Event('runnit:outfit'));
   return true;
 }
@@ -199,6 +204,21 @@ export function currentRunnerArt(look:Look,art:{rig?:unknown;materials?:unknown}
 type RunnerImages=Record<'body'|'portrait'|'head',string>;
 function complete(images:RunnerImages){
   return isRunnerImage(images?.body)&&isRunnerImage(images?.portrait)&&isRunnerImage(images?.head);
+}
+
+// Only an unchanged pre-model pair can carry its images through an explicit
+// save without a fresh capture. Preserve the original material version.
+function legacyRunnerArt(userId:string|undefined,look:Look){
+  if(look.model!==0)return;
+  try{
+    const stored=readPref(userId,'runner');
+    if(!stored||JSON.parse(stored)?.model!==undefined)return;
+    const raw=readPref(userId,'runnerArt');
+    if(!raw)return;
+    const art=JSON.parse(raw);
+    if(art?.look?.model===undefined&&matchesArt(look,art?.look,stored)&&
+      complete(art)&&currentRunnerArt(look,art,'portrait'))return {raw,updated:JSON.stringify({...art,look})};
+  }catch{ /* Unreadable records cannot establish a matching pair. */ }
 }
 
 type StudioExport={userId:string|undefined;look:Look;raw:string};
