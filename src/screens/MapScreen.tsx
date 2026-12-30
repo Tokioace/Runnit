@@ -1,3 +1,4 @@
+import { mapStride } from '../lib/mapRunnerMotion';
 import { raceForeground } from '../lib/raceForeground';
 import { locationPermission } from '../lib/locationPermission';
 import { followsLink, type SelectSolo } from '../hooks/useSoloComparison';
@@ -184,6 +185,9 @@ type LocationError = 'denied' | 'unavailable' | 'timeout' | null;
 
 function useUserLocation(startSamplerActive = false, login?: AbortSignal) {
   const [coords, setCoords] = useState<Coordinates | null>(null);
+  // Keep directional evidence off the shared GPS fix, including discovery,
+  // host placement and the start window. It lives only for this exact fix.
+  const [direction, setDirection] = useState<{sampledAtMs:number;speed:number|null;heading:number|null}>();
   const [locationError, setLocationError] = useState<LocationError>(null);
   const [locating, setLocating] = useState(false);
   const [lookup, setLookup] = useState(0);
@@ -245,6 +249,7 @@ function useUserLocation(startSamplerActive = false, login?: AbortSignal) {
       receiptClockOffsetMs: receivedAtMs - performance.now(),
     };
     setCoords(fix);
+    setDirection({sampledAtMs:pos.timestamp,speed:pos.coords.speed,heading:pos.coords.heading});
     setRecentFixes(previous => fix.sampledAtMs === undefined ? [] :
       [fix, ...previous.filter(sample => receivedAtMs - (sample.sampledAtMs ?? 0) <= 3000).slice(0, 7)]);
     setLocationError(null);
@@ -453,7 +458,7 @@ function useUserLocation(startSamplerActive = false, login?: AbortSignal) {
     return () => { active = false; };
   }, [onSuccess, onError]);
 
-  return { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce, suspendLocation, insecureContext, unsupported };
+  return { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce, suspendLocation, insecureContext, unsupported, direction };
 }
 
 // Utility: format seconds to 0.00s string
@@ -936,7 +941,7 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
   const streetRace = true;
   const [matchOverlay, setMatchOverlay] = useState<{ duelId: string; startsAt: number; targetDistanceM: number; measurementStartedAt?: number; monotonicDeadline: number; clockEpochOffsetMs: number; lobby?: MatchedDuelState; usesDeviceClock?: boolean } | null>(null);
   const countdownDeadline = street && matchOverlay?.lobby ? matchOverlay.monotonicDeadline : null;
-  const { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported } =
+  const { coords, mapPin, recentFixes, sampleStart, locationError, locating, requestOnce: locate, suspendLocation, insecureContext, unsupported, direction } =
     useUserLocation(countdownDeadline !== null, street ? sessionSignal : auth.user?.sessionSignal);
   const [sessionProblem, setSessionProblem] = useState(false);
   const [sessionChecking, setSessionChecking] = useState(false);
@@ -3068,6 +3073,9 @@ export default function MapScreen({ auth, plan, onRematch, selectSolo, confirmed
     <div data-street-map={streetRace || undefined} className="runnit-map runnit-map-arcade relative h-[100dvh] w-full max-w-full overflow-hidden bg-[#090b13] text-white">
       {ArcadeMapLibreView && <ArcadeMapLibreView
         streetMap={streetRace}
+        runnerId={browsing && !sessionProblem && !authUser?.sessionSignal?.aborted ? authUser?.id : undefined}
+        stride={candidate && candidate===userCoords && candidate.sampledAtMs===direction?.sampledAtMs
+          ? mapStride(recentFixes,direction,Date.now()) : undefined}
         initialCenter={center}
         initialZoom={initialZoom}
         userCoords={userCoords}

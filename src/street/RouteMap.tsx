@@ -1,3 +1,4 @@
+import MapRunner from '../components/map/MapRunner';
 import { locationPermission } from '../lib/locationPermission';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { MercatorCoordinate, LngLatBounds, Map as GLMap, Marker, ScaleControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl'
@@ -16,6 +17,7 @@ import './routeMap.css'
 setWorkerUrl(workerUrl)
 
 type Props = {
+  userId?:string
   points: Point[]
   // Routed geometry can contain many vertices. Only stops are editable.
   stops?: Point[]
@@ -149,6 +151,7 @@ export default function RouteMap(props: Props) {
   const [tilted, tilt] = useState(true)
   const [busy, wait] = useState(false)
   const [position, locateAt] = useState<Position>()
+  const [runnerAnchor,setRunnerAnchor] = useState<HTMLSpanElement>()
   const [overview, setOverview] = useState(!points.length && !stops.length)
   const request = useRef<AbortController>()
   const resumeAt = useRef(0)
@@ -283,7 +286,7 @@ export default function RouteMap(props: Props) {
       if (map.current !== m) return
       try {
         if (!offline) {
-          styleDaylight(m)
+          styleDaylight(m, true)
           styleLoaded = true
           // Buildings, water and our route overlay do not prove the
           // presence of streets. Query only rendered transport lines.
@@ -495,10 +498,12 @@ export default function RouteMap(props: Props) {
     el.setAttribute('role','img')
     el.setAttribute('aria-label','Dein GPS-Standort')
     const marker = map.current && new Marker({element:el}).setLngLat(position.point).addTo(map.current)
+    if(marker)setRunnerAnchor(el)
     const expires = position.sampledAt + OWN_GPS_MAX_FIX_AGE_MS
     const timer = window.setTimeout(() => locateAt(undefined), Math.max(0,expires-Date.now()))
     return () => {
       marker?.remove()
+      setRunnerAnchor(undefined)
       window.clearTimeout(timer)
     }
   }, [position, showLocation, revision, sketch, sessionSignal])
@@ -540,6 +545,8 @@ export default function RouteMap(props: Props) {
       {status === 'offline' && !stops.length && !positioned.current && editable &&
         <p className="rt-plot-hint">Wähle deinen Standort oder gib die Koordinaten für Start A ein.</p>}
       {!supported && <LocalPlot alternatives={alternatives} points={points} pins={pins} position={showLocation ? position : undefined} runout={runout}/>}
+      {supported && props.userId && showLocation && position && runnerAnchor && map.current &&
+        <MapRunner key={props.userId} userId={props.userId} map={map.current} anchor={runnerAnchor}/>}
       {supported && <div className="rt-map-tools">
         <button type="button" aria-label={tilted ? 'In 2D anzeigen' : 'In 3D anzeigen'} aria-pressed={tilted}
           onClick={() => map.current?.easeTo({pitch:tilted ? 0 : coursePitch, bearing:tilted ? 0 : BEARING_DEGREES, duration:300})}>

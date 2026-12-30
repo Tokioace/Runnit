@@ -1,0 +1,50 @@
+/* The ring is the exact coordinate. The figure, its contact shadow and the
+   directional view do not intercept taps on a lane or an overlapping flag. */
+.runnit-map-arcade .runnit-gl-marker-shell.is-gps:has(.map-athlete) {
+  z-index:17;
+}
+.runnit-map-arcade .runnit-gl-marker.runnit-gl-gps:has(.map-athlete):not([data-warning]) {
+  border:none;background:none;box-shadow:none;
+}
+.runnit-map-arcade .runnit-gl-marker.runnit-gl-gps:has(.map-athlete)::before {
+  top:calc(100% + 4px); font-weight:900;
+}
+.map-athlete {
+  position:absolute;display:block;left:50%;top:50%;
+  width:clamp(86px,17dvh,142px);aspect-ratio:1;
+  transform:translate(-50%,-93.5%);pointer-events:none;
+  filter:drop-shadow(0 2px 2px #0029546e);
+}
+.map-athlete::before {
+  content:"";position:absolute;inset:auto 26% -2% 26%;height:17%;
+  border-radius:50%;border:2px solid #fff;
+  background:radial-gradient(ellipse,#062258c4,#004bbb94 48%,#55f9ff 60%,#0765c9 69%);
+  box-shadow:0 0 0 2px #095887,0 0 0 5px #a0fffb85,0 4px 11px #073e6899;
+}
+.map-athlete canvas,.map-athlete svg {
+  position:absolute;inset:0;width:100%;height:100%;
+  filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(1px 3px 2px #0222479c);
+}
+.map-athlete:not([data-live]) canvas {visibility:hidden}
+.map-athlete svg {height:91%;top:4%}
+.map-athlete svg[data-unavailable] {height:36%;top:50%}
+[data-warning] .map-athlete {opacity:.78}
+[data-warning] .map-athlete::before {background:#fbb74266;box-shadow:0 0 0 2px #9b5505}
+.runnit-map-arcade .map-compass {
+  position:absolute;z-index:920;right:var(--runnit-map-tools-right);top:calc(var(--runnit-map-tools-top) + 56px);
+  display:grid;place-items:center;width:48px;height:48px;border-radius:50%;
+  background:var(--aero-glass,#07548b);box-shadow:var(--aero-rim);color:#fff;border:1px solid #d5faff;
+}
+.runnit-map-arcade .map-compass[data-receiving] {background:var(--aero-press,#caff17);color:#00305a}
+.runnit-map-arcade .map-compass small {
+  position:absolute;bottom:-1px;right:-1px;background:#ffe860;border-radius:50%;width:18px;color:#053158;font-weight:900;
+}
+.runnit-map-arcade:has(.st-spot[data-active=true]) .map-athlete {opacity:.24}
+@media (max-height:450px) {
+  .map-athlete {width:75px}
+}
+.rt-map .rt-position:has(.map-athlete) {
+  z-index:0;background:transparent;box-shadow:none;border:0;
+}
+.rt-map .map-athlete {width:clamp(54px,9dvh,84px)}
+.rt-map .rt-pin {z-index:1}

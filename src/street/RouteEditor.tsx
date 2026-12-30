@@ -197,7 +197,7 @@ export default function RouteEditor({course,userId,sessionSignal,saveLocal,saveR
       <button aria-pressed={!manual} onClick={()=>changeTool(false)} disabled={busy}><Route size={17}/>Fußwege</button>
       <button aria-pressed={manual} onClick={()=>changeTool(true)} disabled={busy}><PencilLine size={17}/>Manuell</button>
     </div>
-    <RouteMap requireMapConsent={!preloadMap} sessionSignal={sessionSignal} points={points} stops={stops} alternatives={alternatives} change={edit}/>
+    <RouteMap userId={userId} requireMapConsent={!preloadMap} sessionSignal={sessionSignal} points={points} stops={stops} alternatives={alternatives} change={edit}/>
     <div className="aero-glass st-box rt-summary" tabIndex={-1} ref={summary}>
       <div className="rt-waypoints">
         <h2>{step===0?<><Route size={21}/>{stops.length?'Ziel B setzen':'Start A setzen'}</>:<>

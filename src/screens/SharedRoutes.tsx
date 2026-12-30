@@ -243,7 +243,7 @@ function Community({userId,sessionSignal,id,training,beginAccountMutation,retry}
   }
   return <>
     <CourseHeading course={course} visibility="Community" editable={false}/>
-    <RouteMap points={course.points} stops={stops} requireMapConsent sessionSignal={sessionSignal}/>
+    <RouteMap userId={userId} points={course.points} stops={stops} requireMapConsent sessionSignal={sessionSignal}/>
     <p className="rt-retention">Von Mitgliedern geteilt. Prüfe den Weg vor Ort. Bei Gefahr abbrechen.</p>
     <AccountCourseHistory course={course} userId={userId} sessionSignal={sessionSignal}/>
     <Elevation points={course.points} sessionSignal={sessionSignal}/>

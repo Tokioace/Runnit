@@ -1,3 +1,5 @@
+import MapRunner from './MapRunner';
+import type { MapStride } from '../../lib/mapRunnerMotion';
 import { isSprintDistance } from '../../lib/sprintDistance';
 import { BEARING_DEGREES, PITCH_DEGREES, STYLE_URL, styleDaylight, syncBuildings } from '../../lib/mapDaylight';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -34,6 +36,8 @@ type ArcadeVectorPlayer = {
 
 type ArcadeMapLibreProps = {
   streetMap?: boolean;
+  runnerId?: string;
+  stride?: MapStride;
   initialCenter: MapCoordinate;
   initialZoom: number;
   userCoords: MapCoordinate | null;
@@ -268,13 +272,14 @@ function detailElement(run: ArcadeVectorRun, onJoin: () => void, onCancel: () =>
 
 /** Owns only map rendering: no auth, Supabase, races or geolocation reads. */
 export default function ArcadeMapLibreView({
-  streetMap=import.meta.env.MODE === 'street', initialCenter, initialZoom, userCoords, displayPin, pinWarning, canPickStart, ipCoords, recenterTick, retryTick, view,
+  runnerId, stride, streetMap=import.meta.env.MODE === 'street', initialCenter, initialZoom, userCoords, displayPin, pinWarning, canPickStart, ipCoords, recenterTick, retryTick, view,
   players, runs, regionalRuns, hotspotDemoEnabled, hotspotFocus, onWideViewChange, onCameraChange, onSelectRun, onJoinRun, onCancelRun, onRunExpired, onOpenRunGroup, onGhostClick, onHostAt, onInvalidHostAt,
   onTilesLoaded, onTilesError,
 }: ArcadeMapLibreProps) {
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<GLMap | null>(null);
   const gpsMarkerRef = useRef<Marker | null>(null);
+  const [runnerAnchor,setRunnerAnchor] = useState<HTMLButtonElement>();
   const activeRunPopupRef = useRef<Popup | null>(null);
   const hostPopupRef = useRef<Popup | null>(null);
   const hostSelectionMarkerRef = useRef<Marker | null>(null);
@@ -489,6 +494,7 @@ export default function ArcadeMapLibreView({
       hostSelectionMarkerRef.current = null;
       gpsMarkerRef.current?.remove();
       gpsMarkerRef.current = null;
+      setRunnerAnchor(undefined);
       map.remove();
     };
     // Map object intentionally survives sensor polling and result updates.
@@ -511,7 +517,7 @@ export default function ArcadeMapLibreView({
         // Follow the first confirmed fix, unless a drag has cancelled it.
         if (displayPin) recenterDeadline.current = performance.now() + 20000;
         else if (followFix) recenterDeadline.current = 0;
-        map.easeTo({ center: [pin.lng, pin.lat], zoom: Math.max(map.getZoom(), 16), pitch: tilted ? PITCH_DEGREES : 0, duration: 450 });
+        map.easeTo({ center: [pin.lng, pin.lat], zoom: Math.max(map.getZoom(), 16.65), pitch: tilted ? PITCH_DEGREES : 0, duration: 450 });
         firstGPS.current = true;
       }
     } else if (ipCoords && finiteCoords(ipCoords) && !firstIP.current) {
@@ -533,8 +539,10 @@ export default function ArcadeMapLibreView({
     if (!map || !ready) return;
     if (pin && finiteCoords(pin)) {
       if (!gpsMarkerRef.current) {
+        const anchor=markerElement('gps', '#1b80ff');
+        setRunnerAnchor(anchor);
         gpsMarkerRef.current = new Marker({
-          element: markerShell(markerElement('gps', '#1b80ff')),
+          element: markerShell(anchor),
           anchor: 'center',
         }).setLngLat([pin.lng, pin.lat]).addTo(map);
       } else {
@@ -543,6 +551,7 @@ export default function ArcadeMapLibreView({
     } else {
       gpsMarkerRef.current?.remove();
       gpsMarkerRef.current = null;
+      setRunnerAnchor(undefined);
     }
     // A selected host point is only actionable while it remains inside real GPS range.
     const hostPoint = hostSelectionMarkerRef.current?.getLngLat();
@@ -668,7 +677,7 @@ export default function ArcadeMapLibreView({
       if (covered.has(index)) item.marker.getElement().style.display = 'none';
     });
     // At close street zoom the own event flag must NOT wear a blue satellite.
-    // Its geographic GPS position is still shown by the separate normal dot.
+    // The local athlete keeps its independent GPS anchor.
     // The combined cyan accessory belongs exclusively to low-zoom real orbs.
     const gps = latestGpsRef.current;
     if (gpsMarkerRef.current && gps && validMapPoint(gps)) {
@@ -1194,6 +1203,9 @@ export default function ArcadeMapLibreView({
         ? 'Dreidimensionale Karte mit Rennen in deiner Nähe. Zum Veranstalten Karte an einem Punkt im 500-Meter-Radar länger gedrückt halten.'
         : 'Dreidimensionale Karte mit Rennen in deiner Nähe.'} />
       <div ref={atmosphereRef} className={'runnit-gl-distance-atmosphere' + (view === 'list' ? ' is-hidden' : '')} aria-hidden="true" />
+      {runnerId && runnerAnchor && userCoords && !displayPin && view==='map' && ready && mapRef.current &&
+        <MapRunner key={runnerId} userId={runnerId} map={mapRef.current} anchor={runnerAnchor}
+          compass={mapped && !popupVisible && !hostPreview} warning={!!pinWarning} stride={stride}/>}
       {streetMap && view === 'map' && ready && mapped && canPickStart &&
         userCoords && mapRef.current && !hostPreview && !popupVisible &&
         <MapStart aiming={aiming} gps={userCoords} map={mapRef.current} onChoose={position => { if (confirmPoint(position)) onHostAt(position); }} />}

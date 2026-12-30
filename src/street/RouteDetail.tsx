@@ -66,7 +66,7 @@ export default function Detail({course:c,userId}:{course:Course,userId?:string})
   const start=destination(selected?'&ghost='+encodeURIComponent(selected.id):'')
   return <>
     <CourseHeading course={c} visibility={local?'Diese Sitzung':c.public?'Öffentlich':'Privat'} editable={local||userId===c.owner}/>
-    <RouteMap points={c.points} stops={endpoints}/>
+    <RouteMap userId={userId} points={c.points} stops={endpoints}/>
     <div className="rt-times">
       {board.length>0&&<button className="aero-glass" onClick={()=>pick(board[0].id)}>
         <span><Trophy size={18}/>Streckenrekord</span>

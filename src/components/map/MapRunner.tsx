@@ -1,0 +1,175 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Compass } from 'lucide-react';
+import type { Map as GLMap } from 'maplibre-gl';
+import { runnerYaw, type MapStride } from '../../lib/mapRunnerMotion';
+import { screenHeading } from '../../lib/routeStartGuide';
+import Runner, { useSavedOutfit } from '../../street/motion/Runner';
+import './mapRunner.css';
+
+type Props={
+  map:GLMap;
+  anchor:HTMLElement;
+  userId:string;
+  stride?:MapStride;
+  warning?:boolean;
+  compass?:boolean;
+};
+type Access='off'|'asking'|'enabled'|'denied';
+
+export default function MapRunner({map,anchor,userId,stride,warning,compass}:Props){
+  const {saved}=useSavedOutfit(userId);
+  const canvas=useRef<HTMLCanvasElement>(null);
+  const [access,setAccess]=useState<Access>('off');
+  const [receiving,setReceiving]=useState(false);
+  const heading=useRef<number|null>(null);
+  const movement=useRef(stride);
+  const wake=useRef<VoidFunction>();
+  const [version,restart]=useState(0);
+  const [drawn,show]=useState(false);
+  const enabled=compass&&access==='enabled'&&!warning;
+  useEffect(()=>{
+    movement.current=warning?undefined:stride;
+    wake.current?.();
+  },[stride,warning]);
+
+  async function toggleCompass(){
+    if(access==='enabled'){setAccess('off');return;}
+    setAccess('asking');
+    try{
+      const sensor=window.DeviceOrientationEvent as typeof DeviceOrientationEvent & {
+        requestPermission?:(absolute:boolean)=>Promise<PermissionState>;
+      };
+      const allowed=!sensor.requestPermission||await sensor.requestPermission(true)==='granted';
+      setAccess(allowed?'enabled':'denied');
+    }catch{setAccess('denied');}
+  }
+
+  useEffect(()=>{
+    if(!enabled)return;
+    let timer:number;
+    function clear(){
+      window.clearTimeout(timer);
+      heading.current=null;
+      setReceiving(false);
+      wake.current?.();
+    }
+    function read(event:DeviceOrientationEvent){
+      if(event.type==='deviceorientation'&&!event.absolute&&!('webkitCompassHeading' in event))return;
+      const value=screenHeading(event,window.screen.orientation?.angle??window.orientation??0);
+      if(value===null||document.hidden){if(heading.current!==null)clear();return;}
+      window.clearTimeout(timer);
+      timer=window.setTimeout(clear,2500);
+      if(heading.current===null||Math.abs(value-heading.current)>2){
+        heading.current=value;
+        setReceiving(true);
+        wake.current?.();
+      }
+    }
+    const absolute=(event:Event)=>read(event as DeviceOrientationEvent);
+    window.addEventListener('deviceorientation',read);
+    window.addEventListener('deviceorientationabsolute',absolute);
+    window.addEventListener('orientationchange',clear);
+    document.addEventListener('visibilitychange',clear);
+    return ()=>{
+      window.removeEventListener('deviceorientation',read);
+      window.removeEventListener('deviceorientationabsolute',absolute);
+      window.removeEventListener('orientationchange',clear);
+      document.removeEventListener('visibilitychange',clear);
+      clear();
+    };
+  },[enabled]);
+
+  useEffect(()=>{
+    const node=canvas.current;
+    show(false);
+    if(!node||!saved)return;
+    const controller=new AbortController();
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    let device:Awaited<ReturnType<typeof import('./mapAthlete').openMapAthlete>>;
+    let frame=0,timer=0,cycle=0,last=0;
+    let visible=true;
+    function stop(){
+      window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      frame=timer=0;
+    }
+    function release(){
+      stop();
+      controller.abort();
+      device?.close();
+      device=undefined;
+      show(false);
+    }
+    function draw(now:number){
+      frame=0;
+      if(!device||!visible||document.hidden||controller.signal.aborted)return;
+      const step=movement.current;
+      const running=step&&Date.now()<=step.expires?step:undefined;
+      const yaw=runnerYaw(heading.current??running?.course??null,map.getBearing());
+      const dt=Math.max(0,Math.min(.1,(now-last)/1000));
+      last=now;
+      if(running)cycle=(cycle+dt*Math.min(2.55,.65+running.speed*.25))%1;
+      try{
+        device.draw(yaw,cycle,!reduced.matches&&running?running.speed:0,reduced.matches?0:Math.sin(now*.00195));
+      }catch{release();return;}
+      show(true);
+      if(!reduced.matches)timer=window.setTimeout(schedule,running?26:110);
+    }
+    function schedule(){
+      window.clearTimeout(timer);
+      if(!document.hidden&&visible&&device&&!frame)frame=requestAnimationFrame(draw);
+    }
+    function visibility(){
+      if(document.hidden)stop();else schedule();
+    }
+    function restore(){restart(n=>n+1);}
+    function lost(event:Event){event.preventDefault();release();}
+    const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(([entry])=>{
+      visible=entry.isIntersecting;
+      if(visible)schedule();else stop();
+    }):undefined;
+    observer?.observe(node);
+    wake.current=schedule;
+    reduced.addEventListener('change',schedule);
+    document.addEventListener('visibilitychange',visibility);
+    node.addEventListener('webglcontextlost',lost);
+    node.addEventListener('webglcontextrestored',restore);
+    map.on('rotate',schedule);
+    void import('./mapAthlete').then(async({openMapAthlete})=>{
+      if(controller.signal.aborted)return;
+      const opened=await openMapAthlete(node!,saved,controller.signal);
+      if(controller.signal.aborted){opened?.close();return;}
+      device=opened;
+      schedule();
+    }).catch(release);
+    return ()=>{
+      wake.current=undefined;
+      reduced.removeEventListener('change',schedule);
+      document.removeEventListener('visibilitychange',visibility);
+      node.removeEventListener('webglcontextlost',lost);
+      node.removeEventListener('webglcontextrestored',restore);
+      observer?.disconnect();
+      map.off('rotate',schedule);
+      release();
+    };
+  },[map,saved,version]);
+
+  const label=access==='denied'?'Kompass nicht verfügbar. Erneut anfragen':
+    enabled?(receiving?'Blickrichtung ausschalten':'Kein Kompasssignal. Handy flach halten oder Kompass ausschalten'):
+    'Runner mit dem Kompass ausrichten';
+  return <>
+    {createPortal(<span className="map-athlete" data-live={drawn||undefined} aria-hidden="true">
+      {!drawn&&<Runner userId={userId} renderMissing={false}/>}
+      <canvas ref={canvas} width="256" height="256"/>
+    </span>,anchor)}
+    {compass&&!warning&&typeof window.DeviceOrientationEvent==='function'&&
+      <button type="button" className="map-compass" onClick={toggleCompass}
+        title={label} aria-label={label} aria-pressed={enabled} disabled={access==='asking'}
+        data-receiving={receiving||undefined}>
+        <Compass size={23} aria-hidden/>
+        {access==='denied'&&<small>!</small>}
+        {enabled&&!receiving&&<small>?</small>}
+      </button>}
+  </>;
+}

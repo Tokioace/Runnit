@@ -1,11 +1,11 @@
 import type { Map as GLMap } from 'maplibre-gl';
 
-// Tileable, screen-scale surface details only. Shapes, heights and paths
+// Tileable, screen-scale surface details only. Footprints and paths
 // always come from the vector tiles. No network request or render loop.
 const roofColors = {
-  pearl: [198,222,235],
-  zinc: [109,153,190],
-  clay: [226,177,150],
+  pearl: [244,252,255],
+  zinc: [193,233,251],
+  clay: [220,255,225],
 } as const;
 type Finish = 'glass' | 'concrete' | 'stone' | 'water' | 'grass' | keyof typeof roofColors;
 export function mapFinish(finish: Finish) {
@@ -24,26 +24,26 @@ export function mapFinish(finish: Finish) {
       if (finish === 'glass') {
         // Silver spandrels, blue reflective windows and narrow mullions.
         const panel = Math.floor(x / 4) * 7 + Math.floor(y / 8) * 11;
-        const light = (panel % 5) * 5 + y % 8 * 4;
+        const light = (panel % 5) * 6 + y % 8 * 6 + 38*Math.max(0, Math.cos((x-y)*wave));
         const ledge = y % 8 === 0;
         const frame = x % 4 === 0;
-        r = ledge ? 127 : frame ? 102 : 41 + light;
-        g = ledge ? 171 : frame ? 162 : 99 + light;
-        b = ledge ? 209 : frame ? 198 : 144 + light;
+        r = ledge ? 230 : frame ? 135 : 5 + light;
+        g = ledge ? 253 : frame ? 201 : 112 + light;
+        b = ledge ? 255 : frame ? 228 : 180 + light;
       } else if (finish === 'concrete') {
         const pane = (x % 8) < 5 && (y % 8) < 5;
         const light = (x % 16 < 8 ? 12 : 0) + (y % 8) * 4;
-        r = pane ? 66 + light : 166;
-        g = pane ? 98 + light : 183;
-        b = pane ? 136 + light : 197;
+        r = pane ? 20 + light : 236;
+        g = pane ? 137 + light : 248;
+        b = pane ? 208 + light : 255;
       } else if (finish === 'water') {
         const ripple = Math.sin(wave * (y * 9 + x) + Math.cos(x * wave * 2) * 2);
         const sheen = Math.sin(wave * (y * 5 - x * 2) + ripple);
         const light = 27 * Math.max(0, ripple * sheen) + grain * 15;
-        r = 9 + light; g = 148 + light; b = 214 + light;
+        r = 4 + light; g = 165 + light; b = 241 + light;
       } else if (finish === 'grass') {
         const light = grain * 24 + Math.sin(x * 3 * wave + Math.sin(y * wave * 5)) * 13;
-        r = 69 + light; g = 180 + light; b = 106 + light;
+        r = 127 + light; g = 214 + light; b = 55 + light;
       } else if (finish==='pearl' || finish==='zinc' || finish==='clay') {
         // Shallow standing seams with a sunward lip and a darker return.
         // Cladding only: the source polygon remains the sole roof outline.
@@ -56,7 +56,7 @@ export function mapFinish(finish: Finish) {
         r=red+light; g=green+light; b=blue+light;
       } else {
         const light = grain * 17 + Math.cos((x - y) * wave) * 1.2;
-        r = 74 + light; g = 126 + light; b = 143 + light;
+        r = 115 + light; g = 198 + light; b = 113 + light;
       }
       data[i] = r; data[i+1] = g; data[i+2] = b; data[i+3] = 255;
     }
@@ -72,7 +72,7 @@ export function mapFinish(finish: Finish) {
         const d = Math.hypot(x, y) / radius;
         if (d < 1) {
           const tint = random() * 42 - d * 34 - (x+y)*3;
-          data[i] = 38 + tint; data[i+1] = 132 + tint; data[i+2] = 74 + tint;
+          data[i] = 50 + tint; data[i+1] = 166 + tint; data[i+2] = 52 + tint;
         } else if (Math.hypot(x-2, y-2) < radius) {
           data[i] *= 0.6; data[i+1] *= 0.65; data[i+2] *= 0.8;
         }

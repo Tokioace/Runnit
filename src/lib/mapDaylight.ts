@@ -1,4 +1,5 @@
 import type { ExpressionSpecification, Map as GLMap } from 'maplibre-gl';
+import { skylineLayer } from './mapSkyline.ts';
 import { registerFinish } from './mapSurfaces.ts';
 
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
@@ -18,10 +19,9 @@ export function syncBuildings(map: GLMap) {
 
 /** Preserve Liberty’s roads, paths, boundaries and labels. Fade into daylight at city zoom. */
 export function styleDaylight(map: GLMap, street = import.meta.env?.MODE === 'street') {
-  // Street uses the same vector sources and geometry with a cooler key
-  // light. Steel roofs and darker ground keep white roads and lime paths distinct.
+  // Pearl podiums, garden courtyards and glass use the same local light.
   map.setLight(street
-    ? { anchor: 'viewport', color: '#fff9ee', intensity: 0.76, position: [1.45, 235, 52] }
+    ? { anchor: 'viewport', color: '#fffef9', intensity: 0.56, position: [1.45, 235, 47] }
     : { anchor: 'viewport', color: '#fffdf3', intensity: 0.72, position: [1.4, 215, 42] });
   const layers = map.getStyle().layers ?? [];
   for (const [index, layer] of layers.entries()) {
@@ -37,7 +37,7 @@ export function styleDaylight(map: GLMap, street = import.meta.env?.MODE === 'st
             ...layer, id: 'runnit-detail-' + name, minzoom: Math.max(14, layer.minzoom ?? 0),
             paint: {
               'fill-pattern': registerFinish(map, finish),
-              'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 16, 0.88],
+              'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 16, 0.8],
             },
           }, layers[index+1]?.id);
         }
@@ -96,8 +96,8 @@ export function styleDaylight(map: GLMap, street = import.meta.env?.MODE === 'st
         const residential = name === 'landuse_residential';
         map.setPaintProperty(layer.id, 'fill-color', ['interpolate', ['linear'], ['zoom'],
             2, '#0c273d', 9, residential ? '#143348' : '#17394b',
-            14, residential ? (street ? '#2b7c78' : '#bde3ed')
-              : /pitch|recreation|park/.test(name) ? '#87d976' : street ? '#628f9d' : '#cedee9']);
+            14, residential ? (street ? '#97dc88' : '#bde3ed')
+              : /pitch|recreation|park/.test(name) ? '#87d976' : street ? '#9fd4ce' : '#cedee9']);
         map.setPaintProperty(layer.id, 'fill-opacity',
           ['interpolate', ['linear'], ['zoom'], 3, 0.012, 7, 0.045, 10, 0.14, 14, 0.56]);
       } else if (layer.type === 'background') {
@@ -107,19 +107,19 @@ export function styleDaylight(map: GLMap, street = import.meta.env?.MODE === 'st
           ['interpolate', ['linear'], ['zoom'],
             0, street ? '#58cdbd' : '#1c3e53', 2, street ? '#56cbb8' : '#1b3b51',
             4, street ? '#47c2b9' : '#1b3c50', 7, street ? '#42ada6' : '#18394e',
-            10, '#6dabad', 13, '#d4f1ed', 15, street ? '#2b8075' : '#d4f1ed']);
+            10, '#6dabad', 13, '#d4f1ed', 15, street ? '#a1e77d' : '#d4f1ed']);
       } else if (layer.type === 'fill' && /building/.test(name)) {
-        map.setPaintProperty(layer.id, 'fill-color', street ? '#a7cae0' : '#74aed0');
+        map.setPaintProperty(layer.id, 'fill-color', street ? '#6eacc5' : '#74aed0');
         map.setPaintProperty(layer.id, 'fill-opacity', 0.94);
       } else if (layer.type === 'line' && /road|street|highway|transportation/.test(name)) {
         const main = /motorway|trunk|primary|main/.test(name);
         const casing = name.includes('cas');
         const path = /path|pedestrian|footway|cycle/.test(name);
         const minor = street
-          ? (casing ? '#113f58' : path ? '#ffec9f' : '#bbcfdb')
+          ? (casing ? '#357391' : path ? '#fff1aa' : '#f7ffff')
           : (casing ? '#6aaec6' : path ? '#43899c' : '#ffffff');
         map.setPaintProperty(layer.id, 'line-color', main
-          ? ['interpolate', ['linear'], ['zoom'], 3, '#355676', 8, '#567f9f', 12, '#85b8d5', 16, street ? (casing ? '#315775' : '#f6f0d7') : (casing ? '#7cb2cd' : '#fffbe3')]
+          ? ['interpolate', ['linear'], ['zoom'], 3, '#355676', 8, '#567f9f', 12, '#85b8d5', 16, street ? (casing ? '#1670a0' : '#ffffff') : (casing ? '#7cb2cd' : '#fffbe3')]
           : ['interpolate', ['linear'], ['zoom'], 3, '#29435e', 8, '#416b86', 12, '#608caa', 16, minor]);
         map.setPaintProperty(layer.id, 'line-opacity',
           main ? ['interpolate', ['linear'], ['zoom'], 3, 0.20, 6, 0.38, 9, 0.68, 12, 0.94, 16, 1]
@@ -205,12 +205,16 @@ export function styleDaylight(map: GLMap, street = import.meta.env?.MODE === 'st
       id: SHADOW_ID, type: 'fill', source, 'source-layer': 'building', minzoom: 14,
       layout: { visibility },
       paint: {
-        'fill-color': street ? '#001330' : '#003665', 'fill-opacity': street ? 0.41 : 0.24,
+        'fill-color': street ? '#114e73' : '#003665', 'fill-opacity': street ? 0.32 : 0.24,
         'fill-translate-anchor': 'viewport',
         'fill-translate': ['interpolate', ['linear'], ['zoom'],
           14, ['literal', [0, 0]], 16, ['literal', street ? [5, 6] : [3, 4]], 19, ['literal', street ? [24, 28] : [9, 12]]],
       },
     }, firstLabelId);
+    const measured:ExpressionSpecification=['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height'], 10], 10];
+    // The full footprint forms a low podium. Giving the landmark above it
+    // the whole footprint's width would hide parallel roads in dense areas.
+    const height:ExpressionSpecification=street ? ['min',13,['+',4,['*',measured,.28]]] : measured;
     map.addLayer({
       id: BUILDING_LAYER_ID,
       type: 'fill-extrusion',
@@ -231,23 +235,21 @@ export function styleDaylight(map: GLMap, street = import.meta.env?.MODE === 'st
         // Liberty uses a schematic default height for unmeasured buildings.
         // Keep this visual fallback separate from terrain and route metrics.
         'fill-extrusion-height': [
-          'interpolate', ['linear'], ['zoom'], 14, 0, 15.5,
-          ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height'], 10], 10],
+          'interpolate', ['linear'], ['zoom'], 14, 0, 15.5, height,
         ],
         'fill-extrusion-base': ['to-number', ['get', 'render_min_height'], 0],
         'fill-extrusion-opacity': street ? 1 : 0.95,
       },
     }, firstLabelId);
 
-    // A slim coping at the true extrusion height catches the light. The
-    // palette varies per footprint, never by device, camera or route.
+    // Apply the same cap to the roof. Never write these heights to the course.
     if (street) {
       map.addLayer({
         id: ROOF_ID, type: 'fill-extrusion', source, 'source-layer': 'building',
         minzoom: 15.5, layout: { visibility },
         paint: {
-          'fill-extrusion-height': ['+', ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height'], 10], 10], 0.12],
-          'fill-extrusion-base': ['max', 0, ['-', ['to-number', ['coalesce', ['get', 'render_height'], ['get', 'height'], 10], 10], 0.6]],
+          'fill-extrusion-height': ['+', height, 0.12],
+          'fill-extrusion-base': ['max', 0, ['-', height, 0.85]],
           'fill-extrusion-pattern': [
             'step', ['%', ['abs', ['to-number', ['id'], 0]], 11],
             registerFinish(map, 'pearl'), 3, registerFinish(map, 'zinc'),
@@ -256,6 +258,7 @@ export function styleDaylight(map: GLMap, street = import.meta.env?.MODE === 'st
           ] as ExpressionSpecification,
         },
       }, firstLabelId);
+      map.addLayer(skylineLayer(map, SHADOW_ID), firstLabelId);
     }
   }
 }
