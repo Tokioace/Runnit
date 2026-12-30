@@ -43,6 +43,96 @@ test('the 280th place, direct target and public looks share one verified 291-run
   assert.deepEqual(calls,[0,100,200].map(p_offset=>({p_offset,p_distance_m:60,p_city:null,p_country:null,p_scope:'global'})))
 })
 
+test('10,000 places at 200 ms per page fit the shared deadline with at most three concurrent reads',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  let active=0,peak=0,finished=false
+  const {load,calls}=fixture(10000,async()=>{
+    peak=Math.max(peak,++active)
+    await new Promise(resolve=>setTimeout(resolve,200))
+    active--
+  })
+  const pending=load('runner-9983',60,abort().signal,abort().signal).then(board=>{
+    finished=true
+    return board
+  })
+  assert.deepEqual(calls.map(c=>c.p_offset),[0])
+  // The first page establishes total and revision. 33 batches follow.
+  for(let n=0;n<34;n++){
+    assert.equal(finished,false)
+    t.mock.timers.tick(200)
+    await new Promise(resolve=>setImmediate(resolve))
+  }
+  assert.equal(finished,true)
+  const board=await pending
+  assert.equal(peak,3)
+  assert.equal(active,0)
+  assert.equal(board.scores.length,10000)
+  assert.equal(board.mine,board.scores[9982])
+  assert.deepEqual(calls.map(c=>c.p_offset),Array.from({length:100},(_,i)=>i*100))
+})
+
+test('out-of-order responses are assembled by offset and checked across every page boundary',async()=>{
+  for(const failure of ['none','order','duplicate']){
+    const release=Promise.withResolvers()
+    const {load,calls}=fixture(505,async(data,start)=>{
+      if(start===100)await release.promise
+      if(start===200 && failure==='order')data.rows[0].metric_value=8100
+      if(start===300 && failure==='duplicate')data.rows[0].user_id='runner-101'
+    })
+    const pending=load('runner-505',60,abort().signal)
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.deepEqual(calls.map(c=>c.p_offset),[0,100,200,300])
+    release.resolve()
+    if(failure!=='none'){
+      await assert.rejects(pending)
+      assert.equal(calls.length,4)
+      continue
+    }
+    const board=await pending
+    assert.deepEqual(board.scores.map(s=>s.rank),Array.from({length:505},(_,i)=>i+1))
+    assert.equal(board.mine,board.scores[504])
+    assert.deepEqual(calls.map(c=>c.p_offset),[0,100,200,300,400,500])
+  }
+})
+
+test('a malformed first page cannot launch any parallel requests',async()=>{
+  const {load,calls}=fixture(10000,data=>{data.rows[99].look=slots})
+  await assert.rejects(load('runner-1',60,abort().signal))
+  assert.deepEqual(calls.map(c=>c.p_offset),[0])
+})
+
+test('a revised page, transport error, retirement or the original deadline aborts all peers without returning a partial ranking',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  for(const failure of ['revision','transport','session','screen','timeout']){
+    const request=abort(),session=abort(),late=Promise.withResolvers(),signals=[]
+    const {load,calls}=fixture(10000,async(data,start,signal)=>{
+      if(start===0)return
+      signals.push(signal)
+      if(failure==='revision' && start===200){data.revision='b'.repeat(32);return}
+      if(failure==='transport' && start===200)throw Error('offline')
+      await late.promise
+    })
+    const result=assert.rejects(load('runner-1',60,request.signal,session.signal),
+      failure==='revision'?/geändert/:failure==='transport'?/offline/:failure==='timeout'?/deadline/:/aborted/)
+    if(failure==='screen' || failure==='session'){
+      const owner=failure==='session'?session:request
+      await new Promise(resolve=>setImmediate(resolve))
+      owner.abort()
+    }else if(failure==='timeout'){
+      await new Promise(resolve=>setImmediate(resolve))
+      t.mock.timers.tick(15000)
+    }
+    await result
+    assert.equal(signals.length,3)
+    assert.ok(signals.every(signal=>signal.aborted))
+    late.resolve()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.deepEqual(calls.map(c=>c.p_offset),[0,100,200,300])
+    assert.equal(getEventListeners(session.signal,'abort').length,0)
+    assert.equal(getEventListeners(request.signal,'abort').length,0)
+  }
+})
+
 test('after sign-out the public board reloads without the retired account or its place',async()=>{
   const {load,calls}=fixture(281)
   const session=abort()
