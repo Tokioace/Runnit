@@ -366,6 +366,9 @@ async function exercise(width,height){
       assert.ok(Math.abs((await centre(orb)).x-saved.x)<2)
       await f.down(true)
       await f.move(target)
+      await page.locator('[data-dismiss=over]').waitFor()
+      // Release a stationary finger over the cross, not a synthetic fling.
+      await page.waitForTimeout(240)
       await f.end()
       await f.close()
       await orb.waitFor({state:'detached'})

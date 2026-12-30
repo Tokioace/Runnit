@@ -258,5 +258,14 @@ test('holding and releasing over the cross dismisses the orb and resets the next
   assert.equal(entry.isChatDismissed(session.signal),true)
   assert.deepEqual(positions.chatPosition('owner',session.signal),positions.chatSpawn)
   assert.deepEqual(routes,[])
-  assert.deepEqual(sounds,[])
+  assert.deepEqual(sounds,['dismiss'])
+})
+
+test('keyboard dismissal plays the same single pop without opening chat',t=>{
+  const {handlers,click,session,routes,sounds}=mount(t,{unread:0})
+  handlers.onKeyDown({key:'Delete',preventDefault(){}})
+  click()
+  assert.equal(entry.isChatDismissed(session.signal),true)
+  assert.deepEqual(routes,[])
+  assert.deepEqual(sounds,['dismiss'])
 })

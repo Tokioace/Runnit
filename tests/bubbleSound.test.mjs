@@ -70,12 +70,37 @@ test('the original tap has a soft stereo tail, incoming has two quiet transients
   }
 })
 
+test('dismissal plays a single lower 150 ms plop with no tail or second hit',()=>{
+  for(const rate of [44100,48000]){
+    const f=fixture(rate)
+    f.play('incoming')
+    f.play('dismiss')
+    f.play('dismiss')
+    assert.equal(f.played.length,2)
+    assert.ok(f.played[0].closed)
+    const src=f.played[1],samples=src.buffer.getChannelData(0)
+    assert.equal(samples.length,Math.ceil(rate*.15))
+    assert.deepEqual(samples,src.buffer.getChannelData(1))
+    assert.ok(samples.every(n=>Number.isFinite(n)&&Math.abs(n)<.6))
+    assert.equal(Math.abs(samples[0]),0)
+    assert.equal(Math.abs(samples.at(-1)),0)
+    assert.ok(samples.slice(0,rate*.03).some(n=>Math.abs(n)>.2))
+    assert.ok(samples.slice(rate*.10).every(n=>Math.abs(n)<.02))
+    const cycles=samples.slice(rate*.04,rate*.09).filter((n,i,part)=>n>0 && part[i-1]<=0)
+    assert.ok(cycles.length>=18 && cycles.length<=22)
+    f.setVolume(0)
+    assert.ok(src.closed)
+    assert.equal(f.effects.size,0)
+  }
+})
+
 test('muted, hidden or native paused menus stay silent and arrivals cannot unlock audio',()=>{
   const f=fixture()
-  f.buttons=false;f.play('tap')
-  f.buttons=true;f.setVolume(0);f.play('incoming')
-  f.setVolume(1);f.doc.visibilityState='hidden';f.play('tap')
-  f.doc.visibilityState='visible';f.doc.dispatchEvent(new Event('pause'));f.play('incoming')
+  const all=()=>['tap','dismiss','incoming'].forEach(f.play)
+  f.buttons=false;all()
+  f.buttons=true;f.setVolume(0);all()
+  f.setVolume(1);f.doc.visibilityState='hidden';all()
+  f.doc.visibilityState='visible';f.doc.dispatchEvent(new Event('pause'));all()
   assert.equal(f.opened,0)
   f.doc.dispatchEvent(new Event('resume'))
   f.ctx.state='suspended'

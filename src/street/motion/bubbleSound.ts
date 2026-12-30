@@ -2,7 +2,7 @@ import {getEffectsVolume, observeEffectsVolume, raceSoundAllowed, sharedRaceAudi
 import {raceForeground} from '../../lib/raceForeground'
 import {buttonsEnabled} from './interfaceSound'
 
-type Kind='tap'|'incoming'
+type Kind='tap'|'incoming'|'dismiss'
 const buffers=new WeakMap<AudioContext,Partial<Record<Kind,AudioBuffer>>>()
 const turn=2*Math.PI
 
@@ -10,7 +10,8 @@ function synth(ctx:AudioContext,kind:Kind){
   const cache=buffers.get(ctx)??{}
   if(cache[kind])return cache[kind]
   const tap=kind==='tap',rate=ctx.sampleRate
-  const buffer=ctx.createBuffer(2,Math.ceil(rate*(tap?.238:.309)),rate)
+  const duration=kind==='dismiss' ? .15 : tap ? .238 : .309
+  const buffer=ctx.createBuffer(2,Math.ceil(rate*duration),rate)
   const left=buffer.getChannelData(0),right=buffer.getChannelData(1)
   function bubble(delay:number,frequency:number,level:number){
     const offset=Math.round(delay*rate)
@@ -39,6 +40,8 @@ function synth(ctx:AudioContext,kind:Kind){
     }
   }
   if(tap)bubble(0,648,.5)
+  // One low, round plop as the orb collapses. No opening shimmer or repeat.
+  else if(kind==='dismiss')bubble(0,405,.41)
   else {
     bubble(0,523,.24)
     bubble(.116,716,.29)
@@ -54,7 +57,7 @@ export function playBubbleSound(kind:Kind):void {
   const foreground=raceForeground()
   if(!foreground.visible())return
   const at=performance.now()
-  if(active && (kind==='incoming'||(active.kind==='tap' && at-active.at<110)))return
+  if(active && (kind==='incoming'||(active.kind===kind && at-active.at<110)))return
   const ctx=sharedRaceAudioContext()
   // An incoming message may never unlock audio or queue a sound for later.
   if(!ctx || (kind==='incoming' && ctx.state!=='running'))return

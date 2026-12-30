@@ -129,6 +129,7 @@ export function ChatOrb({userId,session,inbox}:Props & {inbox?:RivalInbox}) {
   const dismiss=(animate:boolean)=>{
     suppress.current=true;
     dismissChat(session);
+    playBubbleSound('dismiss');
     saveChatPosition(userId,session,chatSpawn);
     move(chatSpawn);
     setTarget(animate?'gone':undefined);
