@@ -1,3 +1,5 @@
+import type {LandmarkFrame} from './mapLandmarkMesh.ts';
+
 // Names are shared by the wall shader, the skyline tests and the roof builder.
 // Height is a multiplier on the local parcel scale. Deck is the fraction
 // consumed by the base, reserving part of the same height cap for the crown.
@@ -81,6 +83,77 @@ export function massing(seed:number,design:number){
   return {kind,deck,traits,size};
 }
 export type Massing=ReturnType<typeof massing>;
+
+// Low, deep roofs have room for a connected architectural composition.
+// The frame is fully inscribed, even on L-shaped and courtyard sites.
+// Dimensions below are fractions of its half-axes. The same 20-float
+// instances, terrain datum and runner height limit apply to every piece.
+export function buildGallery(lot:Parcel,f:LandmarkFrame,out:number[],plan:Massing){
+  if(f.width<13 || f.depth<3.6)return false;
+  const style=(lot.seed>>>0)%5;
+  const {size,traits}=plan;
+  const deck=plan.deck=.43+.11*size+.026*(style%3);
+  traits[2]|=(style+1)<<15;
+  const c=Math.cos(f.angle),s=Math.sin(f.angle);
+  const w=f.width*.488,d=f.depth*.483;
+  const mirror=lot.seed&8?-1:1;
+  const part=(shape:Shape,finish:Finish,u:number,v:number,rx:number,ry:number,
+    bottom:number,top:number,bow=0,cross=false)=>{
+    const x=u*w*mirror,y=v*d;
+    const a=rx*w,b=ry*d;
+    out.push(...lot.centre,lot.height,lot.design,f.x+c*x-s*y,f.y+s*x+c*y,
+      shapes.indexOf(shape),finishes.indexOf(finish),cross?b:a,cross?a:b,
+      deck+(1-deck)*bottom,deck+(1-deck)*top,
+      cross?-s:c,cross?c:s,0,bow*mirror,...traits);
+  };
+  const glass=traits[3]>.56?'aqua':'cobalt';
+  if(style===0){
+    // Cascading conservatory. Receding levels expose planted terraces.
+    part('column',glass,0,0,.98,.98,-.08,.29);
+    part('column','pearl',0,0,.99,.99,.26,.34);
+    part('column','leaf',0,0,.92,.89,.33,.365);
+    const step=.25+.096*size;
+    part('column','ice',-step,0,.54,.73,.35,.66);
+    part('column','pearl',-step,0,.59,.79,.63,.74);
+    part('orb',glass,-step-.1,0,.40,.66,.56,1);
+    part('orb','aqua',.53,0,.21,.56,.27,.68);
+    part('arch','gold',.53,0,.031,.69,.15,.75,0,true);
+  }else if(style===1){
+    // Three folded sails. Offset crests leave light slots between shells.
+    for(let i=0;i<3;i++){
+      const u=(i-1)*.565,peak=1-i*(.13+.09*size);
+      part('fin',i===1?'aqua':glass,u,0,.365,.83,-.06,peak*.88,.86);
+      part('fin','pearl',u,0,.394,.91,-.085,peak,.86);
+    }
+  }else if(style===2){
+    // A winter garden under transverse pearl arches.
+    part('fin','pearl',0,0,.99,.97,-.04,.17);
+    part('orb',glass,-.04,0,.948,.86,-.57,.96);
+    const count=f.width>33?5:3;
+    for(let i=0;i<count;i++){
+      const u=(2*i/(count-1)-1)*.79;
+      const radius=Math.sqrt(1-u*u);
+      part('arch',i===0?'chrome':'pearl',u,0,.027,.93*radius,-.63,.18+.82*radius,0,true);
+    }
+  }else if(style===3){
+    // Staggered twin blades sharing one planted podium.
+    part('fin','pearl',0,0,.99,.98,-.05,.085);
+    part('fin','leaf',0,0,.94,.89,.075,.105);
+    part('fin',glass,-.17,-.43,.81,.38,.08,1,.84);
+    part('fin','ice',.22,.42,.76,.37,.08,.75,-.93);
+    part('fin','pearl',-.17,-.75,.81,.074,.08,1,.84);
+    part('fin','pearl',.22,.75,.76,.079,.08,.75,-.93);
+    part('arch','pearl',.06,0,.047,.98,.05,.97,0,true);
+  }else{
+    // An offset circular pavilion meets a long swept canopy.
+    part('fin',glass,.13,0,.85,.82,-.09,.61,.8);
+    part('column','aqua',-.59,0,.355,.94,-.04,.73);
+    part('halo','pearl',-.59,0,.40,.998,.65,.82);
+    part('orb','ice',-.59,0,.334,.80,.52,1);
+    part('spire','chrome',.78,0,.11,.26,-.04,.81);
+  }
+  return true;
+}
 
 // One instanced draw for all skyline details. The packed layout matches
 // site, extent, edge, extra and traits in the vertex shader.

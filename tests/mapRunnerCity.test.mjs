@@ -209,6 +209,44 @@ function checkClearance(lot,part){
 
 const seeds=[0,1,0x7fffffff,0x80000000,0xda761e9b,0xffffffff]
 
+test('long blocks have distinct raised silhouettes fitted between alleys, setbacks and courtyard edges',()=>{
+  const design=(buildings.findIndex(([name])=>name==='LAGOON')+.5)/buildings.length
+  for(const polygon of [[box(1,1,65,13)],[box(1,1,77,28),box(8,10,52,10).reverse()],
+    [ring([[1,1],[72,1],[72,9],[39,9],[39,16],[1,16],[1,1]])]]){
+    for(const shape of windings(polygon)){
+      const silhouettes=new Set()
+      for(let seed=0;seed<5;seed++){
+        const lot={...cityLot(shape,origin),design,seed}
+        const {data,walls,roofs,crowns}=blockInstances([lot])
+        assert.ok(crowns>=3 && crowns<=8)
+        const roof=rows(data,walls,roofs)
+        const [x,y,width]=roof[0].slice(4,7)
+        const depth=roof[0][16]
+        assert.ok(width>=13 && depth>=3.6)
+        for(const row of roof){
+          assert.deepEqual(row.slice(4,8),[x,y,width,data[7]])
+          assert.deepEqual(row.slice(14,17),[roof[0][14],roof[0][15],depth])
+          assert.equal(row[18]>>15,seed+1)
+        }
+        const parts=rows(data,walls+roofs,crowns)
+        for(const part of parts){
+          checkClearance(lot,part)
+          assert.ok(part[10]>=0 && part[10]<part[11] && part[11]<=1)
+        }
+        assert.ok(parts.some(p=>p[10]<=data[7] && p[11]>data[7]))
+        for(const [,,height,,u,v,,,,,,top] of parts){
+          const dx=u-x,dy=v-y
+          assert.ok(Math.abs(dx*roof[0][14]+dy*roof[0][15])<width/2)
+          assert.ok(Math.abs(dx*roof[0][15]-dy*roof[0][14])<depth/2)
+          assert.ok(height*top<=Math.fround(lot.height))
+        }
+        silhouettes.add(parts.map(p=>p[6]).join(','))
+      }
+      assert.equal(silhouettes.size,5)
+    }
+  }
+})
+
 test('all twelve families keep seeded geometry stable and every crown on its parcel',()=>{
   assert.equal(stride,20)
   assert.deepEqual(buildings.map(([name])=>name),[

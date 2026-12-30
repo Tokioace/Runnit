@@ -127,6 +127,14 @@ void crown(float height,float datum){
     }
     if(shape==SPIRE)radius*=1.-.91*sqrt(z);
     xy*=radius;
+    if(shape==FIN && extra.w!=0.){
+      // Swept shell profile. The caps have their own centre vertices.
+      // Use the collapsed position so the centre cannot tear at the seam.
+      float span=xy.x*extra.w;
+      float crest=.54+.43*span+.11*(1.-xy.y*xy.y)+.11*sin(span*3.1);
+      if(int(facade)==PEARL)z=.81+.19*z;
+      z*=clamp(crest,.09,1.);
+    }
   }
   vec2 p=extent.xy+mat2(extra.x,extra.y,-extra.y,extra.x)*(xy*edge.xy);
   vec4 foot=matrix*vec4(p,datum,1.);
@@ -218,12 +226,32 @@ float daylight(vec3 n){
 vec3 glassCrown(vec3 normal){
   int finish=int(facade);
   float z=local.z;
+  bool gallery=int(palette.y)>=32768;
+  // Map north points up the screen but Mercator Y grows south. A sunny
+  // upper surface must not use the lighting of the underside of the roof.
+  if(gallery)normal=-normal;
   float sun=daylight(normal);
   float relief=.25+.75*sun;
   float gleam=pow(max(0.,1.-abs(normal.y*.73+normal.x*.56+normal.z*.45-.46)),18.);
   float gleam2=pow(max(0.,1.-abs(normal.y*.8-normal.x*.5+.17)),12.);
   float tint=clamp(.19*sun+.72*z+.14*normal.x,.01,1.);
   vec3 spec=porcelain*(.50*gleam+.22*gleam2);
+  if(gallery){
+    if(finish==PEARL||finish==CHROME)return mix(vec3(.20,.52,.73),porcelain,.32+.68*sun)+.42*spec;
+    if(finish==LEAF)return mix(vec3(.03,.38,.19),vec3(.53,.87,.10),sun*sun)+.08*gleam;
+    if(finish==GOLD)return mix(vec3(.94,.33,.02),vec3(1.,.88,.19),sun)+spec;
+    vec3 pane=finish==AQUA?lagoon:finish==COBALT?vec3(.09,.47,.99):vec3(.31,.82,1.);
+    float reflection=.5+.5*normal.z;
+    float cloud=1.-smoothstep(.0,.21,abs(normal.y-.35*normal.x+.24*local.x+.18));
+    vec3 skyglass=mix(ink,pane,clamp(.17+.37*sun+.34*reflection+.14*local.y,0.,1.));
+    skyglass+=.27*porcelain*cloud+.23*spec;
+    if(int(tower.x)==FIN){
+      float rib=seam((local.x+.12*local.y)*4.,.045);
+      float edge=smoothstep(.72,.79,abs(local.y));
+      return mix(skyglass,porcelain,clamp(.44*rib+.91*edge,0.,1.));
+    }
+    return mix(skyglass,porcelain,.44*seam(uv.x*16.,.043)+.21*seam(z*4.,.04));
+  }
   if(finish==LEAF){
     return mix(vec3(.015,.23,.14),vec3(.53,.94,.045),clamp(.67*sun+.35*z,0.,1.))+.11*gleam;
   }

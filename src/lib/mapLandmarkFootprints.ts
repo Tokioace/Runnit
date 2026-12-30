@@ -99,14 +99,18 @@ function fits(box:Shape,x:number,y:number,a:number,b:number){
   return true
 }
 
-export function fitLandmark(site:Site){
-  const f=orientedBounds(site),c=Math.cos(f.angle),s=Math.sin(f.angle)
+export function fitLandmark(site:Site,f=orientedBounds(site)){
+  const c=Math.cos(f.angle),s=Math.sin(f.angle)
   const {width:w,depth:d}=f
   const plan=bounds(site.rings.map(ring=>ring.map(([x,y])=>[
     (x-f.x)*c+(y-f.y)*s,(y-f.y)*c-(x-f.x)*s] as XY)))
   // Model the main wing of a school or church inside its real outline.
   let best:LandmarkFrame|undefined,area=0
-  for(const [u,v] of [[0,0],[-.2,0],[.2,0],[0,-.24],[0,.24],[-.24,-.24],[.24,.24],[-.24,.24],[.24,-.24]]){
+  const anchors=[[0,0],[-.2,0],[.2,0],[0,-.24],[0,.24],[-.24,-.24],[.24,.24],[-.24,.24],[.24,-.24]]
+  // The main volume on an elongated courtyard block often lies beyond
+  // the inner rows of samples. Test both wings without spanning the void.
+  if(plan.rings.length>1&&w>=d*1.55)anchors.push([0,-.36],[0,.36])
+  for(const [u,v] of anchors){
     const x=u*w,y=v*d
     for(const [fw,fd] of [[1,1],[1,.65],[.63,1],[1,.41],[.45,1]]){
       const width=w*Math.min(1-2*Math.abs(u),fw),depth=d*Math.min(1-2*Math.abs(v),fd)

@@ -164,6 +164,9 @@ void main(){
   float room=mix(.10,1.,smoothstep(.20,.68,lane));
   float foreground=mix(.42,1.,smoothstep(-.81,.22,base.y/max(.01,base.w)));
   float height=site.z*growth*foreground*room;
+  // Keep the rise of long galleries visible in the foreground. Apply
+  // the same runner clearance and perspective cap as every other parcel.
+  if(traits.z>=32768.)height*=1.74;
   float cap=riseLimit(base,athlete*(traits.y>=65536.?.68:.46));
   height=height*cap/sqrt(height*height+cap*cap);
   design=site.w;
@@ -174,6 +177,16 @@ void main(){
   float t=roof?1.:float(gl_VertexID/2)/${levels-1}.;
   float right=float(gl_VertexID%2);
   vec2 ground=roof && gl_VertexID==2 ? extra.xy:mix(edge.xy,edge.zw,right);
+  if(roof && traits.z>=32768.){
+    vec2 delta=ground-extent.xy;
+    uv=vec2(dot(delta,extra.zw),dot(delta,vec2(-extra.w,extra.z)));
+    local=vec3(2.*uv/vec2(extent.z,traits.x),1.);
+    vec4 foot=matrix*vec4(ground,datum,1.);
+    float z=extent.w*min(height,riseLimit(foot,athlete*(traits.y>=65536.?.70:.48)));
+    world=vec3(ground,datum+z);
+    gl_Position=matrix*vec4(world,1.);
+    return;
+  }
   vec2 n=(ground-site.xy)/extent.xy;
   vec3 form=envelope(building(design),n,t,fract(design*271.));
   vec2 pos=(ground-site.xy)*mix(vec2(1.),form.xy,extent.z);
@@ -324,7 +337,21 @@ void main(){
     if(kind==GARDEN||kind==TERRACES)plan=0;
     if(kind==LAGOON)plan=1;
     if(kind==BIOSPHERE)plan=3;
-    if(plan<=1){
+    int gallery=deck>>15;
+    if(gallery!=0){
+      // The glass is a separate raised mesh. Give it an uncluttered
+      // foundation with curved soffits instead of repeated roof decals.
+      vec2 relative=local.xy-vec2(.036,.16);
+      float inner=gallery==1?length(relative):max(abs(relative.x),abs(relative.y));
+      float shadow=1.-smoothstep(.81,1.43,inner);
+      float track=gallery==1?length(local.xy):border;
+      float trim=lightStrip(track-1.19,.027);
+      surface=mix(shell,porcelain,.64)-.066*detail*seam((uv.x+.29*uv.y)/4.3,.019);
+      surface-=.046*detail*seam(uv.y/2.5,.024);
+      surface=mix(surface,mix(sky,accent,.51),trim);
+      surface=mix(surface,mix(deep,sky,.31),.69*shadow);
+      lightwell=trim*.88;
+    }else if(plan<=1){
       // Glazed galleries repeat in metres along the street-facing wing.
       // A folded pearl sill catches the sun, with a thin strip of colour
       // under the near edge. Fade subpixel frames before the glass itself.

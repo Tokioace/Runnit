@@ -1,6 +1,6 @@
 import { MercatorCoordinate } from 'maplibre-gl';
-import { buildings, buildingIndex, buildCrown, mixParcel, massing } from './mapArchitecture.ts';
-import { orientedBounds } from './mapLandmarkFootprints.ts';
+import { buildings, buildingIndex, buildCrown, buildGallery, mixParcel, massing } from './mapArchitecture.ts';
+import { fitLandmark, orientedBounds } from './mapLandmarkFootprints.ts';
 import earcut from 'earcut';
 
 type XY = readonly [number,number];
@@ -90,8 +90,14 @@ export function blockInstances(lots:Lot[],trees:number[]=[]){
       plan.traits[1]+=lot.residence*65536;
       if(plan.deck<1)plan.deck=.46+.24*plan.deck;
     }
+    const frame=orientedBounds(lot);
+    // Fit a single connected wing, never a bridge across a yard or alley.
+    // Keep a straight supporting wall under the parapet of a wide gallery.
+    const wing=frame.width>=27 && frame.depth>=4 && frame.width>=frame.depth*1.55 &&
+      ['LAGOON','MARINA','ATRIUM','GARDEN','TERRACES'].includes(plan.kind)?fitLandmark(lot,frame):undefined;
+    const gallery=wing&&buildGallery(lot,wing,crowns,plan)?wing:undefined;
     const {deck,traits}=plan;
-    const head=[...centre,height,design,width,depth,Number(convex),deck];
+    const head=[...centre,height,design,width,depth,Number(convex&&!gallery),deck];
     for(const ring of rings) {
       if(coords.length)holes.push(coords.length/2);
       let distance=0;
@@ -112,14 +118,19 @@ export function blockInstances(lots:Lot[],trees:number[]=[]){
       }
     }
     const indices=earcut(coords,holes);
-    buildCrown(lot,coords,indices,crowns,plan);
+    if(!gallery)buildCrown(lot,coords,indices,crowns,plan);
     // Spare roof attributes hold one unit axis per footprint. All triangles
     // use the same frame so seams continue through notches and around holes.
-    const {angle}=orientedBounds(lot);
+    // On a gallery roof, the wall setback attributes are unused. Send
+    // the fitted centre and two spans instead, for local contact shadows.
+    // Site coordinates and deck height stay identical to the walls.
+    const roofHead=gallery?[...centre,height,design,gallery.x,gallery.y,gallery.width,deck]:head;
+    const roofTraits=gallery?[gallery.depth,...traits.slice(1)]:traits;
+    const {angle}=gallery??frame;
     const c=Math.cos(angle),s=Math.sin(angle);
     for(let i=0;i<indices.length;i+=3){
       const xy=(k:number)=>[coords[2*k],coords[2*k+1]];
-      roofs.push(...head,...xy(indices[i]),...xy(indices[i+1]),...xy(indices[i+2]),c,s,...traits);
+      roofs.push(...roofHead,...xy(indices[i]),...xy(indices[i+1]),...xy(indices[i+2]),c,s,...roofTraits);
     }
   }
   const data=new Float32Array(walls.length+roofs.length+trees.length+crowns.length);
