@@ -17,7 +17,7 @@ function fixture(total,edit=()=>{}) {
     const start=args.p_offset
     return {abortSignal:async signal=>{
       assert.equal(signal.aborted,false)
-      const rows=Array.from({length:Math.min(100,total-start)},(_,i)=>{
+      const rows=Array.from({length:Math.min(args.p_limit??100,total-start)},(_,i)=>{
         const n=start+i+1
         return {rank_position:n,user_id:'runner-'+n,username:'Runner '+n,metric_value:8100+13*n,
           races_count:2,wins_count:1,look:n===2?slots:null}
@@ -69,6 +69,44 @@ test('10,000 places at 200 ms per page fit the shared deadline with at most thre
   assert.equal(board.scores.length,10000)
   assert.equal(board.mine,board.scores[9982])
   assert.deepEqual(calls.map(c=>c.p_offset),Array.from({length:100},(_,i)=>i*100))
+})
+
+test('a verified larger window loads 10,000 places at 500 ms per call in five rounds',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const {load,calls}=fixture(10000,async data=>{
+    data.max_page_size=1000
+    await new Promise(resolve=>setTimeout(resolve,500))
+  })
+  const result=load('runner-9983',60,abort().signal)
+  assert.equal(calls.length,1)
+  assert.ok(!('p_limit' in calls[0]))
+  for(const count of [4,7,10,11,11]){
+    t.mock.timers.tick(500)
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(calls.length,count)
+  }
+  const board=await result
+  assert.equal(board.mine.rank,9983)
+  assert.equal(board.scores[9999].rank,10000)
+  assert.deepEqual(calls.slice(1).map(c=>[c.p_offset,c.p_limit]),
+    Array.from({length:10},(_,i)=>[100+1000*i,1000]))
+})
+
+test('an unrecognised page size stays at 100 and a truncated or revised wider page fails closed',async()=>{
+  for(const advertised of [0,null,'1000',1000000]){
+    const {load,calls}=fixture(301,data=>{data.max_page_size=advertised})
+    assert.equal((await load('runner-300',60,abort().signal)).scores.length,301)
+    assert.ok(calls.every(c=>!('p_limit' in c)))
+  }
+  for(const corrupt of [data=>data.rows.pop(),data=>data.revision='b'.repeat(32),
+    data=>data.rows[0].rank_position=1,data=>data.rows[0].look=slots]){
+    const {load,calls}=fixture(5100,(data,start)=>{
+      data.max_page_size=1000
+      if(start===1100)corrupt(data)
+    })
+    await assert.rejects(load('runner-300',60,abort().signal))
+    assert.deepEqual(calls.map(c=>c.p_offset),[0,100,1100,2100])
+  }
 })
 
 test('out-of-order responses are assembled by offset and checked across every page boundary',async()=>{

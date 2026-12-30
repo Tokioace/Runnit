@@ -25,8 +25,8 @@ BEGIN
   OR has_function_privilege(role_name,'runnit_private.withdraw_podium_look()','EXECUTE')
   OR has_function_privilege(role_name,'runnit_private.valid_podium_look(jsonb)','EXECUTE')
   OR has_function_privilege(role_name,'public.runnit_podium_look(uuid,text,jsonb)','EXECUTE')<>(role_name='authenticated')
-  OR has_function_privilege(role_name,'public.list_runnit_sprint_page(integer,text,text,text,integer)','EXECUTE')<>(role_name<>'service_role')
-  OR has_function_privilege(role_name,'public.list_runnit_record_page(text,text,text,text,integer)','EXECUTE')<>(role_name<>'service_role')
+  OR has_function_privilege(role_name,'public.list_runnit_sprint_page(integer,text,text,text,integer,integer)','EXECUTE')<>(role_name<>'service_role')
+  OR has_function_privilege(role_name,'public.list_runnit_record_page(text,text,text,text,integer,integer)','EXECUTE')<>(role_name<>'service_role')
   THEN RAISE EXCEPTION 'Unexpected podium grants for %',role_name; END IF;
  END LOOP;
 END
@@ -81,6 +81,16 @@ BEGIN
  c:=public.list_runnit_sprint_page(60,'global',NULL,NULL,200);
  SELECT jsonb_agg(to_jsonb(r)||'{"look":null}'::jsonb ORDER BY r.rank_position) INTO expected
  FROM public.list_beta_runnit_regional_records('times',60,100,'global') r;
+ IF a->>'max_page_size' IS DISTINCT FROM '1000'
+ OR public.list_runnit_sprint_page(60,'global',NULL,NULL,100,1000)
+    IS DISTINCT FROM jsonb_set(b,'{rows}',(b->'rows')||(c->'rows'))
+ THEN RAISE EXCEPTION 'Expanded sprint window did not match the two pages'; END IF;
+ FOREACH bad IN ARRAY ARRAY[0,101,1001,NULL] LOOP
+  BEGIN PERFORM public.list_runnit_sprint_page(60,'global',NULL,NULL,100,bad);
+   RAISE EXCEPTION 'Invalid sprint window accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN PERFORM public.list_runnit_record_page('speed','global',NULL,NULL,100,bad);
+   RAISE EXCEPTION 'Invalid record window accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ END LOOP;
  IF a->'rows' IS DISTINCT FROM expected OR a->>'total' IS DISTINCT FROM '281'
  OR a->>'revision' IS NULL OR a->>'revision' !~ '^[0-9a-f]{32}$' OR a->'revision' IS DISTINCT FROM b->'revision'
  OR a->'revision' IS DISTINCT FROM c->'revision' OR jsonb_array_length(b->'rows')<>100
@@ -110,6 +120,10 @@ BEGIN
   a:=public.list_runnit_record_page(metric,'global',NULL,NULL,0);
   b:=public.list_runnit_record_page(metric,'global',NULL,NULL,100);
   c:=public.list_runnit_record_page(metric,'global',NULL,NULL,200);
+  IF a->>'max_page_size' IS DISTINCT FROM '1000'
+   OR public.list_runnit_record_page(metric,'global',NULL,NULL,100,1000)
+     IS DISTINCT FROM jsonb_set(b,'{rows}',(b->'rows')||(c->'rows'))
+  THEN RAISE EXCEPTION 'Expanded record window mismatch for %',metric; END IF;
   all_rows:=(a->'rows')||(b->'rows')||(c->'rows');
   SELECT jsonb_agg(to_jsonb(r) ORDER BY r.rank_position) INTO expected
    FROM public.list_beta_runnit_regional_records(metric,50,100,'global') r;
@@ -293,8 +307,8 @@ ROLLBACK;
 DO $rolled_back$
 BEGIN
  IF to_regclass('runnit_private.podium_looks') IS NOT NULL
- OR to_regprocedure('public.list_runnit_sprint_page(integer,text,text,text,integer)') IS NOT NULL
- OR to_regprocedure('public.list_runnit_record_page(text,text,text,text,integer)') IS NOT NULL
+ OR to_regprocedure('public.list_runnit_sprint_page(integer,text,text,text,integer,integer)') IS NOT NULL
+ OR to_regprocedure('public.list_runnit_record_page(text,text,text,text,integer,integer)') IS NOT NULL
  OR to_regprocedure('public.runnit_podium_look(uuid,text,jsonb)') IS NOT NULL
  OR EXISTS(SELECT FROM auth.users) OR EXISTS(SELECT FROM public.users)
  OR EXISTS(SELECT FROM auth.sessions) OR EXISTS(SELECT FROM public.duels)

@@ -30,7 +30,8 @@ export function encodePodiumLook(look:Look):number[] {
 export type SprintRegion={p_scope:RankingScope;p_country:string|null;p_city:string|null};
 const globalRegion:SprintRegion={p_scope:'global',p_city:null,p_country:null};
 const invalid=()=>new Error('Die Rangliste ist unvollständig oder hat sich geändert. Bitte neu laden.');
-const size=100;
+const initialSize=100;
+const expandedSize=1000;
 const maxConcurrentPages=3;
 
 // Each request has its own PostgreSQL snapshot. Only expose the combined board
@@ -95,9 +96,11 @@ async function readPages<T>(client:Pick<SupabaseClient,'rpc'>,board:{distance:Sp
     // or replacing the validation error with a generic cancellation.
     const pending=new AbortController();
     const stop=()=>pending.abort();
-    const page=async (offset:number)=>{
+    let size=initialSize;
+    const page=async (offset:number,limit:number)=>{
       if(pending.signal.aborted)throw invalid();
-      const args={p_offset:offset,p_scope:region.p_scope,p_country:region.p_country,p_city:region.p_city};
+      const args={p_offset:offset,p_scope:region.p_scope,p_country:region.p_country,p_city:region.p_city,
+        ...(limit===expandedSize?{p_limit:expandedSize}:{})};
       const rpc='distance' in board
         ? client.rpc('list_runnit_sprint_page',{...args,p_distance_m:board.distance})
         : client.rpc('list_runnit_record_page',{...args,p_metric:board.metric});
@@ -106,16 +109,19 @@ async function readPages<T>(client:Pick<SupabaseClient,'rpc'>,board:{distance:Sp
         !Number.isSafeInteger(data.total) || data.total<0 ||
         typeof data.revision!=='string' || !/^[0-9a-f]{32}$/.test(data.revision) ||
         (revision!==undefined && (data.revision!==revision || data.total!==total)) ||
-        data.rows.length!==Math.min(size,data.total-offset)) throw invalid();
+        data.rows.length!==Math.min(limit,data.total-offset)) throw invalid();
       if(offset===0){
         revision=data.revision;
         total=data.total;
+        // A server without this capability still takes exactly five arguments.
+        // Only a known, bounded size may change the next request.
+        if(data.max_page_size===expandedSize && total>initialSize*3)size=expandedSize;
       }
       const rows=data.rows;
       assertLeaderboardRows(rows.map((row:{rank_position:number})=>{
         if(!Number.isSafeInteger(row?.rank_position))throw invalid();
         return {...row,rank_position:row.rank_position-offset};
-      }),size);
+      }),limit);
       const entries:T[]=[];
       for(const row of rows) {
         if(row.rank_position!==offset+entries.length+1 || ids.has(row.user_id))throw invalid();
@@ -130,11 +136,11 @@ async function readPages<T>(client:Pick<SupabaseClient,'rpc'>,board:{distance:Sp
     try {
       // Only a verified first page can authorize further offsets. Keep small
       // lists sequential and never start another batch on a conflicting read.
-      scores.push(...await page(0));
+      scores.push(...await page(0,initialSize));
       const limit=total>3*size ? maxConcurrentPages : 1;
       while(mode==='all' && scores.length<total){
         const count=Math.min(limit,Math.ceil((total-scores.length)/size));
-        const pages=await Promise.all(Array.from({length:count},(_,i)=>page(scores.length+i*size)));
+        const pages=await Promise.all(Array.from({length:count},(_,i)=>page(scores.length+i*size,size)));
         // Promise.all preserves offset order, even when replies arrive in reverse.
         for(const entries of pages){
           if(!ordered(scores[scores.length-1],entries[0]))throw invalid();

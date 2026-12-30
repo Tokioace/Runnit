@@ -11,6 +11,7 @@ const savedLook=process.argv.includes('--look')
 const medals=process.argv.includes('--medals')
 const comparisonReturn=process.argv.includes('--return')
 const scrollbar=process.argv.includes('--scrollbar')
+const largeBoard=process.argv.includes('--large-board')
 const pinned=process.argv.includes('--pinned')
 const regionConsent=process.argv.includes('--region-consent')
 const regions=regionConsent||process.argv.includes('--regions')
@@ -97,6 +98,10 @@ try {
       }
       if(req.method()==='POST' && path.startsWith('/rest/v1/rpc/')){
         const args=req.postDataJSON()
+        if(path.endsWith('/rival_crew_inbox') && viewer){
+          assert.deepEqual(args,{p_user_id:viewer.user.id,p_action:'list',p_delivery:[]})
+          return send({ok:true,crews:[],delivery:[]})
+        }
         if(path.endsWith('/rival_inbox') && ['activity','activity_preview'].includes(args.p_action) && viewer && args.p_user_id===viewer.user.id)
           return send({ok:true,requests:0,plans:0,unread:1,latest_us:1798560000000000,threads:[],
             ...(args.p_action==='activity_preview'?{preview:'Bereit für 60 m?'}:{})})
@@ -131,7 +136,11 @@ try {
             return send({total:rows.length,rows,revision:'a'.repeat(32)})
           }
           offsets.push(args.p_offset)
-          const rows=Array.from({length:Math.min(100,total-args.p_offset)},(_,i)=>{
+          if(largeBoard){
+            assert.equal(args.p_limit,args.p_offset?1000:undefined)
+            await new Promise(done=>setTimeout(done,500))
+          }
+          const rows=Array.from({length:Math.min(args.p_limit??100,total-args.p_offset)},(_,i)=>{
             const n=args.p_offset+i+1
             // Only the viewer improves. The previous winner keeps the same id, time and shared look.
             const overtaken=medals&&own===1&&n===2
@@ -140,7 +149,7 @@ try {
             return {rank_position:n,user_id:n===own?sub:'user-'+other,username:n===own?'AeroPilot':names[other-1]??'Run'+other,
               metric_value:ms,races_count:1,wins_count:1,look:!pinned&&n<=3&&leaders[n-1]?encodePodiumLook(leaders[n-1]):null}
           })
-          return send({total,rows,revision:(medals&&own===1?'d':'a').repeat(32)})
+          return send({total,rows,revision:(medals&&own===1?'d':'a').repeat(32),...(largeBoard?{max_page_size:1000}:{})})
         }
         if(path.endsWith('/runnit_podium_look') && viewer && args.p_user_id===viewer.user.id){
           if(args.p_action==='share')published=args.p_look
@@ -283,6 +292,26 @@ try {
     await compare(502,'records')
     assert.deepEqual(errors,[])
     console.log('Return from comparison OK at distant places, from the podium and next to personal rank.')
+  }else if(largeBoard){
+    total=10000
+    own=9983
+    const started=performance.now()
+    await page.goto(origin+'/leaderboard?distance=60')
+    const mine=page.locator('.ranking-self')
+    await mine.getByText('#9983',{exact:true}).waitFor()
+    const elapsed=performance.now()-started
+    assert.deepEqual(offsets.slice().sort((a,b)=>a-b),[0,...Array.from({length:10},(_,i)=>100+i*1000)])
+    const podium=page.locator('.ranking-podium')
+    const header=await podium.boundingBox()
+    await mine.tap()
+    await unobstructed('.ranking-board [data-rank="9982"] + button')
+    await capture('rank-9983')
+    await page.getByRole('scrollbar').press('End')
+    await unobstructed('.ranking-board [data-rank="10000"] + button')
+    await capture('rank-10000')
+    assert.ok(Math.abs((await podium.boundingBox()).y-header.y)<1)
+    assert.deepEqual(errors,[])
+    console.log('10,000 places at 500 ms per request, rank 9983 after',Math.round(elapsed),'ms, 11 calls. Reached 9982 and 10000.')
   }else if(scrollbar){
     const panel=page.locator('.soc-results')
     const rail=page.getByRole('scrollbar')
@@ -957,7 +986,7 @@ try {
     if(eventFlight)page.on('request',req=>{
       const {pathname}=new URL(req.url())
       if(!['GET','OPTIONS'].includes(req.method()) &&
-         !['get_duels_nearby','get_top_ghost_runs','duel_server_clock','rival_inbox'].some(name=>pathname==='/rest/v1/rpc/'+name)){
+         !['get_duels_nearby','get_top_ghost_runs','duel_server_clock','rival_inbox','rival_crew_inbox'].some(name=>pathname==='/rest/v1/rpc/'+name)){
         errors.push(req.method()+' '+pathname)
       }
     })

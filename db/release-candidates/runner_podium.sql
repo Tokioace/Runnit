@@ -106,16 +106,20 @@ $owner$;
 REVOKE ALL ON FUNCTION public.runnit_podium_look(uuid,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.runnit_podium_look(uuid,text,jsonb) TO authenticated;
 
+-- Five-argument calls keep their 100-row window. Advertise the larger
+-- window for clients that can validate it on long boards. Offsets remain
+-- multiples of 100, including after a small first page.
 -- The regional 'times' formula, with a contiguous window and no own-row
 -- exception. Count, revision and page all use the same statement snapshot.
 CREATE FUNCTION public.list_runnit_sprint_page(
- p_distance_m integer,p_scope text,p_country text,p_city text,p_offset integer
+ p_distance_m integer,p_scope text,p_country text,p_city text,p_offset integer,p_limit integer DEFAULT 100
 )
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='pg_catalog'
 AS $page$
 BEGIN
  IF p_distance_m IS NULL OR p_distance_m NOT IN (50,60,100)
  OR p_offset IS NULL OR p_offset<0 OR p_offset%100<>0
+ OR p_limit IS NULL OR p_limit NOT IN (100,1000)
  THEN RAISE EXCEPTION 'Invalid sprint page' USING ERRCODE='22023'; END IF;
  PERFORM runnit_private.validate_ranking_scope(p_scope,p_country,p_city);
  RETURN (
@@ -140,29 +144,30 @@ BEGIN
   -- A change marker for pagination only. Hash only the public projection,
   -- including the three visible looks, never hidden consent or account data.
   SELECT jsonb_build_object(
-   'total',count(*)::integer,
+   'total',count(*)::integer,'max_page_size',1000,
    'revision',md5(coalesce(string_agg(md5(to_jsonb(v)::text),'' ORDER BY v.rank_position),'')),
    'rows',coalesce(jsonb_agg(to_jsonb(v) ORDER BY v.rank_position)
-    FILTER (WHERE v.rank_position>p_offset AND v.rank_position<=p_offset::bigint+100),'[]'::jsonb)
+    FILTER (WHERE v.rank_position>p_offset AND v.rank_position<=p_offset::bigint+p_limit),'[]'::jsonb)
   ) FROM published v
  );
 END
 $page$;
-REVOKE ALL ON FUNCTION public.list_runnit_sprint_page(integer,text,text,text,integer)
+REVOKE ALL ON FUNCTION public.list_runnit_sprint_page(integer,text,text,text,integer,integer)
  FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.list_runnit_sprint_page(integer,text,text,text,integer) TO anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.list_runnit_sprint_page(integer,text,text,text,integer,integer) TO anon,authenticated;
 
 -- Only fastest depends on the distance argument of beta_record_scores.
 -- Match regional records at 50 m without restricting the races to 50 m.
 -- The public projection and its revision never include a podium look.
 CREATE FUNCTION public.list_runnit_record_page(
- p_metric text,p_scope text,p_country text,p_city text,p_offset integer
+ p_metric text,p_scope text,p_country text,p_city text,p_offset integer,p_limit integer DEFAULT 100
 )
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='pg_catalog'
 AS $records$
 BEGIN
  IF p_metric IS NULL OR p_metric NOT IN ('speed','acceleration','wins','streak','duels')
  OR p_offset IS NULL OR p_offset<0 OR p_offset%100<>0
+ OR p_limit IS NULL OR p_limit NOT IN (100,1000)
  THEN RAISE EXCEPTION 'Invalid record page' USING ERRCODE='22023'; END IF;
  PERFORM runnit_private.validate_ranking_scope(p_scope,p_country,p_city);
  RETURN (
@@ -189,14 +194,14 @@ BEGIN
    FROM visible v WHERE v.score IS NOT NULL
   )
   SELECT jsonb_build_object(
-   'total',count(*)::integer,
+   'total',count(*)::integer,'max_page_size',1000,
    'revision',md5(coalesce(string_agg(md5(to_jsonb(v)::text),'' ORDER BY v.rank_position),'')),
    'rows',coalesce(jsonb_agg(to_jsonb(v) ORDER BY v.rank_position)
-    FILTER (WHERE v.rank_position>p_offset AND v.rank_position<=p_offset::bigint+100),'[]'::jsonb)
+    FILTER (WHERE v.rank_position>p_offset AND v.rank_position<=p_offset::bigint+p_limit),'[]'::jsonb)
   ) FROM ranked v
  );
 END
 $records$;
-REVOKE ALL ON FUNCTION public.list_runnit_record_page(text,text,text,text,integer)
+REVOKE ALL ON FUNCTION public.list_runnit_record_page(text,text,text,text,integer,integer)
  FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.list_runnit_record_page(text,text,text,text,integer) TO anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.list_runnit_record_page(text,text,text,text,integer,integer) TO anon,authenticated;

@@ -6,21 +6,21 @@ import {recordPages} from '../src/db/sprintPages.ts'
 import {recordMovement,rankingMovement,movementLabel} from '../src/lib/rankingMovement.ts'
 
 const country={p_scope:'country',p_country:'DE',p_city:null}
-const make=(metric,edit=()=>{},count=281)=>{
+const make=(metric,edit=()=>{},count=281,wide=false)=>{
   const calls=[]
   const client={rpc(name,args){
     const offset=args.p_offset
     calls.push(offset)
     assert.equal(name,'list_runnit_record_page')
-    assert.deepEqual(args,{...country,p_metric:metric,p_offset:offset})
+    assert.deepEqual(args,{...country,p_metric:metric,p_offset:offset,...(wide && offset?{p_limit:1000}:{})})
     return {abortSignal:async signal=>{
-      const rows=Array.from({length:Math.min(count-offset,100)},(_,index)=>{
+      const rows=Array.from({length:Math.min(count-offset,args.p_limit??100)},(_,index)=>{
         const rank=offset+index+1
         const score=count-rank
         return {rank_position:rank,user_id:'id-'+rank,username:'Runner '+rank,races_count:score+3,wins_count:score,
           metric_value:({wins:score,streak:score,duels:score+3,speed:1+score/100,acceleration:.1+score/200})[metric]}
       })
-      const data={total:count,rows,revision:'1'.repeat(32)}
+      const data={total:count,rows,revision:'1'.repeat(32),...(wide?{max_page_size:1000}:{})}
       await edit(data,offset,signal)
       return {data,error:null}
     }}
@@ -40,6 +40,16 @@ test('complete record rankings include the runner immediately ahead of place 280
     assert.ok(rows[278].value>rows[279].value)
     assert.equal(getEventListeners(session.signal,'abort').length,0)
     assert.deepEqual(await make(metric,undefined,0).read(),[])
+  }
+})
+
+test('expanded cross-distance records retain the scope and the last place without releasing outfits',async()=>{
+  for(const metric of ['wins','streak','duels','speed','acceleration']){
+    const {calls,read}=make(metric,undefined,1201,true)
+    const rows=await read()
+    assert.deepEqual(calls,[0,100,1100])
+    assert.equal(rows[1200].rank_position,1201)
+    assert.ok(rows.every(row=>!('look' in row)))
   }
 })
 

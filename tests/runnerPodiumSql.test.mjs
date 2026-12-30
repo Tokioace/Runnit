@@ -60,12 +60,16 @@ test('only an explicit share can publish an outfit and opt-out deletes it',()=>{
 })
 
 test('paging uses the regional eligibility source and exposes only the ranked projection',()=>{
+  for(const body of [page,records]){
+    assert.match(body,/p_limit IS NULL OR p_limit NOT IN \(100,1000\)/)
+    assert.match(body,/'max_page_size',1000/)
+  }
   assert.match(page,/p_distance_m NOT IN \(50,60,100\)/)
   assert.match(page,/runnit_private\.validate_ranking_scope\(p_scope,p_country,p_city\)/)
   assert.match(page,/runnit_private\.beta_record_scores\(p_distance_m\)/)
   assert.match(page,/u\.leaderboard_opt_in IS TRUE AND s\.fastest IS NOT NULL/)
   assert.match(page,/LEFT JOIN runnit_private\.podium_looks p ON r\.rank_position<=3 AND p\.user_id=r\.user_id/)
-  assert.match(page,/FILTER \(WHERE v\.rank_position>p_offset AND v\.rank_position<=p_offset::bigint\+100\)/)
+  assert.match(page,/FILTER \(WHERE v\.rank_position>p_offset AND v\.rank_position<=p_offset::bigint\+p_limit\)/)
   assert.doesNotMatch(page,/auth\.uid|duel_results|ghost_runs|SELECT u\.\*/)
   assert.match(read('test_runner_podium.sql'),/current_database\(\)<>'runnit_schema_test'[\s\S]*ROLLBACK;\s*DO \$rolled_back\$[\s\S]*Podium fixture rollback incomplete/)
 })
@@ -90,12 +94,12 @@ test('record pages use only the five cross-distance regional scores and preserve
 })
 
 test('record paging has the same read-only API and explicit grants as sprint paging',()=>{
-  assert.match(sql,/CREATE FUNCTION public\.list_runnit_record_page\(\s*p_metric text,p_scope text,p_country text,p_city text,p_offset integer\s*\)\s*RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='pg_catalog'/)
-  assert.match(sql,/REVOKE ALL ON FUNCTION public\.list_runnit_record_page\(text,text,text,text,integer\)\s*FROM PUBLIC,anon,authenticated,service_role;/)
-  assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.list_runnit_record_page\(text,text,text,text,integer\) TO anon,authenticated;/)
+  assert.match(sql,/CREATE FUNCTION public\.list_runnit_record_page\(\s*p_metric text,p_scope text,p_country text,p_city text,p_offset integer,p_limit integer DEFAULT 100\s*\)\s*RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='pg_catalog'/)
+  assert.match(sql,/REVOKE ALL ON FUNCTION public\.list_runnit_record_page\(text,text,text,text,integer,integer\)\s*FROM PUBLIC,anon,authenticated,service_role;/)
+  assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.list_runnit_record_page\(text,text,text,text,integer,integer\) TO anon,authenticated;/)
   assert.doesNotMatch(records,/\b(?:INSERT|UPDATE|DELETE|MERGE|EXECUTE|TRUNCATE)\b/i)
   const rehearsal=read('test_runner_podium.sql')
   assert.match(rehearsal,/FOREACH place IN ARRAY ARRAY\[100,101,280\]/)
   assert.match(rehearsal,/public\.list_beta_duel_leaderboard\(NULL,100\)/)
-  assert.match(rehearsal,/ROLLBACK;[\s\S]*to_regprocedure\('public\.list_runnit_record_page\(text,text,text,text,integer\)'\) IS NOT NULL/)
+  assert.match(rehearsal,/ROLLBACK;[\s\S]*to_regprocedure\('public\.list_runnit_record_page\(text,text,text,text,integer,integer\)'\) IS NOT NULL/)
 })
