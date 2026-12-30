@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {stripTypeScriptTypes} from 'node:module';
 import { markerInViewport, projectedMarkersOverlap } from '../src/lib/mapMarkerVisibility.ts';
 import {markerPinOpacityAtZoom, markerScaleAtZoom, PIN_FADE_END_ZOOM} from '../src/lib/mapMarkerZoom.ts';
+import {runMarkerSpacing} from '../src/lib/mapRunGrouping.ts';
 
 const point = { x: 120, y: 160 };
 const viewport = { width: 320, height: 640, top: 40, bottom: 600 };
@@ -39,7 +40,7 @@ test('a viewport resize before MapLibre reprojects does not dismiss a visible ev
   assert.ok(start>=0&&end>start);
   const create=new Function('mapRef','ready','document','visiblePlayersRef','visibleRunsRef',
     'latestGpsRef','gpsMarkerRef','activeRunPopupRef','hostPopupRef','markerPinOpacityAtZoom',
-    'markerScaleAtZoom','PIN_FADE_END_ZOOM','markerInViewport','groupOverlappingRuns',
+    'markerScaleAtZoom','PIN_FADE_END_ZOOM','markerInViewport','groupOverlappingRuns','runMarkerSpacing',
     stripTypeScriptTypes(src.slice(start,end))+'\nreturn refreshVisiblePins;');
   const canvas={clientWidth:390,clientHeight:844};
   const container={...canvas,getBoundingClientRect:()=>({top:0})};
@@ -48,7 +49,7 @@ test('a viewport resize before MapLibre reprojects does not dismiss a visible ev
     getBounds:()=>({contains:()=>true}),project:()=>projected};
   const popup={getLngLat:()=>({lng:9,lat:48}),remove(){dismissed++}};
   const refresh=create({current:map},true,{querySelector:()=>null},{current:[]},{current:[]},
-    {},{},{current:popup},{},markerPinOpacityAtZoom,markerScaleAtZoom,PIN_FADE_END_ZOOM,markerInViewport,()=>[]);
+    {},{},{current:popup},{},markerPinOpacityAtZoom,markerScaleAtZoom,PIN_FADE_END_ZOOM,markerInViewport,()=>[],runMarkerSpacing);
   refresh();
   Object.assign(container,{clientWidth:844,clientHeight:390});
   refresh(); // Browser resize or live GPS tick, projection still in portrait.

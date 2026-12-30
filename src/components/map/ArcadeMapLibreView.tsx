@@ -16,7 +16,7 @@ import { canHostAt, mapDistanceMeters, validMapPoint } from '../../lib/mapHostPl
 import { markerInViewport } from '../../lib/mapMarkerVisibility';
 import { openEventClockLabel, openEventMsLeft } from '../../lib/duelExpiry.ts';
 import type { MapCameraScope } from '../../lib/mapHeadingScope';
-import { groupOverlappingRuns } from '../../lib/mapRunGrouping';
+import { groupOverlappingRuns, runMarkerSpacing } from '../../lib/mapRunGrouping';
 import { markerPinOpacityAtZoom, markerScaleAtZoom, PIN_FADE_END_ZOOM } from '../../lib/mapMarkerZoom';
 import { COMMUNITY_CLUSTER_LAYER, COMMUNITY_RACE_DOT_LAYER, COMMUNITY_SINGLE_SIGNAL_RING, COMMUNITY_REAL_SOURCE, installCommunityLayers, syncCommunityLayers, type CommunityEntry } from '../../lib/mapCommunityLayers';
 import { HOTSPOT_TEST_CENTERS_SOURCE, HOTSPOT_TEST_CIRCLES, HOTSPOT_TEST_SCENARIOS, installRealHotspotHeat, installHotspotTestLayers, syncHotspotTestLayers, type HotspotTestCity } from '../../lib/mapHotspotSignals';
@@ -713,7 +713,7 @@ export default function ArcadeMapLibreView({
       const point = map.project([item.point.lng, item.point.lat]);
       return [{ index, x: point.x, y: point.y, isOwn: item.isOwn, isDemo: item.isDemo }];
     });
-    const clusters = groupOverlappingRuns(eligible, Math.max(25, Math.min(48, 14 + scale * 42)));
+    const clusters = groupOverlappingRuns(eligible, runMarkerSpacing(scale));
     const counts = new Map<number, { count: number; label: string }>();
     const covered = new Set<number>();
     for (const group of clusters) {

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { groupOverlappingRuns } from '../src/lib/mapRunGrouping.ts';
+import { groupOverlappingRuns, runMarkerSpacing } from '../src/lib/mapRunGrouping.ts';
+import { markerScaleAtZoom, PIN_FADE_END_ZOOM } from '../src/lib/mapMarkerZoom.ts';
 import { buildCommunityCollections } from '../src/lib/mapCommunityLayers.ts';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
@@ -17,6 +18,27 @@ test('overlapping real races collapse, with own race anchoring a mixed badge', (
   assert.deepEqual(groups[0], { anchor:1, members:[0,1,2], demoCount:1, realCount:2, hasOwn:true });
   assert.deepEqual(groups[1], { anchor:3, members:[3], demoCount:1, realCount:0, hasOwn:false });
   assert.equal(JSON.stringify(points), copy, 'projected positions must never mutate');
+});
+
+test('a late own race in a narrow street cannot move the badge onto another flag', () => {
+  for (const positions of [[115,160,165,215], [165,115,215,160], [160,165,215,115]]) {
+    const points = positions.map((x,index) => ({ index, x, y:250, isOwn:x===160, isDemo:false }));
+    const groups = groupOverlappingRuns(points, 48);
+    const own = groups.find(group => group.hasOwn);
+    assert.equal(points[own.anchor].x, 160);
+    assert.deepEqual(own.members.map(index => points[index].x).sort(), [115,160,165]);
+    assert.deepEqual(groups.filter(group => !group.hasOwn).map(group => points[group.anchor].x), [215]);
+  }
+});
+
+test('real event groups keep a 44px touch target at the first street zoom', () => {
+  const css = read('src/components/map/eventBeacon.css');
+  const scale = markerScaleAtZoom(PIN_FADE_END_ZOOM);
+  const points = [80,119,164].map((x,index) => ({ index, x, y:250, isOwn:false, isDemo:false }));
+  const groups = groupOverlappingRuns(points, runMarkerSpacing(scale));
+  assert.deepEqual(groups.map(group => group.members), [[0,1],[2]]);
+  assert.match(css, /\.event-beacon::before\s*\{[^}]*width:44px; height:44px;[^}]*scale\(calc\(1 \/ var\(--event-zoom/);
+  assert.match(css, /\.event-beacon\.is-run-group::before\s*\{[^}]*left:calc\(50% - 22px\); bottom:calc\(50% - 22px\)/);
 });
 
 test('coincident races remain grouped, scattered ones never chain across the map', () => {
