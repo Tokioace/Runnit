@@ -116,6 +116,52 @@ test('map keeps the live mesh across portrait exports and page restores but foll
   stopOther()
 })
 
+for(const view of ['inline','theater','podium','map','profile'])test('native resume reconciles only this visible '+view+' outfit',t=>{
+  const first={...teamLook(0,false),face:8,hair:1}
+  const next={...teamLook(1,false),face:6,hair:9}
+  const {hide,replace}=outfitDevice(t,first)
+  let updates=0
+  const store=outfitStore('owner',view)
+  const stop=store.subscribe(()=>updates++)
+  // Capacitor can deliver resume without page restoration, visibility
+  // changes or an earlier pause. Media playback may bubble a DOM event.
+  replace(next)
+  const resume=()=>document.dispatchEvent(new Event('resume'))
+  document.dispatchEvent(Object.defineProperty(new Event('resume'),'target',{value:{}}))
+  assert.equal(updates,0)
+  resume()
+  assert.deepEqual(store.snapshot().saved,next)
+  const current=store.snapshot()
+  resume()
+  assert.equal(store.snapshot(),current)
+  assert.equal(updates,1)
+  hide(true)
+  replace(first)
+  resume()
+  assert.equal(updates,1)
+  hide(false)
+  assert.deepEqual(store.snapshot().saved,first)
+  stop()
+  replace(next)
+  resume()
+  assert.equal(updates,2)
+})
+
+test('a public route without a runner never queries a private look on native resume',t=>{
+  const {page,hide}=outfitDevice(t,teamLook(1,false))
+  const keys=[]
+  localStorage.getItem=key=>{keys.push(key);return null}
+  const route=outfitStore('owner','off')
+  const stop=route.subscribe(()=>assert.fail('Public route updated from a private look'))
+  document.dispatchEvent(new Event('resume'))
+  hide(true)
+  hide(false)
+  page.dispatchEvent(new Event('pageshow'))
+  assert.deepEqual(keys,[])
+  assert.equal(route.snapshot().saved,undefined)
+  stop()
+})
+
 test('a resumed replay follows the saved identity without restarting an unchanged lane',t=>{
   const {page,hide,replace}=outfitDevice(t,teamLook(0,false))
   let updates=0

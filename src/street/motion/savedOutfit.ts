@@ -26,7 +26,10 @@ export function outfitStore(userId?:string,view:View='profile') {
     function changed() { refresh(!profile); }
     // A save can precede React's subscription or happen while the WebView
     // is suspended. Keep an unchanged runner's live rendering intact.
-    function reconcile() {
+    function reconcile(event?:Event) {
+      // iOS may resume the scene while the WebView has stayed visible.
+      // Events bubbling from a child control are not app transitions.
+      if(event && event.target!==document)return;
       if(!document.hidden)refresh(true);
     }
     function storage({key}:StorageEvent) {
@@ -35,12 +38,14 @@ export function outfitStore(userId?:string,view:View='profile') {
     window.addEventListener('runnit:outfit', changed);
     window.addEventListener('storage', storage);
     window.addEventListener('pageshow', changed);
+    document.addEventListener('resume',reconcile);
     document.addEventListener('visibilitychange',reconcile);
     reconcile();
     return () => {
       window.removeEventListener('runnit:outfit', changed);
       window.removeEventListener('storage', storage);
       window.removeEventListener('pageshow', changed);
+      document.removeEventListener('resume',reconcile);
       document.removeEventListener('visibilitychange',reconcile);
     };
   }
