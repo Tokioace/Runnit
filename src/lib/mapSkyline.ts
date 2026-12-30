@@ -655,7 +655,7 @@ export function skylineLayer(map:GLMap, footprintLayer:string, tileSource='openm
       }
     }
     for(const {feature:hit,polygon} of tileFootprints(hits.slice(0,3200))){
-      const lot=cityLot(polygon,center);
+      const lot=cityLot(polygon,center,hit.id);
       if(!lot)continue;
       const p=hit.properties??{};
       const key=lot.centre.map(v=>Math.round(v*10)).join(',')+':'+Math.round(lot.width*10);

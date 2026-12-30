@@ -18,7 +18,7 @@ type Lot = {
 
 // Work in metres around the current camera to avoid large single-precision
 // world coordinates on mobile GPUs. MapLibre supplies closed GeoJSON rings.
-export function cityLot(polygon:number[][][], origin:MercatorCoordinate): Lot | undefined {
+export function cityLot(polygon:number[][][], origin:MercatorCoordinate, sourceId?:number|string): Lot | undefined {
   if(!polygon.length || polygon.length>32)return;
   const unit=origin.meterInMercatorCoordinateUnits();
   const rings:XY[][]=[];
@@ -62,10 +62,16 @@ export function cityLot(polygon:number[][][], origin:MercatorCoordinate): Lot | 
   // Vertex mean lies inside every convex footprint. A courtyard or a notch
   // keeps its original perimeter all the way up, including the inner walls.
   const centre:XY=[cx/outer.length,cy/outer.length];
-  const hash=Math.imul(Math.round((origin.x+centre[0]*unit)*1e8),73856093)^
+  let hash=Math.imul(Math.round((origin.x+centre[0]*unit)*1e8),73856093)^
     Math.imul(Math.round((origin.y+centre[1]*unit)*1e8),19349663);
-  // Mix the spatial grid so regularly spaced row houses do not repeat a
-  // short sequence along a street. Leave enough precision for float GLSL.
+  // A new zoom grid can move a wall a few centimetres or add a vertex.
+  // Keep the architecture tied to the source ID, including its high bits.
+  // Anonymous outlines use the spatial hash. Never snap the actual walls.
+  if(sourceId){
+    const key=String(sourceId);
+    hash=2166136261;
+    for(let i=0;i<key.length;i++)hash=Math.imul(hash^key.charCodeAt(i),16777619);
+  }
   const seed=mixParcel(hash);
   const design=(seed>>>12)/1048576;
   const variation=(seed&4095)/4095;

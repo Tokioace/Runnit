@@ -62,7 +62,7 @@ function context(map:GLMap,source:string,origin:MercatorCoordinate){
       const bank=layer==='water'&&!kind
       if(bank?water.length>=128:areas.size>=400)continue
       const large=bank||kind==='residential'
-      const site=large?undefined:cityLot(polygon,origin)
+      const site=large?undefined:cityLot(polygon,origin,feature.id)
       if(!large&&!site)continue
       let rings=site?.rings
       if(!rings){

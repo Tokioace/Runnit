@@ -33,6 +33,60 @@ test('a church split across buffered tiles is one landmark, neighbouring houses 
   assert.equal(tileFootprints([a,area(15,'building',rect(14,15,7,5))]).length,2)
 })
 
+test('one continuous block stays one roof when four buffered tiles each repeat a corner',()=>{
+  const big=area(17,'building',rect(0,0,45,17))
+  const slice=area(17,'building',rect(0,0,14,17))
+  const band=area(17,'building',rect(0,0,45,3))
+  const corner=area(17,'building',rect(0,0,14,3).reverse())
+  const sequence=[big,slice,band,corner]
+  for(const order of [sequence,sequence.toReversed(),[slice,big,corner,band],[band,corner,big,slice]]){
+    const pieces=tileFootprints(order)
+    assert.equal(pieces.length,1)
+    assert.deepEqual(pieces[0].polygon,big.geometry.coordinates)
+    assert.equal(cityLot(pieces[0].polygon,origin).seed,cityLot(big.geometry.coordinates,origin).seed)
+  }
+})
+
+test('a rounded tile cut can be discarded only when it reproduces the actual outer wall',()=>{
+  const shape=points=>area(19,'building',points.map(([x,y])=>xy(x,y)))
+  const full=shape([[0,0],[12,0],[17,10],[5,10],[0,0]])
+  const cut=shape([[0,0],[12,0],[13.97,4],[2.03,4],[0,0]])
+  const other=shape([[0,0],[12,0],[11,4],[4,4],[0,0]])
+  const interior=area(19,'building',rect(6,5,4,3))
+  const yard=area(19,'building',full.geometry.coordinates[0],rect(6,5,4,3).reverse())
+  assert.deepEqual(tileFootprints([cut,full]).map(p=>p.polygon),[full.geometry.coordinates])
+  for(const fragment of [other,interior,{...cut,id:333},{...cut,id:undefined}])
+    assert.equal(tileFootprints([fragment,full]).length,2)
+  assert.equal(tileFootprints([interior,yard]).length,2)
+  assert.equal(tileFootprints([full,area(19,'building',rect(18,0,5,8))]).length,2)
+})
+
+test('a shallow cut can round along its seam but cannot move the real wall',()=>{
+  const shape=points=>area(99,'building',points.map(([x,y])=>xy(x,y)))
+  const full=shape([[0,0],[12,0],[30,4],[18,4],[0,0]])
+  const cut=shape([[0,0],[12,0],[21.29,2],[8.71,2],[0,0]])
+  const wrong=shape([[0,0],[12,0],[22.8,2],[8.71,2],[0,0]])
+  const repeated=shape([[0,0],[12,0],[12,0],[21,2],[9,2],[0,0]])
+  for(const copy of [cut,repeated])
+    assert.deepEqual(tileFootprints([copy,full]).map(p=>p.polygon),[full.geometry.coordinates])
+  assert.equal(tileFootprints([wrong,full]).length,2)
+})
+
+test('roof design follows the feature through slightly different zoom grids and ring rotations',()=>{
+  const shape=rect(1,2,12,17),ring=rect(.948,2,12,17)
+  const rotated=ring.slice(2).concat(ring.slice(1,3))
+  for(const id of [864,'house/864',4294968160]){
+    const first=cityLot([shape],origin,id),second=cityLot([rotated],origin,id)
+    assert.equal(first.seed,second.seed)
+    assert.equal(first.design,second.design)
+    assert.notDeepEqual(first.centre,second.centre)
+  }
+  assert.notEqual(cityLot([shape],origin,864).seed,cityLot([shape],origin,4294968160).seed)
+  assert.notEqual(cityLot([shape],origin,864).seed,cityLot([shape],origin,'house/864').seed)
+  assert.equal(cityLot([shape],origin,0).seed,cityLot([shape],origin).seed)
+  assert.notEqual(cityLot([shape],origin).seed,cityLot([rect(14,2,12,17)],origin).seed)
+})
+
 test('a courtyard contains neither a snapped church nor a civic wing',()=>{
   const lot=cityLot([rect(-20,-20,40,40),rect(-11,-11,22,22).reverse()],origin)
   const {triangles,regular}=scene({poi:[poi(0,0,'place_of_worship','christian')]},[lot])
