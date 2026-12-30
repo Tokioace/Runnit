@@ -22,6 +22,19 @@ Ziel bleibt eine vollständig geprüfte App vor dem externen TestFlight. Die fol
 
 - Die Karte behält die gewählte Veranstaltungsgruppe auch bei einem später eintreffenden GPS-Standort. Der Runner lädt sein Outfit nach Rückkehr in die App oder einer reinen Porträtänderung nicht erneut (`1367e8c4`, `eba5d7de`).
 
+### Straßennamen und Streckenkarte
+
+Der lokale Entwurf verwendet die [Namensebenen des Liberty-Stils](https://github.com/hyperknot/openfreemap-styles/blob/006ea5796803ba2df4330888836cb0a8f17473b4/styles/liberty/style.json) für Wege, Haupt- und Nebenstraßen. Die vorherige Farbregel erfasste diese Ebenen nicht. Bloß größere Abstände ließen dieselbe Straße auf mehreren Kacheln wiederholt erscheinen.
+
+- `ade3e631` und `b5bcd348` wählen pro sichtbarem Namen höchstens einen freien Straßenabschnitt. Die ozeanblaue Schrift mit heller Kontur bleibt auch im Vordergrund 11,5 Pixel groß. Auf kleinen Karten kommt der Straßenrand als Ausweichplatz infrage. Die Beschriftung reagiert nicht auf Berührung.
+- „Neue Strecke“ verwendet denselben Himmel, dieselben Gebäude und denselben persönlichen 3D-Runner wie die Hauptkarte. Für das Platzieren von A und B bleibt die Perspektive im kleineren Editor flacher. Die lokale Skizze funktioniert vor dem Laden der Karte. Die Figur braucht einen ausdrücklich angeforderten, frischen GPS-Standort. Die Griffe bleiben bei Ablauf erhalten.
+- `bee6d24e` hält die Chatblase von den Werkzeugen der Planung fern. Beim Drehen der Rangliste bleibt der zuvor angetippte eigene Platz zwischen Podest und Fußleiste. Vorher lag der Testplatz 280 bei 844 × 390 unter der sichtbaren Liste.
+- `ae5ef750` berechnet die Zielposition beim Drehen während des Eventanflugs neu. In Chromium landete die Flagge im Querformat bei x = 532 statt 422 und im Hochformat bei x = 195. Beide Rückflüge stellten die Ausgangsansicht wieder her. Ein später Ladefehler des alten Modells blendet den neuen Runner nicht mehr aus. Der Gebäudeschutz berücksichtigt wiederholte Weltkarten an der Datumsgrenze.
+
+Die [Prüfungen 59 bis 61](street-qa.md#persönlicher-runner-und-chat-im-lokalen-designzweig) liefen mit einer synthetischen Vektorkarte, simuliertem GPS und Testkonten. In 3D, nach Drehung, in 2D und im kompakten Ausschnitt gab es keine doppelten Namen. Der erste kleine Editor blendete alle Namen aus. Nach der Korrektur bei 320 × 568 erschienen zwei vor und drei nach Setzen von A und B. Die Prüfung mit 390 × 844 bestand ebenfalls. Der gespeicherte Look stimmte im Creator, auf dem Podest, in der Blase, in der Lobby und auf der Karte überein.
+
+Vor der letzten Änderung für kleine Karten bestanden 3.515 Node-Tests. Danach bestanden alle 90 gezielt wiederholten Tests, TypeScript, beide Web-Builds, die Offline-Paketprüfung und 81 iOS-Paketprüfungen. Zwei Swift-Prüfungen wurden unter Linux übersprungen. Die Aufnahmen ersetzen weder die Bildabnahme noch den Test mit echten Straßen und einem iPhone. Der bestätigte TestFlight-Stand bleibt 1.1 (1500).
+
 ### Lesebestätigung und Runner in der Chat-Lobby
 
 Vor `695a9391` konnte der private Ungelesen-Zähler bereits 533 ms nach dem Ende einer kurzen Überdeckung vorrücken. Einzelbestätigung und privater Lesestand prüfen jetzt beide die letzte Textzeile während der gesamten Wartezeit von 1,2 Sekunden. Nach HTTP 502, 503 oder 504 kann die App die Einzelbestätigung je Nachricht und geladener Seite einmal wiederholen, wenn der Text nochmals lange genug sichtbar bleibt. Nachrichten und Meldungen werden dabei nie erneut verschickt.

@@ -41,11 +41,16 @@ STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-ersatz --replace
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-account-inbox.mjs dist /tmp/runnit-ersatz-netz --replace --reconnect
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-gasse --alley
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-strassen --street-names
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-planen --editor-map
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-planen-klein --editor-map --compact
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-turn --turn
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-event --event
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-event-ruhig --event --still
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-event-drehen --event --still --rotate
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-event-flug-drehen --event --rotate
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-anflug-quer --event --rotate-flight
+STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-anflug-hoch --event --rotate-flight --landscape
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-event-klein --event --compact --still
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-event-eigen --event --compact --own --still
 STREET_QA_BROWSER=/usr/bin/chromium node scripts/qa-personal-menus.mjs dist /tmp/runnit-event-quer --event --landscape --still
@@ -127,6 +132,10 @@ Beim Eintreffen einer Nachricht im Profil bleiben Level, XP, Bestzeit und der Cr
 56. Mit `--event --still --rotate --locate --collide` die gespeicherte Position der Blase absichtlich über ein Kartenwerkzeug legen. Kompass, 2D/3D und Standorttaste müssen bei beiden Ausrichtungen bedienbar bleiben. In `--journey --still` auch „Zurück“, „Karte“ und „Liste“ vor und nach dem Event auf Überschneidungen mit Blase, Nachrichtenzahl und Sprechblase prüfen. Die Ausweichposition darf die gespeicherte Position nicht überschreiben.
 57. Mit `--conflict` im Creator das Gesicht ändern und denselben lokalen Speicher aus einem zweiten Fenster aktualisieren. Abbrechen muss Entwurf und gespeicherten Look erhalten. Wird der Look während der Rückfrage erneut geändert, darf die überholte Bestätigung keine Daten überschreiben. Erst die neue ausdrückliche Auswahl „Look ersetzen“ speichert. Danach darf normales Speichern keine Rückfrage auslösen.
 58. Mit `--rivals` die gemischte Home-Meldung mit sechs Hinweisen öffnen. Eine Kontaktanfrage gehört zu „Kontakte“, drei Terminanfragen zu „Termine“ und zwei Nachrichten zur Blase. Die Übersicht darf nur die vorhandenen Postfachsummen anfordern. Nach einem Netzwechsel mit null Anfragen bleiben allein die zwei Nachrichten sichtbar. „Kontakte“ muss weiterhin direkt bei den bestätigten Personen öffnen.
+
+59. Mit `--street-names` die synthetischen Straßen der Hauptkarte in 3D, gedreht, flach und bei 320 × 568 prüfen. Jeder sichtbare Straßenname erscheint höchstens einmal. Die Namen bleiben auch im Vordergrund unter 12 Pixeln und dürfen keine Eingaben abfangen. Auf dem iPhone zusätzlich eine echte, mehrfach unterteilte Straße über eine Kachelgrenze verschieben und die Lesbarkeit im Tageslicht prüfen.
+60. Mit `--editor-map` in „Neue Strecke“ zuerst die lokale Skizze öffnen. Erst „Standort zentrieren“ darf eine Position abfragen. Erst „Karte laden“ darf Kartenkacheln laden. Mit einem frischen Standort müssen derselbe persönliche Runner und dieselbe Beschriftung wie auf der Hauptkarte sichtbar sein. In 3D und 2D beide Griffe, die Kartentasten und die Koordinateneingabe bei sichtbarer Chatblase testen. Nach Ablauf des Standorts bleiben die gesetzten Punkte erhalten.
+61. Mit `--event --rotate-flight` das Gerät während des Anflugs drehen, mit `--landscape` die Gegenrichtung prüfen. Im Querformat landet die Flagge neben dem Eventfenster, im Hochformat mittig. Schließen und anschließend zurückdrehen. Die GPS-Position muss unverändert sein. Bei `--pinned` einmal auf den eigenen Rang 280 tippen und vier Größen durchlaufen. Die gewählte Zeile muss zwischen Podest und Fußleiste sichtbar bleiben.
 
 Für Standardansicht, Ortswahl und Scrollgriff jeweils das zuletzt erstellte Paket verwenden. Die folgenden Befehle in einem separaten Arbeitsverzeichnis mit unverändertem Lockfile ausführen.
 
