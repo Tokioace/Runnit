@@ -133,6 +133,12 @@ export default function AccountContacts({userId,session}:Props) {
   const lobby = query.get('open')==='inbox';
   const planning = !lobby && query.get('plan')==='1';
   const chat = !lobby && (planning || query.get('chat')==='1') && selected?.owner===session ? selected.peer : undefined;
+  const orphanedChat = !lobby && !chat && query.get('chat')==='1';
+  useEffect(()=>{
+    // Forward or reload can restore the URL without its in-memory recipient.
+    // Keep the directory visible and re-enable its notification controls.
+    if(orphanedChat && !session.aborted)navigate({tab:'contacts'},{replace:true});
+  },[orphanedChat,session,navigate]);
   const flight = useRef<AbortController>();
   const lifecycle = useRef<ReturnType<typeof subscribeContactRefresh>>();
   const currentRows = useRef<RivalContact[]>();

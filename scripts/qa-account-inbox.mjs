@@ -1,4 +1,4 @@
-// node scripts/qa-account-inbox.mjs dist /tmp/account-inbox [--rivals [--film] | --legacy-1500 | --lobby | --replace --reconnect [--film] [--crews]]
+// node scripts/qa-account-inbox.mjs dist /tmp/account-inbox [--rivals [--film] | --legacy-1500 | --lobby | --private-return | --replace --reconnect [--film] [--crews]]
 // Regular offline web build, synthetic account. Intercept all HTTP and sockets.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -18,6 +18,7 @@ const crews=process.argv.includes('--crews')
 if(crews)assert.ok(replace && reconnect,'Use --crews with --replace --reconnect')
 const recovery=process.argv.includes('--recovery')
 const lobby=process.argv.includes('--lobby')
+const privateReturn=process.argv.includes('--private-return')
 const bubble=legacy||lobby||soap||recovery||gestures||process.argv.includes('--bubble')
 const summary=legacy?'summary':bubble?'activity_preview':'activity'
 assert.ok(dist && output,'Expected offline preview dist and screenshot directory')
@@ -153,7 +154,7 @@ async function exercise(width,height){
     id:32-i,sender_id:identity,client_id:uuid(43-i),
     sent_at:new Date(Date.UTC(2026,11,13,16,32-i)).toISOString(),text:'Antwort '+(32-i)
   }))
-  const older=!bubble && width===320
+  const older=!bubble && !privateReturn && width===320
   let stage='home',reporting=false,acknowledged=false,seenAge
   // Only the aggregate changes on Home. Neither sender nor text is part
   // of the 1500 summary, even after switching to a different unread thread.
@@ -195,6 +196,7 @@ async function exercise(width,height){
           if(path==='/rest/v1/rpc/rival_chat_receipts'){
             assert.equal(args.p_user_id,identity)
             assert.ok(['chosen-group','chat'].includes(stage))
+            if(privateReturn)assert.deepEqual(args.p_read,[],'A quick exit cannot mark messages read')
             return route.fulfill({status:404,json:{code:'PGRST202',message:'Missing rival_chat_receipts'}})
           }
           if((crews || rivals) && path==='/rest/v1/rpc/rival_crews'){
@@ -466,6 +468,52 @@ async function exercise(width,height){
   try {
     await page.goto(origin+'/qa-session')
     await page.evaluate(value=>localStorage.setItem('sb-runnit-preview-auth-token',JSON.stringify(value)),session)
+    if(privateReturn){
+      const orb=page.locator('.chat-orb')
+      const chatURL=origin+contacts+'&chat=1'
+      const verifyDirectory=async(scene,explicitReads)=>{
+        await badge.getByText('2 neu',{exact:true}).waitFor()
+        await page.waitForTimeout(1450)
+        assert.deepEqual(errors,[])
+        assert.equal(await thread.count(),0)
+        assert.equal(calls.filter(item=>item==='chat:messages').length,explicitReads)
+        assert.ok(!acknowledged && !reporting)
+        assert.equal(await orb.count(),1,'Orphaned private-chat URL suppressed the contacts bubble')
+        assert.equal(await orb.locator('strong').textContent(),'2')
+        assert.equal(page.url(),origin+contacts)
+        await capture(undefined,scene)
+      }
+      await checkHome(4)
+      stage='contacts'
+      await orb.tap()
+      await checkLobby('private-return-lobby',2)
+      // Exit before the reading delay, after the optional receipt RPC
+      // has had its first response. The user's selection must be discarded.
+      await Promise.all([
+        page.waitForResponse(res=>res.url()===service+'/rest/v1/rpc/rival_chat_receipts'),
+        chooseSkyline()
+      ])
+      stage='back'
+      reporting=false
+      await thread.locator('[aria-label="Zurück"]').tap()
+      await page.waitForURL(inboxURL)
+      await byName(peer).getByText('2 neu',{exact:true}).waitFor()
+      await Promise.all([page.waitForEvent('framenavigated',frame=>frame.url()===chatURL),page.goForward()])
+      await verifyDirectory('private-return-forward',1)
+      // A hard reload also loses the in-memory target. A URL may not
+      // restore it, advance the read counter or leave notifications disabled.
+      stage='chat'
+      await accepted.getByRole('button',{name:'Chat',exact:true}).tap()
+      await thread.locator('.chat-body').filter({hasText:messages[0].text}).waitFor()
+      assert.equal(page.url(),chatURL)
+      assert.ok(await page.evaluate(()=>window.inboxHistoryClean()))
+      stage='back'
+      reporting=false
+      await page.reload()
+      await verifyDirectory('private-return-reload',2)
+      console.log('Private return',width,'OK: forward and reload restored contacts and badge without reopening or reading')
+      return
+    }
     if(rivals){
       await page.evaluate(id=>{
         for(const r of ['/rivals','/home'])localStorage.setItem('runnit:street:v1:'+JSON.stringify([id,'tip:'+r]),'seen')
